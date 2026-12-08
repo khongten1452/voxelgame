@@ -650,6 +650,15 @@ impl ApplicationHandler for VoxelApp {
                 if std::env::var("VOXEL_UNDER").is_ok() {
                     self.camera[1] = world::SEA_LEVEL as f32 - 2.0;
                 }
+                // Debug: VOXEL_LOOK=<yaw>,<pitch> overrides the view direction
+                // so screenshots can frame terrain/trees instead of water.
+                if let Ok(v) = std::env::var("VOXEL_LOOK") {
+                    let parts: Vec<f32> = v.split(',').filter_map(|s| s.trim().parse().ok()).collect();
+                    if parts.len() == 2 {
+                        self.yaw = parts[0];
+                        self.pitch = parts[1];
+                    }
+                }
                 // Debug: VOXEL_WALK auto-walks forward to prove chunk streaming.
                 if std::env::var("VOXEL_WALK").is_ok() {
                     self.keys.insert(KeyCode::KeyW);
@@ -765,6 +774,27 @@ impl VoxelApp {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("frame_encoder"),
         });
+
+        // Clear the DLSS motion-vector target to zero (no motion) before DLSS
+        // reads it. The game does not yet render real per-pixel motion vectors,
+        // so leaving this texture uninitialised made DLSS read garbage and
+        // produce a black/garbage frame. Zero motion is a valid, stable input.
+        {
+            let _pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("motion_clear_pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &res.dlss_motion_view,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+        }
 
         // Sky colour depends on daylight.
         let sky = sky_color(daylight);
@@ -1035,7 +1065,14 @@ impl VoxelApp {
                 occlusion_query_set: None,
             });
             pass.set_pipeline(&res.blit_pipeline);
-            pass.set_bind_group(0, &res.blit_bind_group_post, &[]);
+            // Capture what is actually presented: the DLSS output when DLSS is
+            // active, otherwise the plain post output. (Previously this always
+            // captured the non-DLSS path, which hid a black DLSS frame.)
+            if self.dlss.active() && self.dlss.feature_ready() {
+                pass.set_bind_group(0, &res.blit_bind_group, &[]);
+            } else {
+                pass.set_bind_group(0, &res.blit_bind_group_post, &[]);
+            }
             pass.draw(0..3, 0..1);
         }
 

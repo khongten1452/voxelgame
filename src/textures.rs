@@ -7,10 +7,16 @@
 //! loudly so the asset pipeline is never silently wrong.
 
 pub const TILE: u32 = 128;
+/// Padding (gutter) around each tile so border extrusion and mip filtering
+/// never bleed a neighbouring tile into this one. Wide enough that the mip
+/// chain can go several levels deep before the gutter collapses.
+pub const PAD: u32 = 8;
+/// Pitch between tile origins (tile size + gutter on both sides).
+pub const PITCH: u32 = TILE + PAD * 2;
 pub const COLS: u32 = 4;
 pub const ROWS: u32 = 4;
-pub const ATLAS_W: u32 = TILE * COLS;
-pub const ATLAS_H: u32 = TILE * ROWS;
+pub const ATLAS_W: u32 = PITCH * COLS;
+pub const ATLAS_H: u32 = PITCH * ROWS;
 
 // Tile indices in the atlas (column, row).
 pub const TILE_GRASS_TOP: u32 = 0;
@@ -99,24 +105,89 @@ fn decode_png(bytes: &[u8]) -> (u32, u32, Vec<u8>) {
 fn tile_origin(tile: u32) -> (u32, u32) {
     let col = tile % COLS;
     let row = tile / COLS;
-    (col * TILE, row * TILE)
+    (col * PITCH + PAD, row * PITCH + PAD)
 }
 
-/// Blit a decoded RGBA image into the atlas at the given tile slot.
+/// Blit a decoded RGBA image into the atlas at the given tile slot, then
+/// extrude its border pixels outward by a few texels. The extrusion means
+/// bilinear filtering and coarse mip levels never sample a *neighbouring*
+/// tile across the atlas border (which showed up as bright seam lines along
+/// block edges). The extruded region is never sampled by the UVs themselves.
 fn blit(atlas: &mut [u8], tile: u32, src: &[u8], sw: u32, sh: u32) {
     let (ox, oy) = tile_origin(tile);
-    for y in 0..TILE.min(sh) {
-        for x in 0..TILE.min(sw) {
+    let tw = TILE.min(sw);
+    let th = TILE.min(sh);
+    for y in 0..th {
+        for x in 0..tw {
             let si = ((y * sw + x) * 4) as usize;
             let di = (((oy + y) * ATLAS_W + (ox + x)) * 4) as usize;
             atlas[di..di + 4].copy_from_slice(&src[si..si + 4]);
+        }
+    }
+    // Extrude edges into the surrounding atlas gutter (up to PAD texels).
+    for y in 0..th {
+        let row = (oy + y) * ATLAS_W;
+        // Left edge.
+        let li = ((row + ox) * 4) as usize;
+        for p in 1..=PAD {
+            if ox >= p {
+                let di = ((row + ox - p) * 4) as usize;
+                let px = [atlas[li], atlas[li + 1], atlas[li + 2], atlas[li + 3]];
+                atlas[di..di + 4].copy_from_slice(&px);
+            }
+        }
+        // Right edge.
+        let ri = ((row + ox + tw - 1) * 4) as usize;
+        for p in 1..=PAD {
+            if ox + tw - 1 + p < ATLAS_W {
+                let di = ((row + ox + tw - 1 + p) * 4) as usize;
+                let px = [atlas[ri], atlas[ri + 1], atlas[ri + 2], atlas[ri + 3]];
+                atlas[di..di + 4].copy_from_slice(&px);
+            }
+        }
+    }
+    // Top and bottom edges (including the corners already extruded above).
+    for x in 0..tw {
+        let col = ox + x;
+        let ti = ((oy * ATLAS_W + col) * 4) as usize;
+        for p in 1..=PAD {
+            if oy >= p {
+                let di = (((oy - p) * ATLAS_W + col) * 4) as usize;
+                let px = [atlas[ti], atlas[ti + 1], atlas[ti + 2], atlas[ti + 3]];
+                atlas[di..di + 4].copy_from_slice(&px);
+            }
+        }
+        let bi = (((oy + th - 1) * ATLAS_W + col) * 4) as usize;
+        for p in 1..=PAD {
+            if oy + th - 1 + p < ATLAS_H {
+                let di = (((oy + th - 1 + p) * ATLAS_W + col) * 4) as usize;
+                let px = [atlas[bi], atlas[bi + 1], atlas[bi + 2], atlas[bi + 3]];
+                atlas[di..di + 4].copy_from_slice(&px);
+            }
+        }
+    }
+}
+
+/// Brighten and slightly desaturate a decoded RGBA texture. The Stratum dirt
+/// texture is much darker than Minecraft's, so it renders near-black under
+/// realistic lighting; this lifts it to a natural soil tone.
+fn brighten(src: &mut [u8], gain: f32, desat: f32) {
+    for px in src.chunks_exact_mut(4) {
+        let r = px[0] as f32;
+        let g = px[1] as f32;
+        let b = px[2] as f32;
+        let luma = 0.299 * r + 0.587 * g + 0.114 * b;
+        for (c, v) in [r, g, b].iter().enumerate() {
+            let mixed = v * (1.0 - desat) + luma * desat;
+            px[c] = (mixed * gain).clamp(0.0, 255.0) as u8;
         }
     }
 }
 
 /// Composite the grass side = dirt base + grass overlay (alpha blended).
 fn build_grass_side() -> Vec<u8> {
-    let (dw, dh, dirt) = decode_png(TEX_DIRT);
+    let (dw, dh, mut dirt) = decode_png(TEX_DIRT);
+    brighten(&mut dirt, 1.5, 0.15);
     let (ow, oh, overlay) = decode_png(TEX_GRASS_OVERLAY);
     let mut out = dirt.clone();
     let w = dw.min(ow);
@@ -144,7 +215,8 @@ pub fn build_atlas() -> Vec<u8> {
     let grass_side = build_grass_side();
     blit(&mut atlas, TILE_GRASS_SIDE, &grass_side, TILE, TILE);
 
-    let (w, h, dirt) = decode_png(TEX_DIRT);
+    let (w, h, mut dirt) = decode_png(TEX_DIRT);
+    brighten(&mut dirt, 1.5, 0.15);
     blit(&mut atlas, TILE_DIRT, &dirt, w, h);
 
     let (w, h, stone) = decode_png(TEX_STONE);
@@ -223,7 +295,9 @@ pub fn build_normal_atlas() -> Vec<u8> {
 /// tile borders with a half-texel inset).
 pub fn tile_uv(tile: u32) -> [f32; 4] {
     let (ox, oy) = tile_origin(tile);
-    let inset = 2.0 / ATLAS_W as f32;
+    // The gutter around each tile is filled with extruded edge pixels, so we can
+    // sample right up to the tile edge without bleeding a neighbouring tile.
+    let inset = 0.5 / ATLAS_W as f32;
     let u0 = ox as f32 / ATLAS_W as f32 + inset;
     let v0 = oy as f32 / ATLAS_H as f32 + inset;
     let u1 = (ox + TILE) as f32 / ATLAS_W as f32 - inset;
@@ -231,28 +305,24 @@ pub fn tile_uv(tile: u32) -> [f32; 4] {
     [u0, v0, u1, v1]
 }
 
-/// Number of mip levels for the atlas. We stop downsampling once a single tile
-/// would be smaller than 2px (per-tile mip generation can't go further), so the
+/// Number of mip levels for the atlas. We stop before the per-tile gutter
+/// collapses (which would let neighbouring tiles bleed into each other), so the
 /// declared mip count must exactly match `generate_mips`'s output.
 pub fn mip_levels() -> u32 {
     let mut levels = 1u32;
-    let mut w = ATLAS_W;
-    let mut h = ATLAS_H;
-    while w > 1 && h > 1 {
-        let tile_w = TILE >> (levels - 1);
-        if tile_w < 2 {
-            break;
-        }
-        w /= 2;
-        h /= 2;
+    let mut tile = TILE;
+    // Stop once a tile would be smaller than 16px; below that the 8px gutter
+    // is too thin to keep tiles isolated at the next level.
+    while tile > 16 {
+        tile /= 2;
         levels += 1;
     }
     levels
 }
 
-/// Generate a full mip chain for the atlas, downsampling **each tile
-/// independently** so neighbouring tiles never bleed into one another (which
-/// produced thin seam lines at tile borders at coarse mip levels).
+/// Generate a full mip chain for the atlas by box-downsampling the whole image.
+/// Each tile is surrounded by an extruded gutter of its own edge pixels, so
+/// downsampling never mixes a neighbouring tile's colours into this one.
 /// Returns one Vec per level, each `w*h*4` bytes.
 pub fn generate_mips(base: &[u8], width: u32, height: u32) -> Vec<Vec<u8>> {
     let mut levels = Vec::new();
@@ -260,45 +330,27 @@ pub fn generate_mips(base: &[u8], width: u32, height: u32) -> Vec<Vec<u8>> {
     let mut w = width;
     let mut h = height;
     let mut cur = base.to_vec();
-    while w > 1 && h > 1 {
-        // Stop once a single tile would be smaller than 2px (can't downsample).
-        let tile_w = TILE >> (levels.len() as u32 - 1);
-        if tile_w < 2 {
-            break;
-        }
+    let max_levels = mip_levels();
+    while w > 1 && h > 1 && (levels.len() as u32) < max_levels {
         let nw = w / 2;
         let nh = h / 2;
         let mut next = vec![0u8; (nw * nh * 4) as usize];
-        // Tile dimensions at this level (each tile is TILE>>level).
-        let tile_h = tile_w;
-        let ntiles_x = (w / tile_w).max(1);
-        let ntiles_y = (h / tile_h).max(1);
-        for ty in 0..ntiles_y {
-            for tx in 0..ntiles_x {
-                // Source tile origin at this level.
-                let sx0 = tx * tile_w;
-                let sy0 = ty * tile_h;
-                // Destination tile origin at the next level.
-                let dx0 = tx * (tile_w / 2);
-                let dy0 = ty * (tile_h / 2);
-                for y in 0..(tile_h / 2) {
-                    for x in 0..(tile_w / 2) {
-                        let mut acc = [0u32; 4];
-                        for dy in 0..2 {
-                            for dx in 0..2 {
-                                let sx = sx0 + x * 2 + dx;
-                                let sy = sy0 + y * 2 + dy;
-                                let si = ((sy * w + sx) * 4) as usize;
-                                for c in 0..4 {
-                                    acc[c] += cur[si + c] as u32;
-                                }
-                            }
-                        }
-                        let di = (((dy0 + y) * nw + (dx0 + x)) * 4) as usize;
+        for y in 0..nh {
+            for x in 0..nw {
+                let mut acc = [0u32; 4];
+                for dy in 0..2 {
+                    for dx in 0..2 {
+                        let sx = x * 2 + dx;
+                        let sy = y * 2 + dy;
+                        let si = ((sy * w + sx) * 4) as usize;
                         for c in 0..4 {
-                            next[di + c] = (acc[c] / 4) as u8;
+                            acc[c] += cur[si + c] as u32;
                         }
                     }
+                }
+                let di = ((y * nw + x) * 4) as usize;
+                for c in 0..4 {
+                    next[di + c] = (acc[c] / 4) as u8;
                 }
             }
         }

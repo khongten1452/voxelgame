@@ -282,15 +282,42 @@ voxelgame/
    `NVSDK_NGX_VULKAN_EvaluateFeature` to reconstruct the full-res frame.
 5. Chunk streaming: generate/unload chunks around the player instead of a fixed
    12x12 block.
-## DLSS status (2026-12-08)
+## DLSS status (2026-12-09) — WORKING
 
-NGX core loads and `NVSDK_NGX_VULKAN_Init` succeeds, but `NVSDK_NGX_VULKAN_CreateFeature` returns `0xBAD0000B` (unable-to-initialize-feature). Root cause identified: DLSS requires four Vulkan **device extensions** that wgpu-hal does not enable:
+Real DLSS super-resolution now works end-to-end. The NGX log confirms the full
+pipeline: the signed DLSS snippet (310.1.0) loads, `CreateFeature` succeeds, and
+`NgxDltss::EvaluateDltss` runs every frame, upscaling 853×480 → 1280×720.
 
-- VK_NVX_binary_import
-- VK_NVX_image_view_handle
-- VK_EXT_buffer_device_address
-- VK_KHR_push_descriptor
+Two independent blockers had to be fixed:
 
-wgpu 0.20/0.21 only enables VK_KHR_buffer_device_address (not the EXT variant) and none of the NVX/push-descriptor extensions. To make real DLSS work, the device must be created with these extensions enabled (either patch wgpu-hal, or create the VkDevice manually via ash and hand it to wgpu with `Device::from_raw` / unsafe hal). The render path already renders at a reduced internal resolution and blits; it falls back to a plain upscale when DLSS is unavailable.
+1. **Application ID.** The current DLSS snippet carries the `REQUIRE_CMSID`
+   flag, which rejects `ApplicationId = 0` ("Invalid app id was passed in" in
+   the NGX log), so `CreateFeature` returned `0xBAD0000B`
+   (FAIL_UnableToInitializeFeature). Fixed by initialising with
+   `NVSDK_NGX_VULKAN_Init_ProjectID` using a GUID-like project ID and
+   `NVSDK_NGX_ENGINE_TYPE_CUSTOM` — the documented path for apps without an
+   NVIDIA-issued app ID. The core's `Init_ProjectID` uses the short
+   "snippet-host" signature (no GIPA/GDPA/FeatureInfo).
 
-Also fixed this session: NGX parameter vtable slot order (Set: P=0, D12=1, D11=2, I=3, U32=4, D=5, F=6, U64=7), short parameter names (Width/Height/OutWidth/OutHeight/PerfQualityValue/Color/Depth/MotionVectors/Output), correct PerfQualityValue enum (Performance=0, Balanced=1, Quality=2, UltraPerformance=3), and lazy feature creation with a real command buffer.
+2. **Vulkan device extensions.** DLSS also needs four device extensions that
+   wgpu-hal never enables: `VK_NVX_binary_import`, `VK_NVX_image_view_handle`,
+   `VK_EXT_buffer_device_address`, `VK_KHR_push_descriptor`. Without them,
+   `CreateFeature` fails with `0xBAD00007` (FAIL_NotInitialized). Fixed by
+   vendoring wgpu-hal into `vendor/wgpu-hal` and patching
+   `get_required_extensions` to enable them when the device supports them
+   (guarding the EXT/KHR buffer-device-address mutual exclusion), wired in via
+   `[patch.crates-io]` in `Cargo.toml`.
+
+The render path renders the scene at the reduced internal resolution, generates
+motion vectors + jittered projection, and calls `NVSDK_NGX_VULKAN_EvaluateFeature`
+to reconstruct the full-res frame. It still falls back to a plain upscale when
+DLSS is unavailable.
+
+To enable NGX logging for debugging (requires admin):
+```
+reg add "HKLM\SOFTWARE\NVIDIA Corporation\Global\NGXCore" /v LogLevel /t REG_DWORD /d 2 /f
+reg add "HKLM\SOFTWARE\NVIDIA Corporation\Global\NGXCore" /v LogPath /t REG_SZ /d "<dir>" /f
+```
+NGX writes `nvngx.log` / `nvngx_01.log` to the app data path (the exe directory).
+
+Also fixed earlier: NGX parameter vtable slot order (Set: P=0, D12=1, D11=2, I=3, U32=4, D=5, F=6, U64=7), short parameter names (Width/Height/OutWidth/OutHeight/PerfQualityValue/Color/Depth/MotionVectors/Output), correct PerfQualityValue enum (Performance=0, Balanced=1, Quality=2, UltraPerformance=3), and lazy feature creation with a real command buffer.

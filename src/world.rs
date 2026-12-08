@@ -142,13 +142,20 @@ impl World {
                 let wx = cx * CHUNK_SIZE as i32 + lx;
                 let wz = cz * CHUNK_SIZE as i32 + lz;
                 let h = self.height_at(wx, wz);
-                // Carve water beds deeper so oceans have real depth: the deeper
-                // the terrain is below sea level, the more we dig it out, giving
-                // a proper deep-ocean basin instead of a 3-block puddle.
+                // Carve water beds deeper so oceans have real depth, but keep
+                // the shoreline shallow: only dig out water that is already a
+                // few blocks below sea level, and scale the extra depth with how
+                // far below it is. This gives a clear shallow beach that drops
+                // off into a deep ocean, instead of a wall of water at the shore.
                 let h = if h < SEA_LEVEL {
                     let below = SEA_LEVEL - h;
-                    // Deep basins get carved much deeper (up to ~30 blocks).
-                    (h - below / 2 - 4).max(2)
+                    if below <= 2 {
+                        // Shoreline: keep it shallow (1-2 blocks of water).
+                        h
+                    } else {
+                        // Deeper water: carve a basin that grows with depth.
+                        (h - (below - 2) / 2 - 2).max(2)
+                    }
                 } else {
                     h
                 };

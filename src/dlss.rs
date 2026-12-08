@@ -110,6 +110,45 @@ type FnInitVulkanCore = unsafe extern "system" fn(
     sdk_version: u64,
 ) -> NgxResult;
 
+/// `NVSDK_NGX_VULKAN_Init_Ext2` — the core's extended init that also takes the
+/// Vulkan loader function pointers and a parameter block. The core needs
+/// `vkGetInstanceProcAddr`/`vkGetDeviceProcAddr` to set up Vulkan dispatch for
+/// the DLSS snippet; without them the snippet fails to initialise and
+/// `CreateFeature` returns `FAIL_UnableToInitializeFeature` (0xBAD0000B).
+type FnInitVulkanCoreExt2 = unsafe extern "system" fn(
+    application_id: u64,
+    application_data_path: *const u16,
+    instance: *mut c_void,
+    physical_device: *mut c_void,
+    device: *mut c_void,
+    get_instance_proc_addr: *mut c_void,
+    get_device_proc_addr: *mut c_void,
+    sdk_version: u64,
+    parameters: *mut c_void,
+) -> NgxResult;
+
+/// `NVSDK_NGX_VULKAN_Init_ProjectID` — initialise NGX using a project ID
+/// instead of an NVIDIA-issued application ID. This is the documented path for
+/// applications that do not have an app ID from NVIDIA. The current DLSS
+/// snippet carries the `REQUIRE_CMSID` flag, which rejects `ApplicationId = 0`
+/// ("Invalid app id was passed in"), so this is required for DLSS to load.
+///
+/// The NGX **Core** exports this with the short "snippet-host" signature (no
+/// GIPA/GDPA/FeatureInfo), matching its `NVSDK_NGX_VULKAN_Init`:
+///   (const char* InProjectId, NVSDK_NGX_EngineType InEngineType,
+///    const char* InEngineVersion, const wchar_t* InApplicationDataPath,
+///    VkInstance, VkPhysicalDevice, VkDevice, NVSDK_NGX_Version)
+type FnInitVulkanProjectId = unsafe extern "system" fn(
+    project_id: *const i8,
+    engine_type: i32,
+    engine_version: *const i8,
+    application_data_path: *const u16,
+    instance: *mut c_void,
+    physical_device: *mut c_void,
+    device: *mut c_void,
+    sdk_version: u64,
+) -> NgxResult;
+
 /// NGX logging callback: `void(const char* message, int level, int source)`.
 /// Kept for future use when passing a `FeatureCommonInfo` with logging enabled.
 #[allow(dead_code)]
@@ -320,6 +359,8 @@ struct NgxRuntime {
     is_core: bool,
     init_vulkan: FnInitVulkan,
     init_vulkan_core: FnInitVulkanCore,
+    init_vulkan_core_ext2: Option<FnInitVulkanCoreExt2>,
+    init_vulkan_project_id: Option<FnInitVulkanProjectId>,
     shutdown_device: FnShutdown1,
     shutdown: FnShutdown2,
     /// Optional — not all NGX builds export this.
@@ -402,6 +443,14 @@ fn load_runtime() -> Option<NgxRuntime> {
                 Ok(f) => *f,
                 Err(_) => continue,
             };
+            let init_vulkan_core_ext2 = lib
+                .get::<FnInitVulkanCoreExt2>(b"NVSDK_NGX_VULKAN_Init_Ext2\0")
+                .ok()
+                .map(|f| *f);
+            let init_vulkan_project_id = lib
+                .get::<FnInitVulkanProjectId>(b"NVSDK_NGX_VULKAN_Init_ProjectID\0")
+                .ok()
+                .map(|f| *f);
             let shutdown_device = match lib.get::<FnShutdown1>(b"NVSDK_NGX_VULKAN_Shutdown1\0") {
                 Ok(f) => *f,
                 Err(_) => continue,
@@ -464,6 +513,8 @@ fn load_runtime() -> Option<NgxRuntime> {
                 is_core,
                 init_vulkan,
                 init_vulkan_core,
+                init_vulkan_core_ext2,
+                init_vulkan_project_id,
                 shutdown_device,
                 shutdown,
                 is_feature_supported,
@@ -630,14 +681,50 @@ impl DlssInstance {
             rt.is_core
         );
         let r = if rt.is_core {
-            (rt.init_vulkan_core)(
-                0u64,
-                app_data_path.as_ptr(),
-                instance,
-                physical_device,
-                device,
-                ngx_version(),
-            )
+            // The current DLSS snippet carries the REQUIRE_CMSID flag, which
+            // rejects ApplicationId = 0 with "Invalid app id was passed in".
+            // The documented path for apps without an NVIDIA-issued app ID is
+            // Init_ProjectID with a GUID-like project ID and a custom engine
+            // type. This is what makes the snippet load and CreateFeature work.
+            if let Some(init_pid) = rt.init_vulkan_project_id {
+                // A stable, GUID-like project id (any valid GUID works for a
+                // custom engine; this one is arbitrary but well-formed).
+                let project_id = b"a0f57b54-1daf-4934-90ae-c4035c19df04\0";
+                let engine_version = b"1.0\0";
+                eprintln!("[dlss] using NVSDK_NGX_VULKAN_Init_ProjectID (custom engine)");
+                init_pid(
+                    project_id.as_ptr() as *const i8,
+                    0, // NVSDK_NGX_ENGINE_TYPE_CUSTOM
+                    engine_version.as_ptr() as *const i8,
+                    app_data_path.as_ptr(),
+                    instance,
+                    physical_device,
+                    device,
+                    ngx_version(),
+                )
+            } else if let Some(ext2) = rt.init_vulkan_core_ext2 {
+                eprintln!("[dlss] using NVSDK_NGX_VULKAN_Init_Ext2 (with GIPA/GDPA)");
+                ext2(
+                    0u64,
+                    app_data_path.as_ptr(),
+                    instance,
+                    physical_device,
+                    device,
+                    get_instance_proc_addr,
+                    get_device_proc_addr,
+                    ngx_version(),
+                    std::ptr::null_mut(),
+                )
+            } else {
+                (rt.init_vulkan_core)(
+                    0u64,
+                    app_data_path.as_ptr(),
+                    instance,
+                    physical_device,
+                    device,
+                    ngx_version(),
+                )
+            }
         } else {
             (rt.init_vulkan)(
                 0u64,

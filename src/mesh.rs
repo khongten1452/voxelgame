@@ -8,6 +8,10 @@ pub struct Vertex {
     pub normal: [f32; 3],
     pub uv: [f32; 2],
     pub block_type: f32,
+    /// Per-vertex ambient occlusion (0 = fully occluded corner, 1 = open).
+    /// Computed from neighbouring solid blocks so block edges/corners darken
+    /// realistically instead of reading as a flat, evenly-lit surface.
+    pub ao: f32,
 }
 
 /// A chunk is split into three meshes so each can be drawn in the correct pass:
@@ -52,6 +56,89 @@ fn tile_for(block: u8, up: bool, down: bool) -> u32 {
         x if x == Block::Water as u8 => textures::TILE_STONE,
         _ => textures::TILE_STONE,
     }
+}
+
+/// Map a face corner to texture (u, v) in 0..1 so the texture's vertical axis
+/// aligns with world-up on side faces. This keeps the grass-side top band at the
+/// top of the block instead of rotated into a vertical stripe.
+fn face_uv(offset: &[i32; 3], corner: &[f32; 3]) -> (f32, f32) {
+    if offset[1] != 0 {
+        // Top/bottom faces: map X->u, Z->v directly.
+        (corner[0], corner[2])
+    } else if offset[0] != 0 {
+        // East/west faces: horizontal is Z, vertical is Y (world-up).
+        (corner[2], 1.0 - corner[1])
+    } else {
+        // North/south faces: horizontal is X, vertical is Y (world-up).
+        (corner[0], 1.0 - corner[1])
+    }
+}
+
+/// Compute per-vertex ambient occlusion for a face corner. `side1`/`side2` are
+/// the two edge-adjacent neighbours of the corner and `corner` is the diagonal
+/// neighbour. Following Minecraft's smooth-lighting model, a corner is fully
+/// dark if both sides are solid, and partially dark if one side or the diagonal
+/// is solid.
+fn vertex_ao(side1: bool, side2: bool, corner: bool) -> f32 {
+    if side1 && side2 {
+        0.0
+    } else {
+        let occluders = side1 as i32 + side2 as i32 + corner as i32;
+        1.0 - occluders as f32 * 0.25
+    }
+}
+
+/// Compute ambient occlusion for one corner of a block face. `offset` is the
+/// face normal direction and `corner` is the corner position (0..1 per axis).
+/// We look at the three blocks that touch this corner on the outward side of the
+/// face (two edge neighbours and the diagonal) and darken the corner when they
+/// are solid.
+fn face_ao(
+    world: &World,
+    wx: i32,
+    wy: i32,
+    wz: i32,
+    offset: &[i32; 3],
+    corner: &[f32; 3],
+) -> f32 {
+    // The face lies on the block boundary in the `offset` direction. The two
+    // in-plane axes are the ones where `offset` is zero.
+    let solid = |x: i32, y: i32, z: i32| -> bool {
+        Block::from_u8(world.get(x, y, z)).is_solid()
+    };
+
+    // Outward neighbour cell (just outside the face).
+    let ox = wx + offset[0];
+    let oy = wy + offset[1];
+    let oz = wz + offset[2];
+
+    // Determine the two in-plane axes and the corner's sign along each.
+    let mut axes: [usize; 2] = [0, 0];
+    let mut ai = 0;
+    for a in 0..3 {
+        if offset[a] == 0 {
+            axes[ai] = a;
+            ai += 1;
+        }
+    }
+    // Sign of the corner along each in-plane axis (corner is 0 or 1).
+    let s0 = if corner[axes[0]] > 0.5 { 1 } else { -1 };
+    let s1 = if corner[axes[1]] > 0.5 { 1 } else { -1 };
+
+    // Build the three neighbour positions: side1, side2, diagonal.
+    let mut side1 = [ox, oy, oz];
+    side1[axes[0]] += s0;
+    let mut side2 = [ox, oy, oz];
+    side2[axes[1]] += s1;
+    let mut diag = [ox, oy, oz];
+    diag[axes[0]] += s0;
+    diag[axes[1]] += s1;
+
+    vertex_ao(
+        solid(side1[0], side1[1], side1[2]),
+        solid(side2[0], side2[1], side2[2]),
+        solid(diag[0], diag[1], diag[2]),
+    )
 }
 
 pub fn build_chunk_mesh(world: &World, cx: i32, cz: i32) -> ChunkMesh {
@@ -117,17 +204,31 @@ pub fn build_chunk_mesh(world: &World, cx: i32, cz: i32) -> ChunkMesh {
                     let down = offset[1] == -1;
                     let tile = tile_for(block, up, down);
                     let [u0, v0, u1, v1] = textures::tile_uv(tile);
-                    let uvs = [(u0, v1), (u1, v1), (u1, v0), (u0, v0)];
                     let corners = quad_corners(offset);
 
+                    // Per-vertex ambient occlusion from the neighbouring solid
+                    // blocks around each face corner (Minecraft smooth lighting).
+                    let mut aos = [1.0f32; 4];
+                    if !is_cutout {
+                        for (idx, corner) in corners.iter().enumerate() {
+                            aos[idx] = face_ao(world, wx, y as i32, wz, offset, corner);
+                        }
+                    }
+
                     let vi = target.vertices.len() as u32;
-                    for (idx, &(u, v)) in uvs.iter().enumerate() {
-                        let corner = corners[idx];
+                    for (idx, corner) in corners.iter().enumerate() {
+                        // Geometry-aware UVs: the texture's vertical axis must
+                        // align with world-up on side faces (otherwise the
+                        // grass-side top band renders as a vertical stripe).
+                        let (fu, fv) = face_uv(offset, corner);
+                        let u = u0 + fu * (u1 - u0);
+                        let v = v0 + fv * (v1 - v0);
                         target.vertices.push(Vertex {
                             pos: [wx as f32 + corner[0], y as f32 + corner[1], wz as f32 + corner[2]],
                             normal: *normal,
                             uv: [u, v],
                             block_type: block as f32,
+                            ao: aos[idx],
                         });
                     }
                     target.indices.extend_from_slice(&[vi, vi + 1, vi + 2, vi, vi + 2, vi + 3]);
@@ -154,6 +255,7 @@ fn emit_water_grid(mesh: &mut MeshBuffers, wx: i32, y: i32, wz: i32) {
                 normal: [0.0, 1.0, 0.0],
                 uv: [gx as f32 / N as f32, gy as f32 / N as f32],
                 block_type: Block::Water as u8 as f32,
+                ao: 1.0,
             });
         }
     }

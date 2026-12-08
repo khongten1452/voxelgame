@@ -300,6 +300,9 @@ fn vs_main(input: VertexInput) -> VertexOutput {
 
 // Reconstruct the world-space position of a screen pixel from its depth.
 fn world_from_depth(uv: vec2<f32>, depth: f32) -> vec3<f32> {
+    // The projection has a negated Y (proj[1][1] = -f) so that the image renders
+    // upright, which means NDC y=+1 is world-down. Screen UV y=0 is the top, so
+    // this mapping (uv.y*2-1) is the correct inverse for that projection.
     let ndc = vec2<f32>(uv.x * 2.0 - 1.0, uv.y * 2.0 - 1.0);
     let clip = vec4<f32>(ndc, depth, 1.0);
     let world = camera.inv_view_proj * clip;
@@ -401,19 +404,22 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     var underwater = bottom_color * (1.0 + caustics * 0.5);
 
     // --- Depth-based water body ---
-    // Shallow water is clear (you see the sandy bottom); deep water is dark
-    // blue-green and opaque. Driven by the real water thickness under each pixel.
-    let depth01 = saturate(water_depth / 14.0);
+    // Shallow water is clear (you see the sandy bottom through it); deep water is
+    // dark blue-green and opaque. Driven by the real water thickness under each
+    // pixel. The transition is gradual so a beach fades into deep ocean.
+    let depth01 = saturate(water_depth / 10.0);
 
     // Physically-plausible water body colour: deep water absorbs red first, so
     // it reads as a dark teal-blue. Shallow water is a light, clear blue-green.
-    let shallow_body = vec3<f32>(0.16, 0.42, 0.46);
-    let deep_body = vec3<f32>(0.02, 0.09, 0.16);
-    let body_tint = mix(shallow_body, deep_body, saturate(depth01 * 1.3));
+    let shallow_body = vec3<f32>(0.10, 0.34, 0.40);
+    let deep_body = vec3<f32>(0.015, 0.07, 0.14);
+    let body_tint = mix(shallow_body, deep_body, saturate(depth01 * 1.2));
 
-    // How much of the bottom shows through: clear shallow, opaque deep.
-    let bottom_visibility = 1.0 - saturate(depth01 * 1.6);
-    underwater = mix(body_tint, underwater * mix(vec3<f32>(1.0), body_tint, 0.5), bottom_visibility);
+    // How much of the bottom shows through: fully clear in very shallow water
+    // (you see the sand), fading to opaque as it deepens. SEUS shallow water is
+    // almost completely transparent.
+    let bottom_visibility = 1.0 - smoothstep(0.0, 0.55, depth01);
+    underwater = mix(body_tint, underwater * mix(vec3<f32>(1.0), body_tint, 0.35), bottom_visibility);
 
     // --- Reflection: screen-space reflection of the real terrain/sky ---
     let refl_dir = reflect(-view_dir, n);

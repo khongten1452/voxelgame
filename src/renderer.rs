@@ -258,9 +258,12 @@ fn create_atlas(device: &wgpu::Device, queue: &wgpu::Queue) -> (wgpu::TextureVie
         label: Some("atlas_sampler"),
         address_mode_u: wgpu::AddressMode::ClampToEdge,
         address_mode_v: wgpu::AddressMode::ClampToEdge,
+        // Nearest mipmap selection avoids blending between atlas tiles at
+        // coarse levels (which produced bright seam lines along block edges).
+        // Linear within a level keeps the texture itself smooth.
         mag_filter: wgpu::FilterMode::Linear,
         min_filter: wgpu::FilterMode::Linear,
-        mipmap_filter: wgpu::FilterMode::Linear,
+        mipmap_filter: wgpu::FilterMode::Nearest,
         ..Default::default()
     });
     (view, nview, sampler)
@@ -680,7 +683,7 @@ pub fn create_resources(
         ],
     });
 
-    let post_uniforms = PostUniforms { exposure: 1.0, gamma: 2.2, saturation: 1.1 };
+    let post_uniforms = PostUniforms { exposure: 1.05, gamma: 2.2, saturation: 1.12 };
     let post_uniform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("post_uniforms"),
         contents: bytemuck::cast_slice(&[post_uniforms]),
@@ -812,8 +815,12 @@ pub fn create_resources(
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
         format: wgpu::TextureFormat::Rgba8Unorm,
+        // DLSS writes its result through a storage image (UAV), so the output
+        // texture must be usable as a storage binding — otherwise NGX cannot
+        // write to it and the presented frame is black.
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT
             | wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::STORAGE_BINDING
             | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
     });
@@ -969,6 +976,7 @@ fn mesh_vertex_buffer_layout() -> wgpu::VertexBufferLayout<'static> {
             wgpu::VertexAttribute { offset: std::mem::size_of::<[f32; 3]>() as u64, shader_location: 1, format: wgpu::VertexFormat::Float32x3 },
             wgpu::VertexAttribute { offset: std::mem::size_of::<[f32; 6]>() as u64, shader_location: 2, format: wgpu::VertexFormat::Float32x2 },
             wgpu::VertexAttribute { offset: std::mem::size_of::<[f32; 8]>() as u64, shader_location: 3, format: wgpu::VertexFormat::Float32 },
+            wgpu::VertexAttribute { offset: std::mem::size_of::<[f32; 9]>() as u64, shader_location: 4, format: wgpu::VertexFormat::Float32 },
         ],
     }
 }

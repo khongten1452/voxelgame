@@ -8,6 +8,7 @@ struct VertexInput {
     @location(1) normal: vec3<f32>,
     @location(2) uv: vec2<f32>,
     @location(3) block_type: f32,
+    @location(4) ao: f32,
 };
 
 struct VertexOutput {
@@ -19,6 +20,7 @@ struct VertexOutput {
     // textured path (sampling the whole atlas -> checkerboard garbage).
     @location(2) @interpolate(flat) block_type: f32,
     @location(3) world_pos: vec3<f32>,
+    @location(4) ao: f32,
 };
 
 struct CameraUniform {
@@ -76,11 +78,28 @@ fn vs_main(input: VertexInput) -> VertexOutput {
     if (input.block_type == 5.0) {
         pos.y += water_wave(pos, camera.time.x);
     }
+    // Wind sway for foliage: leaves and grass tops move in the breeze. The sway
+    // is strongest at the top of the block and grows with a travelling gust so
+    // it looks like wind moving across the world rather than a uniform wobble.
+    if (input.block_type == 9.0 || (input.block_type == 1.0 && input.normal.y > 0.5)) {
+        let t = camera.time.x;
+        // Travelling gust field across the world.
+        let gust = sin(pos.x * 0.35 + pos.z * 0.28 + t * 1.6)
+                 + sin(pos.x * 0.13 - pos.z * 0.21 + t * 0.9) * 0.6;
+        let amp = 0.06 + 0.04 * gust;
+        // Sway horizontally; leaves (block 9) sway more than grass.
+        let sway = select(amp * 0.7, amp * 1.6, input.block_type == 9.0);
+        pos.x += sin(t * 2.1 + pos.z * 0.7) * sway;
+        pos.z += cos(t * 1.8 + pos.x * 0.6) * sway;
+        // A little vertical flutter.
+        pos.y += sin(t * 3.0 + pos.x * 1.3 + pos.z) * sway * 0.3;
+    }
     out.position = camera.view_proj * vec4<f32>(pos, 1.0);
     out.normal = input.normal;
     out.uv = input.uv;
     out.block_type = input.block_type;
     out.world_pos = pos;
+    out.ao = input.ao;
     return out;
 }
 
@@ -184,43 +203,48 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         out_alpha = 0.35;
     }
 
-    // Normal mapping from the PBR normal atlas (reduced strength to avoid
-    // the side faces going black).
+    // Normal mapping from the PBR normal atlas. Kept subtle so block faces read as
+    // their texture rather than as a bumpy surface; the atlas gutter prevents
+    // edge bleeding.
     let nm = textureSample(normal_tex, atlas_sampler, input.uv).rgb * 2.0 - 1.0;
     let frame = tangent_frame(input.normal);
-    let n = normalize(frame.t * nm.x * 0.4 + frame.b * nm.y * 0.4 + input.normal * (0.6 + nm.z * 0.4));
+    let n = normalize(frame.t * nm.x * 0.10 + frame.b * nm.y * 0.10 + input.normal * (0.95 + nm.z * 0.05));
 
-    // --- Opaque blocks: PBR-ish lighting with normal map ---
-    // Hemisphere ambient (sky above, ground bounce below) so vertical faces
-    // aren't black, plus a soft sun term and a fill light. Ambient and sun
-    // both scale with daylight so night is genuinely dark.
+    // --- Opaque blocks: SEUS-style lighting ---
+    // Real SEUS lights the world with a warm directional sun plus a cool sky
+    // ambient, with the sun's colour and intensity driven by the time of day.
+    // We reproduce that: a warm sun term, a bright blue sky ambient, and the
+    // baked per-vertex AO to give blocks real depth and contact shadows.
+    let ao = clamp(input.ao, 0.0, 1.0);
+    // AO curve: darken occluded corners but keep open faces bright.
+    let ao_term = mix(0.62, 1.0, ao);
+
+    // Sky ambient (cool, from above) and ground bounce (warm, from below).
+    // Vertical faces still receive substantial sky ambient in SEUS, so the
+    // facing dependence is gentle: sides get a blend, not the dark ground term.
     let up = clamp(input.normal.y * 0.5 + 0.5, 0.0, 1.0);
-    let sky_amb = vec3<f32>(0.85, 0.92, 1.05);
-    let ground_amb = vec3<f32>(0.60, 0.55, 0.48);
+    let sky_amb = vec3<f32>(0.62, 0.70, 0.84);
+    let ground_amb = vec3<f32>(0.50, 0.47, 0.42);
     let ambient_base = mix(ground_amb, sky_amb, up);
-    // Night ambient is dim and blue; day ambient is bright.
-    let ambient = ambient_base * mix(0.18, 1.0, daylight);
+    // Day/night ambient: bright blue day, dim blue night.
+    let ambient = ambient_base * mix(0.16, 1.05, daylight) * ao_term;
 
+    // Warm directional sunlight (SEUS colorSunlight ~ (1.0, 0.92, 0.78)).
     let ndl = max(dot(n, sun_dir), 0.0);
-    // Sun only lights the world when it's above the horizon.
     let sun_strength = clamp(daylight, 0.0, 1.0) * (1.0 - weather * 0.6);
-    let sun = vec3<f32>(1.0, 0.96, 0.88) * ndl * 0.55 * sun_strength;
-
-    // Cheap specular for stone-like surfaces.
-    let view_dir = normalize(camera.cam_pos.xyz - input.world_pos);
-    let h = normalize(sun_dir + view_dir);
-    let spec = pow(max(dot(n, h), 0.0), 32.0) * 0.10 * sun_strength;
+    // Sun only lights surfaces facing it; combine with AO for contact shadowing.
+    let sun = vec3<f32>(1.0, 0.90, 0.72) * ndl * 0.75 * sun_strength * ao_term;
 
     // Grass tiles are authored as olive tint-masks; convert to luminance then
     // apply Minecraft's green biome tint to the *top* faces only.
     var albedo = tex.rgb;
     if (input.block_type == 1.0 && input.normal.y > 0.5) {
         let luma = dot(tex.rgb, vec3<f32>(0.299, 0.587, 0.114));
-        let grass_tint = vec3<f32>(0.32, 0.60, 0.24);
-        albedo = mix(tex.rgb, vec3<f32>(luma) * grass_tint * 1.7, 0.85);
+        let grass_tint = vec3<f32>(0.40, 0.66, 0.24);
+        albedo = mix(tex.rgb, vec3<f32>(luma) * grass_tint * 1.9, 0.9);
     }
 
-    var color = albedo * (ambient + sun) + vec3<f32>(spec);
+    var color = albedo * (ambient + sun);
     color = mix(color, sky, fog);
 
     // Underwater: if the camera is submerged, tint everything blue-green and

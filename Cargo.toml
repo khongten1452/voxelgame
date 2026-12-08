@@ -13,6 +13,13 @@ png = "0.17"
 libloading = "0.8"
 ash = "0.37"
 
+# Patch wgpu-hal to enable the Vulkan device extensions that NVIDIA NGX/DLSS
+# requires (VK_NVX_binary_import, VK_NVX_image_view_handle,
+# VK_EXT_buffer_device_address, VK_KHR_push_descriptor). Upstream wgpu never
+# enables these, so DLSS feature creation fails.
+[patch.crates-io]
+wgpu-hal = { path = "vendor/wgpu-hal" }
+
 [profile.release]
 opt-level = 3
 lto = true
