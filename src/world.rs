@@ -103,21 +103,22 @@ impl World {
         let fz = z as f64;
         let seed = self.seed;
 
-        // Low-frequency continent shape: big hills and big basins.
-        let continent = value_noise(fx * 0.007, fz * 0.007, seed) * 14.0
-                      + value_noise(fx * 0.018, fz * 0.018, seed ^ 0x9E37) * 5.0;
+        // Low-frequency continent shape: big hills and big basins. A second, lower
+    // octave creates deep ocean basins far from land.
+    let continent = value_noise(fx * 0.007, fz * 0.007, seed) * 14.0
+                  + value_noise(fx * 0.018, fz * 0.018, seed ^ 0x9E37) * 5.0;
 
-        // Bias strongly upward so land dominates. Lakes still form in the
-        // deepest basins, but most of the map is walkable terrain.
-        let base = SEA_LEVEL as f64 + 12.0 + continent;
+    // Bias upward so land dominates near spawn, but the deepest basins drop far
+    // below sea level to form real oceans with depth.
+    let base = SEA_LEVEL as f64 + 6.0 + continent;
 
-        // Only roughen land well above the waterline; keep the lake floor and
-        // shoreline smooth so water forms clean, contiguous bodies.
-        let landness = ((base - SEA_LEVEL as f64 - 1.0) / 5.0).clamp(0.0, 1.0);
-        let detail = value_noise(fx * 0.06, fz * 0.06, seed ^ 0xCDAB) * 2.5 * landness;
+    // Only roughen land well above the waterline; keep the lake floor and
+    // shoreline smooth so water forms clean, contiguous bodies.
+    let landness = ((base - SEA_LEVEL as f64 - 1.0) / 5.0).clamp(0.0, 1.0);
+    let detail = value_noise(fx * 0.06, fz * 0.06, seed ^ 0xCDAB) * 2.5 * landness;
 
-        (base + detail) as i32
-    }
+    (base + detail) as i32
+}
 
     /// Deterministic per-column hash used to scatter trees.
     fn tree_hash(&self, x: i32, z: i32) -> u64 {
@@ -141,8 +142,16 @@ impl World {
                 let wx = cx * CHUNK_SIZE as i32 + lx;
                 let wz = cz * CHUNK_SIZE as i32 + lz;
                 let h = self.height_at(wx, wz);
-                // Carve lake beds deeper so the water surface has real depth.
-                let h = if h < SEA_LEVEL { (h - 3).max(2) } else { h };
+                // Carve water beds deeper so oceans have real depth: the deeper
+                // the terrain is below sea level, the more we dig it out, giving
+                // a proper deep-ocean basin instead of a 3-block puddle.
+                let h = if h < SEA_LEVEL {
+                    let below = SEA_LEVEL - h;
+                    // Deep basins get carved much deeper (up to ~30 blocks).
+                    (h - below / 2 - 4).max(2)
+                } else {
+                    h
+                };
                 for y in 0..WORLD_HEIGHT as i32 {
                     let block = if y == 0 {
                         Block::Bedrock

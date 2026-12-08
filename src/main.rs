@@ -431,6 +431,27 @@ impl ApplicationHandler for VoxelApp {
         self.camera = spawn_pos;
         self.pitch = spawn_pitch;
         self.yaw = spawn_yaw;
+        // Debug: VOXEL_DEEP raises the camera high over the deepest water so the
+        // deep-ocean swirl can be inspected.
+        if std::env::var("VOXEL_DEEP").is_ok() {
+            let mut best = (0i32, 0i32, 0i32);
+            for x in -100..100 {
+                for z in -100..100 {
+                    let mut d = 0;
+                    for y in 1..world::SEA_LEVEL {
+                        if world.get(x, y, z) == world::Block::Water as u8 {
+                            d += 1;
+                        }
+                    }
+                    if d > best.2 {
+                        best = (x, z, d);
+                    }
+                }
+            }
+            self.camera = [best.0 as f32 + 0.5, world::SEA_LEVEL as f32 + 3.0, best.1 as f32 + 0.5];
+            self.pitch = -0.22;
+            eprintln!("[spawn] DEEP override -> {:?} depth {}", self.camera, best.2);
+        }
 
         self.device = Some(device);
         self.queue = Some(queue);
