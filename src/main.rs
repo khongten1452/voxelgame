@@ -65,6 +65,10 @@ struct VoxelApp {
     dirty_chunks: HashSet<(i32, i32)>,
     /// Last chunk the player was in, to detect streaming needs.
     last_player_chunk: (i32, i32),
+    /// Whether the player is in flight mode (double-tap space toggles).
+    flying: bool,
+    /// Timestamp of the last space press, for double-tap detection.
+    last_space_press: Option<std::time::Instant>,
 }
 
 struct ChunkGpu {
@@ -110,6 +114,8 @@ impl VoxelApp {
             player_height: 1.8,
             dirty_chunks: HashSet::new(),
             last_player_chunk: (i32::MIN, i32::MIN),
+            flying: false,
+            last_space_press: None,
         }
     }
 
@@ -169,6 +175,24 @@ impl VoxelApp {
         let accel = if self.on_ground { 60.0 } else { 20.0 };
         self.velocity[0] += (wish[0] * speed - self.velocity[0]) * (accel * dt).min(1.0);
         self.velocity[2] += (wish[2] * speed - self.velocity[2]) * (accel * dt).min(1.0);
+
+        if self.flying {
+            // Flight: no gravity. Space ascends, Shift/Ctrl descends. Vertical
+            // velocity eases toward the requested direction for smooth motion.
+            let mut vy = 0.0f32;
+            if self.keys.contains(&KeyCode::Space) {
+                vy += speed * 0.8;
+            }
+            if self.keys.contains(&KeyCode::ShiftLeft)
+                || self.keys.contains(&KeyCode::ControlLeft)
+            {
+                vy -= speed * 0.8;
+            }
+            self.velocity[1] += (vy - self.velocity[1]) * (accel * dt).min(1.0);
+            self.on_ground = false;
+            self.move_with_collision(dt);
+            return;
+        }
 
         // Gravity.
         self.velocity[1] -= 28.0 * dt;
@@ -642,6 +666,21 @@ impl VoxelApp {
             KeyCode::KeyF => {
                 // Toggle flight-ish: teleport up a little (debug).
                 self.camera[1] += 5.0;
+            }
+            KeyCode::Space => {
+                // Double-tap space toggles flight mode.
+                let now = std::time::Instant::now();
+                let double_tap = self
+                    .last_space_press
+                    .map(|t| now.duration_since(t).as_millis() < 350)
+                    .unwrap_or(false);
+                if double_tap {
+                    self.flying = !self.flying;
+                    self.velocity[1] = 0.0;
+                    self.last_space_press = None;
+                } else {
+                    self.last_space_press = Some(now);
+                }
             }
             _ => {}
         }
