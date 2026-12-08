@@ -539,8 +539,11 @@ impl ApplicationHandler for VoxelApp {
                 if let PhysicalKey::Code(keycode) = event.physical_key {
                     match event.state {
                         ElementState::Pressed => {
+                            // `insert` returns true when the key was newly added
+                            // (a fresh press), false on OS key-repeat. Only fire
+                            // the press action on the fresh press.
                             let was = self.keys.insert(keycode);
-                            if !was {
+                            if was {
                                 self.on_key_press(keycode);
                             }
                             if keycode == KeyCode::Escape && self.grabbed {

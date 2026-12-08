@@ -117,7 +117,7 @@ fn get_waves(position: vec3<f32>, frame_time: f32) -> f32 {
 // lower-frequency, so the raw gradient is tiny; we scale it up to produce the
 // same visible ripple amplitude. The *structure* (finite-difference gradient of
 // the wave field, Y-up normal) is SEUS's.
-const WAVE_NORMAL_COMPENSATION: f32 = 10.0;
+const WAVE_NORMAL_COMPENSATION: f32 = 4.0;
 
 fn get_waves_normal(position: vec3<f32>, frame_time: f32) -> vec3<f32> {
     let sample_distance = 13.0;
@@ -400,34 +400,25 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let caustics = calculate_water_caustics(scene_world, -sun_dir, frame_time);
     var underwater = bottom_color * (1.0 + caustics * 0.5);
 
-    // --- Depth-based water type ---
-    // Shallow (beach): clear, you see the sandy bottom. Mid: teal. Deep ocean:
-    // dark blue with the swirling surface pattern. This is driven by the real
-    // water thickness under each pixel.
-    let depth01 = saturate(water_depth / 8.0);
+    // --- Depth-based water body ---
+    // Shallow water is clear (you see the sandy bottom); deep water is dark
+    // blue-green and opaque. Driven by the real water thickness under each pixel.
+    let depth01 = saturate(water_depth / 14.0);
 
-    // Clear beach water: barely tinted, bottom fully visible.
-    let beach_tint = vec3<f32>(0.55, 0.85, 0.88);
-    // Mid-depth teal.
-    let mid_tint = vec3<f32>(0.10, 0.42, 0.52);
-    // Deep ocean: dark navy blue.
-    let deep_tint = vec3<f32>(0.02, 0.10, 0.24);
+    // Physically-plausible water body colour: deep water absorbs red first, so
+    // it reads as a dark teal-blue. Shallow water is a light, clear blue-green.
+    let shallow_body = vec3<f32>(0.16, 0.42, 0.46);
+    let deep_body = vec3<f32>(0.02, 0.09, 0.16);
+    let body_tint = mix(shallow_body, deep_body, saturate(depth01 * 1.3));
 
-    // Blend beach -> mid -> deep by depth.
-    var body_tint = mix(beach_tint, mid_tint, saturate(depth01 * 2.0));
-    body_tint = mix(body_tint, deep_tint, saturate((depth01 - 0.4) * 2.0));
-
-    // How much of the bottom shows through: clear at the beach, opaque deep.
-    let bottom_visibility = 1.0 - saturate(depth01 * 1.4);
-    underwater = mix(body_tint, underwater * mix(vec3<f32>(1.0), body_tint, 0.4), bottom_visibility);
+    // How much of the bottom shows through: clear shallow, opaque deep.
+    let bottom_visibility = 1.0 - saturate(depth01 * 1.6);
+    underwater = mix(body_tint, underwater * mix(vec3<f32>(1.0), body_tint, 0.5), bottom_visibility);
 
     // --- Reflection: screen-space reflection of the real terrain/sky ---
-    // Clear water reflects only a little; most of the view is the bottom seen
-    // through the water. Keep the reflection subtle so it reads as water, not
-    // polished metal.
     let refl_dir = reflect(-view_dir, n);
     var reflection = trace_ssr(p, refl_dir, sky);
-    reflection *= 0.85;
+    reflection *= 0.9;
 
     // --- Surface lighting: SEUS skylight + OrenNayar sunlight + GGX specular ---
     // SEUS's sunlightMult (composite2.fsh): 12.0 * ... * SUNLIGHT_INTENSITY.
@@ -438,32 +429,14 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     // specular, not a sharp glint.
     let specular = specular_ggx(n, view_dir, sun_dir, 1.0, 0.02, color_sunlight) * sunlight_mult;
 
-    // Clear water reflects the sky and terrain — this is what makes the wave
-    // ripples visible on the surface. Shallow beach water reflects a little so
-    // the bottom shows; deep ocean is dark and absorbs, so it reflects less and
-    // shows its own swirling body instead.
-    let reflect_amount = clamp(fresnel, 0.0, 1.0) * mix(0.35, 0.18, saturate(depth01));
+    // Fresnel-weighted reflection over the water body. At grazing angles the
+    // surface reflects more (sky/terrain); looking down you see the water body.
+    // Capped so it never reads as a mirror.
+    let reflect_amount = clamp(fresnel, 0.0, 1.0) * 0.55;
     var color = mix(underwater, reflection, reflect_amount);
 
-    // Deep-ocean swirl on the final surface: the characteristic flowing dark
-    // blue bands of deep SEUS ocean. A procedural swirl pattern driven by world
-    // position + time, gated to deep water only.
-    let deep_vis = saturate((depth01 - 0.25) * 2.0);
-    // Swirl: broad rotating bands driven by world position + time.
-    let sp = p.xz * 0.9;
-    let sr = length(sp);
-    let sang = atan2(sp.y, sp.x) + sr * 0.6 + frame_time * 0.15;
-    let band = sin(sang * 1.5 + sr * 1.0) * 0.5 + 0.5;
-    let band2 = sin(sp.x * 0.5 + frame_time * 0.2) * sin(sp.y * 0.5 - frame_time * 0.15) * 0.5 + 0.5;
-    let swirl2 = saturate(band * 0.6 + band2 * 0.4);
-    // Dark navy troughs and brighter blue current crests — the deep-ocean look.
-    let swirl_dark2 = vec3<f32>(0.01, 0.04, 0.12);
-    let swirl_light2 = vec3<f32>(0.06, 0.34, 0.60);
-    // Deep water is dominated by its own dark swirling body, not the sky.
-    color = mix(color, mix(swirl_dark2, swirl_light2, swirl2), deep_vis * 0.9);
-
     // Sun glints on the ripples — bright specular sparkles on the wave crests.
-    color += specular * 1.5;
+    color += specular * 1.2;
 
     // Distance fog toward the sky (matches the scene shader).
     let dist = length(camera.cam_pos.xyz - p);
