@@ -1,0 +1,17 @@
+# Rust build artifacts
+/target/
+
+# Screenshots / debug dumps
+/shot.bmp
+/shot.png
+/walk.bmp
+/walk.png
+/atlas_dump.png
+/atlas_dump_view.png
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+.DS_Store/shot_now.png

@@ -1,0 +1,18 @@
+[package]
+name = "voxelgame"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+winit = "0.30"
+pollster = "0.3"
+wgpu = { version = "0.20", features = ["vulkan-portability", "spirv", "glsl", "webgl"] }
+rand = "0.8"
+bytemuck = { version = "1", features = ["derive"] }
+png = "0.17"
+libloading = "0.8"
+ash = "0.37"
+
+[profile.release]
+opt-level = 3
+lto = true

@@ -1,0 +1,1200 @@
+mod world;
+mod mesh;
+mod renderer;
+mod dlss;
+mod textures;
+
+use std::collections::HashSet;
+use std::sync::Arc;
+use winit::{
+    application::ApplicationHandler,
+    event::{DeviceEvent, ElementState, MouseButton, WindowEvent},
+    event_loop::EventLoop,
+    keyboard::{KeyCode, PhysicalKey},
+    window::{CursorGrabMode, Window, WindowAttributes},
+};
+
+/// Blocks the player can place, in hotbar order.
+const HOTBAR: [world::Block; 9] = [
+    world::Block::Grass,
+    world::Block::Dirt,
+    world::Block::Stone,
+    world::Block::Cobblestone,
+    world::Block::Sand,
+    world::Block::Wood,
+    world::Block::Planks,
+    world::Block::Leaves,
+    world::Block::Glass,
+];
+
+struct VoxelApp {
+    window: Option<Arc<Window>>,
+    device: Option<wgpu::Device>,
+    queue: Option<wgpu::Queue>,
+    surface: Option<wgpu::Surface<'static>>,
+    surface_config: Option<wgpu::SurfaceConfiguration>,
+    resources: Option<renderer::RenderResources>,
+    world: Option<world::World>,
+    // Per-chunk GPU meshes, keyed by chunk coordinate.
+    chunk_meshes: std::collections::HashMap<(i32, i32), ChunkGpu>,
+    keys: HashSet<KeyCode>,
+    camera: [f32; 3],
+    velocity: [f32; 3],
+    yaw: f32,
+    pitch: f32,
+    on_ground: bool,
+    #[allow(dead_code)]
+    dlss: dlss::DlssInstance,
+    grabbed: bool,
+    last_frame: std::time::Instant,
+    frame_count: u64,
+    screenshot_path: Option<String>,
+    elapsed: f32,
+    // Gameplay state.
+    hotbar_index: usize,
+    /// Time of day in [0,1): 0 = midnight, 0.25 = sunrise, 0.5 = noon, 0.75 = sunset.
+    time_of_day: f32,
+    /// Weather intensity 0..1 (rain).
+    weather: f32,
+    /// Player eye height above feet.
+    eye_height: f32,
+    /// Player half-width for collision.
+    player_radius: f32,
+    player_height: f32,
+    /// Chunks that need remeshing next frame (edited or newly streamed).
+    dirty_chunks: HashSet<(i32, i32)>,
+    /// Last chunk the player was in, to detect streaming needs.
+    last_player_chunk: (i32, i32),
+}
+
+struct ChunkGpu {
+    opaque: Option<GpuMesh>,
+    water: Option<GpuMesh>,
+    transparent: Option<GpuMesh>,
+}
+
+struct GpuMesh {
+    vertex_buffer: wgpu::Buffer,
+    index_buffer: wgpu::Buffer,
+    index_count: u32,
+}
+
+impl VoxelApp {
+    fn new() -> Self {
+        Self {
+            window: None,
+            device: None,
+            queue: None,
+            surface: None,
+            surface_config: None,
+            resources: None,
+            world: None,
+            chunk_meshes: std::collections::HashMap::new(),
+            keys: HashSet::new(),
+            camera: [8.0, 46.0, 8.0],
+            velocity: [0.0; 3],
+            yaw: 0.0,
+            pitch: -0.35,
+            on_ground: false,
+            dlss: dlss::DlssInstance::new(dlss::DlssMode::Quality, 1280, 720),
+            grabbed: false,
+            last_frame: std::time::Instant::now(),
+            frame_count: 0,
+            screenshot_path: std::env::var("VOXEL_SCREENSHOT").ok(),
+            elapsed: 0.0,
+            hotbar_index: 0,
+            time_of_day: 0.3, // morning
+            weather: 0.0,
+            eye_height: 1.62,
+            player_radius: 0.3,
+            player_height: 1.8,
+            dirty_chunks: HashSet::new(),
+            last_player_chunk: (i32::MIN, i32::MIN),
+        }
+    }
+
+    /// Forward look direction from yaw/pitch.
+    fn look_dir(&self) -> [f32; 3] {
+        let (sp, cp) = self.pitch.sin_cos();
+        let (sy, cy) = self.yaw.sin_cos();
+        [cp * sy, sp, cp * cy]
+    }
+
+    fn update_player(&mut self, dt: f32) {
+        let (sy, cy) = self.yaw.sin_cos();
+        let forward = [sy, 0.0, cy];
+        let right = [-cy, 0.0, sy];
+
+        let speed = if self.keys.contains(&KeyCode::ControlLeft) { 22.0 } else { 8.0 };
+        let mut wish = [0.0f32; 3];
+        if self.keys.contains(&KeyCode::KeyW) {
+            wish[0] += forward[0];
+            wish[2] += forward[2];
+        }
+        if self.keys.contains(&KeyCode::KeyS) {
+            wish[0] -= forward[0];
+            wish[2] -= forward[2];
+        }
+        if self.keys.contains(&KeyCode::KeyA) {
+            wish[0] -= right[0];
+            wish[2] -= right[2];
+        }
+        if self.keys.contains(&KeyCode::KeyD) {
+            wish[0] += right[0];
+            wish[2] += right[2];
+        }
+        let wlen = (wish[0] * wish[0] + wish[2] * wish[2]).sqrt();
+        if wlen > 1e-4 {
+            wish[0] /= wlen;
+            wish[2] /= wlen;
+        }
+
+        // Horizontal velocity: accelerate toward the wish direction.
+        let accel = if self.on_ground { 60.0 } else { 20.0 };
+        self.velocity[0] += (wish[0] * speed - self.velocity[0]) * (accel * dt).min(1.0);
+        self.velocity[2] += (wish[2] * speed - self.velocity[2]) * (accel * dt).min(1.0);
+
+        // Gravity.
+        self.velocity[1] -= 28.0 * dt;
+        if self.velocity[1] < -60.0 {
+            self.velocity[1] = -60.0;
+        }
+
+        // Jump / swim.
+        let feet = self.camera[1] - self.eye_height;
+        let in_water = {
+            let Some(world) = &self.world else { return };
+            world.get(
+                self.camera[0].floor() as i32,
+                (feet + 0.5).floor() as i32,
+                self.camera[2].floor() as i32,
+            ) == world::Block::Water as u8
+        };
+        if in_water {
+            // Buoyancy + swim up with space.
+            self.velocity[1] += 40.0 * dt;
+            self.velocity[1] = self.velocity[1].clamp(-6.0, 6.0);
+            if self.keys.contains(&KeyCode::Space) {
+                self.velocity[1] = 4.0;
+            }
+        } else if self.keys.contains(&KeyCode::Space) && self.on_ground {
+            self.velocity[1] = 9.0;
+            self.on_ground = false;
+        }
+
+        // Integrate with axis-separated collision.
+        self.move_with_collision(dt);
+    }
+
+    /// Move the player with AABB-vs-voxel collision, resolving each axis
+    /// separately so we slide along walls instead of sticking.
+    fn move_with_collision(&mut self, dt: f32) {
+        let Some(world) = &self.world else { return };
+        let r = self.player_radius;
+        let h = self.player_height;
+
+        let mut feet = [self.camera[0], self.camera[1] - self.eye_height, self.camera[2]];
+
+        let collides = |feet: [f32; 3]| -> bool {
+            let min = [feet[0] - r, feet[1], feet[2] - r];
+            let max = [feet[0] + r, feet[1] + h, feet[2] + r];
+            let x0 = min[0].floor() as i32;
+            let y0 = min[1].floor() as i32;
+            let z0 = min[2].floor() as i32;
+            let x1 = max[0].floor() as i32;
+            let y1 = max[1].floor() as i32;
+            let z1 = max[2].floor() as i32;
+            for x in x0..=x1 {
+                for y in y0..=y1 {
+                    for z in z0..=z1 {
+                        if world::Block::from_u8(world.get(x, y, z)).is_solid() {
+                            return true;
+                        }
+                    }
+                }
+            }
+            false
+        };
+
+        // X axis.
+        let dx = self.velocity[0] * dt;
+        let mut test = feet;
+        test[0] += dx;
+        if !collides(test) {
+            feet[0] = test[0];
+        } else {
+            self.velocity[0] = 0.0;
+        }
+        // Z axis.
+        let dz = self.velocity[2] * dt;
+        test = feet;
+        test[2] += dz;
+        if !collides(test) {
+            feet[2] = test[2];
+        } else {
+            self.velocity[2] = 0.0;
+        }
+        // Y axis.
+        let dy = self.velocity[1] * dt;
+        test = feet;
+        test[1] += dy;
+        if !collides(test) {
+            feet[1] = test[1];
+            self.on_ground = false;
+        } else {
+            if dy < 0.0 {
+                self.on_ground = true;
+            }
+            self.velocity[1] = 0.0;
+        }
+
+        self.camera = [feet[0], feet[1] + self.eye_height, feet[2]];
+    }
+
+    /// Break the block the player is looking at.
+    fn break_block(&mut self) {
+        let dir = self.look_dir();
+        let hit = {
+            let Some(world) = &self.world else { return };
+            match world.raycast(self.camera, dir, 6.0) {
+                Some((hit, _normal)) => hit,
+                None => return,
+            }
+        };
+        let changed = {
+            let Some(world) = &mut self.world else { return };
+            let b = world::Block::from_u8(world.get(hit[0], hit[1], hit[2]));
+            if b == world::Block::Bedrock {
+                return; // indestructible
+            }
+            world.set_block(hit[0], hit[1], hit[2], world::Block::Air)
+        };
+        if changed {
+            self.mark_dirty_around(hit);
+        }
+    }
+
+    /// Place the selected hotbar block against the face the player is looking at.
+    fn place_block(&mut self) {
+        let dir = self.look_dir();
+        let hit = {
+            let Some(world) = &self.world else { return };
+            match world.raycast(self.camera, dir, 6.0) {
+                Some((hit, normal)) => (hit, normal),
+                None => return,
+            }
+        };
+        let (h, normal) = hit;
+        let px = h[0] + normal[0];
+        let py = h[1] + normal[1];
+        let pz = h[2] + normal[2];
+        // Don't place inside the player.
+        let feet = [self.camera[0], self.camera[1] - self.eye_height, self.camera[2]];
+        let r = self.player_radius;
+        let hgt = self.player_height;
+        let overlaps_player = (px as f32) < feet[0] + r
+            && (px as f32 + 1.0) > feet[0] - r
+            && (py as f32) < feet[1] + hgt
+            && (py as f32 + 1.0) > feet[1]
+            && (pz as f32) < feet[2] + r
+            && (pz as f32 + 1.0) > feet[2] - r;
+        if overlaps_player {
+            return;
+        }
+        let block = HOTBAR[self.hotbar_index];
+        let changed = {
+            let Some(world) = &mut self.world else { return };
+            world.set_block(px, py, pz, block)
+        };
+        if changed {
+            self.mark_dirty_around([px, py, pz]);
+        }
+    }
+
+    /// Mark the chunk containing `pos` (and neighbours if on a border) dirty.
+    fn mark_dirty_around(&mut self, pos: [i32; 3]) {
+        let cx = (pos[0] as f32 / world::CHUNK_SIZE as f32).floor() as i32;
+        let cz = (pos[2] as f32 / world::CHUNK_SIZE as f32).floor() as i32;
+        for ox in -1..=1 {
+            for oz in -1..=1 {
+                self.dirty_chunks.insert((cx + ox, cz + oz));
+            }
+        }
+    }
+
+    /// Stream chunks around the player and remesh dirty/new chunks.
+    fn update_chunks(&mut self) {
+        let Some(world) = &mut self.world else { return };
+        let pcx = (self.camera[0] / world::CHUNK_SIZE as f32).floor() as i32;
+        let pcz = (self.camera[2] / world::CHUNK_SIZE as f32).floor() as i32;
+        if (pcx, pcz) == self.last_player_chunk {
+            // Still handle dirty edits.
+            self.remesh_dirty();
+            return;
+        }
+        self.last_player_chunk = (pcx, pcz);
+
+        let generated = world.stream_around(self.camera[0], self.camera[2]);
+        for c in generated {
+            self.dirty_chunks.insert(c);
+        }
+        // Drop GPU meshes for chunks that were unloaded.
+        let live: HashSet<(i32, i32)> = world.chunks.keys().copied().collect();
+        self.chunk_meshes.retain(|k, _| live.contains(k));
+
+        self.remesh_dirty();
+    }
+
+    fn remesh_dirty(&mut self) {
+        if self.dirty_chunks.is_empty() {
+            return;
+        }
+        let dirty: Vec<(i32, i32)> = self.dirty_chunks.drain().collect();
+        let Some(device) = &self.device else { return };
+        let Some(queue) = &self.queue else { return };
+        let Some(world) = &self.world else { return };
+
+        for (cx, cz) in dirty {
+            if !world.chunks.contains_key(&(cx, cz)) {
+                self.chunk_meshes.remove(&(cx, cz));
+                continue;
+            }
+            let chunk_mesh = mesh::build_chunk_mesh(world, cx, cz);
+            let opaque = build_gpu_mesh(device, queue, &chunk_mesh.opaque);
+            let water = build_gpu_mesh(device, queue, &chunk_mesh.water);
+            let transparent = build_gpu_mesh(device, queue, &chunk_mesh.transparent);
+            self.chunk_meshes.insert((cx, cz), ChunkGpu { opaque, water, transparent });
+        }
+    }
+}
+
+fn build_gpu_mesh(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    buffers: &mesh::MeshBuffers,
+) -> Option<GpuMesh> {
+    if buffers.is_empty() {
+        return None;
+    }
+    let vertex_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("chunk_vertices"),
+        size: (buffers.vertices.len() * std::mem::size_of::<mesh::Vertex>()) as u64,
+        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    queue.write_buffer(&vertex_buffer, 0, bytemuck::cast_slice(&buffers.vertices));
+
+    let index_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("chunk_indices"),
+        size: (buffers.indices.len() * std::mem::size_of::<u32>()) as u64,
+        usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    queue.write_buffer(&index_buffer, 0, bytemuck::cast_slice(&buffers.indices));
+
+    Some(GpuMesh {
+        vertex_buffer,
+        index_buffer,
+        index_count: buffers.indices.len() as u32,
+    })
+}
+
+impl ApplicationHandler for VoxelApp {
+    fn resumed(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
+        let window = Arc::new(
+            event_loop
+                .create_window(
+                    WindowAttributes::default()
+                        .with_title("VoxelGame — Rust + Vulkan + SEUS shaders + DLSS")
+                        .with_inner_size(winit::dpi::LogicalSize::new(1280, 720)),
+                )
+                .unwrap(),
+        );
+
+        let (device, queue, surface, format, adapter, surface_config) =
+            pollster::block_on(renderer::create_device(&window));
+
+        let size = window.inner_size();
+        let resources = renderer::create_resources(&device, &queue, format, size.width, size.height);
+
+        let dlss_ok = renderer::init_dlss_vulkan(&device, &adapter, &mut self.dlss);
+        eprintln!("[dlss] init_vulkan => {}", dlss_ok);
+        eprintln!("[dlss] {}", dlss::status_string());
+
+        let mut world = world::World::new();
+        // Generate the initial area around the spawn.
+        world.stream_around(0.0, 0.0);
+
+        // Spawn on land, standing on the surface.
+        let (spawn_pos, spawn_pitch, spawn_yaw) = find_land_spawn(&world);
+        eprintln!("[spawn] pos {:?} pitch {} yaw {}", spawn_pos, spawn_pitch, spawn_yaw);
+        self.camera = spawn_pos;
+        self.pitch = spawn_pitch;
+        self.yaw = spawn_yaw;
+
+        self.device = Some(device);
+        self.queue = Some(queue);
+        self.surface = Some(surface);
+        self.surface_config = Some(surface_config);
+        self.resources = Some(resources);
+        self.world = Some(world);
+        self.window = Some(Arc::clone(&window));
+
+        // Mark all loaded chunks dirty so they get meshed.
+        if let Some(world) = &self.world {
+            for &k in world.chunks.keys() {
+                self.dirty_chunks.insert(k);
+            }
+        }
+        self.remesh_dirty();
+        self.remesh_dirty();
+        self.last_frame = std::time::Instant::now();
+    }
+
+    fn window_event(&mut self, event_loop: &winit::event_loop::ActiveEventLoop, _id: winit::window::WindowId, event: WindowEvent) {
+        match event {
+            WindowEvent::KeyboardInput { event, .. } => {
+                if let PhysicalKey::Code(keycode) = event.physical_key {
+                    match event.state {
+                        ElementState::Pressed => {
+                            let was = self.keys.insert(keycode);
+                            if !was {
+                                self.on_key_press(keycode);
+                            }
+                            if keycode == KeyCode::Escape && self.grabbed {
+                                self.grabbed = false;
+                                if let Some(window) = &self.window {
+                                    let _ = window.set_cursor_grab(CursorGrabMode::None);
+                                    window.set_cursor_visible(true);
+                                }
+                            }
+                        }
+                        ElementState::Released => {
+                            self.keys.remove(&keycode);
+                        }
+                    }
+                }
+            }
+            WindowEvent::MouseInput { state, button, .. } => {
+                if state == ElementState::Pressed {
+                    if !self.grabbed {
+                        self.grabbed = true;
+                        if let Some(window) = &self.window {
+                            let _ = window.set_cursor_grab(CursorGrabMode::Locked);
+                            window.set_cursor_visible(false);
+                        }
+                    } else {
+                        match button {
+                            MouseButton::Left => self.break_block(),
+                            MouseButton::Right => self.place_block(),
+                            _ => {}
+                        }
+                    }
+                }
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                let dy = match delta {
+                    winit::event::MouseScrollDelta::LineDelta(_, y) => y,
+                    winit::event::MouseScrollDelta::PixelDelta(p) => p.y as f32 / 50.0,
+                };
+                if dy > 0.0 {
+                    self.hotbar_index = (self.hotbar_index + 1) % HOTBAR.len();
+                } else if dy < 0.0 {
+                    self.hotbar_index = (self.hotbar_index + HOTBAR.len() - 1) % HOTBAR.len();
+                }
+            }
+            WindowEvent::Resized(size) => {
+                if size.width > 0 && size.height > 0 {
+                    if let (Some(surface), Some(device), Some(config), Some(queue)) =
+                        (&self.surface, &self.device, &mut self.surface_config, &self.queue)
+                    {
+                        config.width = size.width;
+                        config.height = size.height;
+                        surface.configure(device, config);
+                        let format = config.format;
+                        self.resources = Some(renderer::create_resources(
+                            device, queue, format, size.width, size.height,
+                        ));
+                    }
+                }
+            }
+            WindowEvent::RedrawRequested => {
+                let now = std::time::Instant::now();
+                let dt = (now - self.last_frame).as_secs_f32().min(0.1);
+                self.last_frame = now;
+                self.elapsed += dt;
+                // Advance time of day: a full day cycle in ~10 minutes.
+                self.time_of_day = (self.time_of_day + dt / 600.0) % 1.0;
+                // Weather drifts slowly; VOXEL_RAIN forces rain on.
+                if std::env::var("VOXEL_RAIN").is_ok() {
+                    self.weather = 1.0;
+                } else {
+                    self.weather = (self.weather + dt * 0.02).sin().abs() * 0.0;
+                }
+                self.update_player(dt);
+                // Debug: VOXEL_WALK auto-walks forward to prove chunk streaming.
+                if std::env::var("VOXEL_WALK").is_ok() {
+                    self.keys.insert(KeyCode::KeyW);
+                }
+                self.update_chunks();
+                self.render();
+            }
+            WindowEvent::CloseRequested => {
+                event_loop.exit();
+            }
+            _ => {}
+        }
+    }
+
+    fn device_event(&mut self, _event_loop: &winit::event_loop::ActiveEventLoop, _device_id: winit::event::DeviceId, event: DeviceEvent) {
+        match event {
+            DeviceEvent::MouseMotion { delta } => {
+                if self.grabbed {
+                    self.yaw -= delta.0 as f32 * 0.002;
+                    self.pitch = (self.pitch - delta.1 as f32 * 0.002).clamp(-1.5, 1.5);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn about_to_wait(&mut self, _event_loop: &winit::event_loop::ActiveEventLoop) {
+        if let Some(window) = &self.window {
+            window.request_redraw();
+        }
+    }
+}
+
+impl VoxelApp {
+    fn on_key_press(&mut self, keycode: KeyCode) {
+        // Number keys select the hotbar slot.
+        match keycode {
+            KeyCode::Digit1 => self.hotbar_index = 0,
+            KeyCode::Digit2 => self.hotbar_index = 1,
+            KeyCode::Digit3 => self.hotbar_index = 2,
+            KeyCode::Digit4 => self.hotbar_index = 3,
+            KeyCode::Digit5 => self.hotbar_index = 4,
+            KeyCode::Digit6 => self.hotbar_index = 5,
+            KeyCode::Digit7 => self.hotbar_index = 6,
+            KeyCode::Digit8 => self.hotbar_index = 7,
+            KeyCode::Digit9 => self.hotbar_index = 8,
+            KeyCode::KeyF => {
+                // Toggle flight-ish: teleport up a little (debug).
+                self.camera[1] += 5.0;
+            }
+            _ => {}
+        }
+    }
+
+    fn render(&mut self) {
+        let Some(window) = &self.window else { return };
+        let Some(device) = &self.device else { return };
+        let Some(queue) = &self.queue else { return };
+        let Some(surface) = &self.surface else { return };
+        let Some(res) = &self.resources else { return };
+
+        let size = window.inner_size();
+        if size.width == 0 || size.height == 0 {
+            return;
+        }
+
+        let surface_texture = match surface.get_current_texture() {
+            Ok(t) => t,
+            Err(_) => return,
+        };
+        let surface_view = surface_texture
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+
+        // Sun direction from time of day. The sun rises in the east (+X) and
+        // sets in the west; at night it's below the horizon.
+        let sun = sun_dir(self.time_of_day);
+        let daylight = (sun[1] * 1.5 + 0.2).clamp(0.0, 1.0);
+        // Sun angle for the shader (same formula as sun_dir).
+        let sun_angle = (self.time_of_day - 0.25) * std::f32::consts::TAU;
+
+        let aspect = size.width as f32 / size.height as f32;
+        let view_proj = camera_matrix(self.camera, self.yaw, self.pitch, aspect, 1.0, 500.0);
+        let inv_view_proj = renderer::invert4(view_proj);
+        let cam = renderer::CameraUniform {
+            view_proj,
+            inv_view_proj,
+            cam_pos: [self.camera[0], self.camera[1], self.camera[2], 1.0],
+            // x=time, y=daylight, z=weather, w=sun angle
+            time: [self.elapsed, daylight, self.weather, sun_angle],
+            screen: [size.width as f32, size.height as f32, 1.0 / size.width as f32, 1.0 / size.height as f32],
+        };
+        queue.write_buffer(&res.camera_buffer, 0, bytemuck::cast_slice(&[cam]));
+
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("frame_encoder"),
+        });
+
+        // Sky colour depends on daylight.
+        let sky = sky_color(daylight);
+
+        // Pass 1: opaque scene into offscreen texture.
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("scene_pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &res.scene_view,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(sky),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &res.depth_view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            pass.set_pipeline(&res.scene_pipeline);
+            pass.set_bind_group(0, &res.scene_bind_group, &[]);
+            for chunk in self.chunk_meshes.values() {
+                if let Some(m) = &chunk.opaque {
+                    pass.set_vertex_buffer(0, m.vertex_buffer.slice(..));
+                    pass.set_index_buffer(m.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+                    pass.draw_indexed(0..m.index_count, 0, 0..1);
+                }
+            }
+            // Cutout pass (leaves/glass) with alpha blending, same target.
+            pass.set_pipeline(&res.cutout_pipeline);
+            for chunk in self.chunk_meshes.values() {
+                if let Some(m) = &chunk.transparent {
+                    pass.set_vertex_buffer(0, m.vertex_buffer.slice(..));
+                    pass.set_index_buffer(m.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+                    pass.draw_indexed(0..m.index_count, 0, 0..1);
+                }
+            }
+        }
+
+        // Copy the scene depth into the sampleable depth texture for the water SSR.
+        encoder.copy_texture_to_texture(
+            wgpu::ImageCopyTexture {
+                texture: &res.depth_texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::ImageCopyTexture {
+                texture: &res.depth_sample_texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::Extent3d { width: size.width, height: size.height, depth_or_array_layers: 1 },
+        );
+
+        // Pass 1b: water into the water target, sampling the scene for SSR.
+        encoder.copy_texture_to_texture(
+            wgpu::ImageCopyTexture {
+                texture: &res.scene_view_texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::ImageCopyTexture {
+                texture: &res.water_view_texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::Extent3d { width: size.width, height: size.height, depth_or_array_layers: 1 },
+        );
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("water_pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &res.water_view,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &res.depth_view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            pass.set_pipeline(&res.water_pipeline);
+            pass.set_bind_group(0, &res.water_bind_group, &[]);
+            if std::env::var("VOXEL_NOWATER").is_err() {
+            for chunk in self.chunk_meshes.values() {
+                if let Some(m) = &chunk.water {
+                    pass.set_vertex_buffer(0, m.vertex_buffer.slice(..));
+                    pass.set_index_buffer(m.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+                    pass.draw_indexed(0..m.index_count, 0, 0..1);
+                }
+            }
+            }
+        }
+
+        // Pass 2: SEUS-style post-processing to the surface.
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("post_pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &surface_view,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            pass.set_pipeline(&res.post_pipeline);
+            pass.set_bind_group(0, &res.post_bind_group, &[]);
+            pass.draw(0..3, 0..1);
+        }
+
+        // Pass 3: HUD overlay (crosshair + hotbar) on top of the post output.
+        {
+            let instances = build_hud_instances(self.hotbar_index, aspect);
+            let count = instances.len().min(res.hud_instance_capacity as usize) as u32;
+            if count > 0 {
+                queue.write_buffer(
+                    &res.hud_instance_buffer,
+                    0,
+                    bytemuck::cast_slice(&instances[..count as usize]),
+                );
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("hud_pass"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &surface_view,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Load,
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                });
+                pass.set_pipeline(&res.hud_pipeline);
+                pass.set_bind_group(0, &res.hud_bind_group, &[]);
+                pass.set_vertex_buffer(0, res.hud_instance_buffer.slice(..));
+                pass.draw(0..6, 0..count);
+            }
+        }
+
+        queue.submit(std::iter::once(encoder.finish()));
+        surface_texture.present();
+
+        if let Some(path) = self.screenshot_path.clone() {
+            self.frame_count += 1;
+            if self.frame_count == 30 {
+                self.capture_screenshot(&path, size.width, size.height);
+                self.screenshot_path = None;
+            }
+        }
+    }
+
+    fn capture_screenshot(&self, path: &str, width: u32, height: u32) {
+        let (Some(device), Some(queue), Some(surface), Some(config)) =
+            (&self.device, &self.queue, &self.surface, &self.surface_config)
+        else {
+            return;
+        };
+
+        let bytes_per_pixel = 4u32;
+        let unpadded = width * bytes_per_pixel;
+        let align = 256u32;
+        let padded = unpadded.div_ceil(align) * align;
+
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("screenshot_buffer"),
+            size: (padded * height) as u64,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("screenshot_encoder"),
+        });
+
+        let tex = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("screenshot_tex"),
+            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: config.format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let tex_view = tex.create_view(&wgpu::TextureViewDescriptor::default());
+
+        if let Some(res) = &self.resources {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("screenshot_pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &tex_view,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            pass.set_pipeline(&res.post_pipeline);
+            pass.set_bind_group(0, &res.post_bind_group, &[]);
+            pass.draw(0..3, 0..1);
+        }
+
+        // Draw the HUD into the screenshot too, so it matches the live window.
+        if let Some(res) = &self.resources {
+            let aspect = width as f32 / height as f32;
+            let instances = build_hud_instances(self.hotbar_index, aspect);
+            let count = instances.len().min(res.hud_instance_capacity as usize) as u32;
+            if count > 0 {
+                queue.write_buffer(
+                    &res.hud_instance_buffer,
+                    0,
+                    bytemuck::cast_slice(&instances[..count as usize]),
+                );
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("screenshot_hud_pass"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &tex_view,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Load,
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                });
+                pass.set_pipeline(&res.hud_pipeline);
+                pass.set_bind_group(0, &res.hud_bind_group, &[]);
+                pass.set_vertex_buffer(0, res.hud_instance_buffer.slice(..));
+                pass.draw(0..6, 0..count);
+            }
+        }
+
+        encoder.copy_texture_to_buffer(
+            wgpu::ImageCopyTexture {
+                texture: &tex,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::ImageCopyBuffer {
+                buffer: &buffer,
+                layout: wgpu::ImageDataLayout {
+                    offset: 0,
+                    bytes_per_row: Some(padded),
+                    rows_per_image: Some(height),
+                },
+            },
+            wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        );
+
+        queue.submit(std::iter::once(encoder.finish()));
+
+        let slice = buffer.slice(..);
+        let (tx, rx) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |r| {
+            let _ = tx.send(r);
+        });
+        let _ = device.poll(wgpu::Maintain::Wait);
+        let _ = rx.recv();
+
+        let data = slice.get_mapped_range();
+        let mut tight = Vec::with_capacity((unpadded * height) as usize);
+        for row in 0..height {
+            let start = (row * padded) as usize;
+            tight.extend_from_slice(&data[start..start + unpadded as usize]);
+        }
+        drop(data);
+        buffer.unmap();
+
+        let is_bgra = matches!(
+            config.format,
+            wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
+        );
+        if is_bgra {
+            for px in tight.chunks_exact_mut(4) {
+                px.swap(0, 2);
+            }
+        }
+        write_bmp(path, width, height, &tight);
+        let _ = surface;
+        eprintln!("screenshot written to {}", path);
+    }
+}
+
+/// Build HUD quad instances: a crosshair at the centre and a hotbar at the
+/// bottom with the selected slot highlighted. Each instance is
+/// [center_x, center_y, half_x, half_y, r, g, b, a] in NDC (-1..1).
+fn build_hud_instances(selected: usize, aspect: f32) -> Vec<[f32; 8]> {
+    let mut v = Vec::new();
+
+    // Crosshair: two thin bars at the centre.
+    let ch = 0.012;
+    let len = 0.03;
+    v.push([0.0, 0.0, len, ch / aspect, 1.0, 1.0, 1.0, 0.85]);
+    v.push([0.0, 0.0, ch, len, 1.0, 1.0, 1.0, 0.85]);
+
+    // Hotbar: 9 slots along the bottom.
+    let slots = 9;
+    let slot_w = 0.055;
+    let slot_h = 0.055 * aspect; // keep square in screen space
+    let gap = 0.006;
+    let total = slots as f32 * (slot_w * 2.0 + gap) - gap;
+    let start_x = -total / 2.0 + slot_w;
+    let y = -0.92;
+    for i in 0..slots {
+        let cx = start_x + i as f32 * (slot_w * 2.0 + gap);
+        // Slot background (dark translucent).
+        v.push([cx, y, slot_w, slot_h, 0.0, 0.0, 0.0, 0.45]);
+        // Slot border.
+        let bw = 0.004;
+        let bc = if i == selected { [1.0, 1.0, 1.0, 0.95] } else { [0.3, 0.3, 0.3, 0.8] };
+        v.push([cx, y + slot_h, slot_w, bw, bc[0], bc[1], bc[2], bc[3]]);
+        v.push([cx, y - slot_h, slot_w, bw, bc[0], bc[1], bc[2], bc[3]]);
+        v.push([cx - slot_w, y, bw, slot_h, bc[0], bc[1], bc[2], bc[3]]);
+        v.push([cx + slot_w, y, bw, slot_h, bc[0], bc[1], bc[2], bc[3]]);
+    }
+
+    v
+}
+
+/// Sun direction for a given time of day. Returns a normalized direction toward
+/// the sun. At 0.25 it's on the horizon (east), 0.5 overhead, 0.75 west horizon.
+fn sun_dir(time_of_day: f32) -> [f32; 3] {
+    let angle = (time_of_day - 0.25) * std::f32::consts::TAU;
+    // Sun travels in the X-Y plane: east(+X) at sunrise, up at noon, west(-X).
+    let x = angle.cos();
+    let y = angle.sin();
+    let len = (x * x + y * y + 0.09).sqrt();
+    [x / len, y / len, 0.3 / len]
+}
+
+/// Sky clear colour for a given daylight factor (0 = night, 1 = day).
+fn sky_color(daylight: f32) -> wgpu::Color {
+    let night = [0.02, 0.03, 0.07];
+    let day = [0.55, 0.72, 1.0];
+    let t = daylight.clamp(0.0, 1.0);
+    wgpu::Color {
+        r: (night[0] + (day[0] - night[0]) * t) as f64,
+        g: (night[1] + (day[1] - night[1]) * t) as f64,
+        b: (night[2] + (day[2] - night[2]) * t) as f64,
+        a: 1.0,
+    }
+}
+
+/// Topmost non-air block height in a column (0 if empty).
+fn column_top(world: &world::World, x: i32, z: i32) -> i32 {
+    let mut y = world::WORLD_HEIGHT as i32 - 1;
+    while y > 0 && world.get(x, y, z) == world::Block::Air as u8 {
+        y -= 1;
+    }
+    y
+}
+
+/// True if this column is open water at the surface.
+fn is_water_column(world: &world::World, x: i32, z: i32) -> bool {
+    let top = column_top(world, x, z);
+    world.get(x, top, z) == world::Block::Water as u8
+}
+
+/// Find a shoreline spawn: a land column right next to open water, facing the
+/// water so the SEUS water shader fills the view (like the reference screenshot).
+fn find_land_spawn(world: &world::World) -> ([f32; 3], f32, f32) {
+    let mut best: Option<([f32; 3], f32, i32)> = None; // pos, yaw, score
+    let mut best_score = -1;
+    // Search for a land column that has open water a short distance away.
+    for x in -110..110i32 {
+        for z in -110..110i32 {
+            let sy = column_top(world, x, z);
+            if world.get(x, sy, z) != world::Block::Grass as u8 {
+                continue;
+            }
+            if sy <= world::SEA_LEVEL {
+                continue;
+            }
+            // For each direction, find how far the water starts. We want water
+            // close (a few blocks) so we stand at the shore, but a decent body of
+            // water beyond it so the view is water, not a puddle.
+            let dirs = [(0.0f32, 1.0f32), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)];
+            for (dx, dz) in dirs {
+                // Distance to first water.
+                let mut water_start = -1i32;
+                let mut d = 1i32;
+                while d < 30 {
+                    let sx = (x as f32 + dx * d as f32) as i32;
+                    let sz = (z as f32 + dz * d as f32) as i32;
+                    if is_water_column(world, sx, sz) {
+                        water_start = d;
+                        break;
+                    }
+                    d += 1;
+                }
+                if water_start < 1 || water_start > 8 {
+                    continue; // want to be close to the shore
+                }
+                // How much water is beyond the shore (up to 40 blocks)?
+                let mut water_extent = 0i32;
+                let mut wd = water_start;
+                while wd < 40 {
+                    let sx = (x as f32 + dx * wd as f32) as i32;
+                    let sz = (z as f32 + dz * wd as f32) as i32;
+                    if is_water_column(world, sx, sz) {
+                        water_extent += 1;
+                    } else if water_extent > 0 {
+                        break;
+                    }
+                    wd += 1;
+                }
+                // Score: prefer a big body of water close to the shore.
+                let score = water_extent * 4 - water_start;
+                if score > best_score {
+                    best_score = score;
+                    let feet_y = sy as f32 + 1.0;
+                    let yaw = dx.atan2(dz);
+                    best = Some(([x as f32 + 0.5, feet_y + 1.62, z as f32 + 0.5], yaw, score));
+                }
+            }
+        }
+    }
+    match best {
+        Some((pos, yaw, _)) => {
+            // Look slightly down across the water.
+            (pos, -0.18, yaw)
+        }
+        None => ([8.0, 40.0, 8.0], -0.35, 0.0),
+    }
+}
+
+fn main() {
+    let event_loop = EventLoop::new().unwrap();
+    let mut app = VoxelApp::new();
+    event_loop.run_app(&mut app).unwrap();
+}
+
+/// Write a 24-bit BMP from an RGBA8 buffer (no external crates).
+fn write_bmp(path: &str, width: u32, height: u32, rgba: &[u8]) {
+    use std::io::Write;
+    let row_size = (width * 3).div_ceil(4) * 4;
+    let pixel_data_size = row_size * height;
+    let file_size = 54 + pixel_data_size;
+
+    let mut out = Vec::with_capacity(file_size as usize);
+    out.extend_from_slice(b"BM");
+    out.extend_from_slice(&file_size.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out.extend_from_slice(&54u32.to_le_bytes());
+    out.extend_from_slice(&40u32.to_le_bytes());
+    out.extend_from_slice(&(width as i32).to_le_bytes());
+    out.extend_from_slice(&(height as i32).to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&24u16.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&pixel_data_size.to_le_bytes());
+    out.extend_from_slice(&2835i32.to_le_bytes());
+    out.extend_from_slice(&2835i32.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+
+    for y in (0..height).rev() {
+        let mut row = Vec::with_capacity(row_size as usize);
+        for x in 0..width {
+            let i = ((y * width + x) * 4) as usize;
+            row.push(rgba[i + 2]);
+            row.push(rgba[i + 1]);
+            row.push(rgba[i]);
+        }
+        while row.len() < row_size as usize {
+            row.push(0);
+        }
+        out.extend_from_slice(&row);
+    }
+
+    if let Ok(mut f) = std::fs::File::create(path) {
+        let _ = f.write_all(&out);
+    }
+}
+
+/// Build the view-projection matrix from camera position, yaw, and pitch.
+fn camera_matrix(
+    position: [f32; 3],
+    yaw: f32,
+    pitch: f32,
+    aspect: f32,
+    near: f32,
+    far: f32,
+) -> [[f32; 4]; 4] {
+    let (sin_pitch, cos_pitch) = pitch.sin_cos();
+    let (sin_yaw, cos_yaw) = yaw.sin_cos();
+
+    let forward = [cos_pitch * sin_yaw, sin_pitch, cos_pitch * cos_yaw];
+
+    let right_raw = [-forward[2], 0.0, forward[0]];
+    let rlen = (right_raw[0] * right_raw[0] + right_raw[2] * right_raw[2]).sqrt().max(1e-6);
+    let right = [right_raw[0] / rlen, 0.0, right_raw[2] / rlen];
+
+    let up = [
+        right[1] * forward[2] - right[2] * forward[1],
+        right[2] * forward[0] - right[0] * forward[2],
+        right[0] * forward[1] - right[1] * forward[0],
+    ];
+
+    let view = [
+        [right[0], right[1], right[2], -(right[0] * position[0] + right[1] * position[1] + right[2] * position[2])],
+        [up[0], up[1], up[2], -(up[0] * position[0] + up[1] * position[1] + up[2] * position[2])],
+        [-forward[0], -forward[1], -forward[2], forward[0] * position[0] + forward[1] * position[1] + forward[2] * position[2]],
+        [0.0, 0.0, 0.0, 1.0],
+    ];
+
+    let f = 1.0 / (0.78539816339f32 / 2.0).tan();
+    let proj = [
+        [f / aspect, 0.0, 0.0, 0.0],
+        [0.0, -f, 0.0, 0.0],
+        [0.0, 0.0, far / (near - far), (far * near) / (near - far)],
+        [0.0, 0.0, -1.0, 0.0],
+    ];
+
+    let mut vp = [[0.0f32; 4]; 4];
+    for i in 0..4 {
+        for j in 0..4 {
+            let mut sum = 0.0;
+            for k in 0..4 {
+                sum += proj[i][k] * view[k][j];
+            }
+            vp[i][j] = sum;
+        }
+    }
+
+    let mut out = [[0.0f32; 4]; 4];
+    for i in 0..4 {
+        for j in 0..4 {
+            out[i][j] = vp[j][i];
+        }
+    }
+    out
+}

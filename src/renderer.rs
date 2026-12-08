@@ -1,0 +1,973 @@
+use std::sync::Arc;
+use winit::window::Window;
+use wgpu::util::DeviceExt;
+
+pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+
+/// Everything the renderer needs to draw a frame.
+pub struct RenderResources {
+    pub scene_pipeline: wgpu::RenderPipeline,
+    /// Alpha-blended cutout pipeline for leaves/glass (same shader, blended).
+    pub cutout_pipeline: wgpu::RenderPipeline,
+    pub water_pipeline: wgpu::RenderPipeline,
+    pub post_pipeline: wgpu::RenderPipeline,
+    /// Screen-space HUD (crosshair + hotbar) pipeline.
+    pub hud_pipeline: wgpu::RenderPipeline,
+    pub hud_bind_group: wgpu::BindGroup,
+    pub hud_instance_buffer: wgpu::Buffer,
+    pub hud_instance_capacity: u32,
+    pub scene_view: wgpu::TextureView,
+    pub water_view: wgpu::TextureView,
+    pub scene_view_texture: wgpu::Texture,
+    pub water_view_texture: wgpu::Texture,
+    pub depth_view: wgpu::TextureView,
+    pub depth_texture: wgpu::Texture,
+    pub depth_sample_view: wgpu::TextureView,
+    pub depth_sample_texture: wgpu::Texture,
+    pub scene_bind_group: wgpu::BindGroup,
+    pub water_bind_group: wgpu::BindGroup,
+    pub post_bind_group: wgpu::BindGroup,
+    pub camera_buffer: wgpu::Buffer,
+    pub scene_size: (u32, u32),
+}
+
+pub async fn create_device(window: &Arc<Window>) -> (wgpu::Device, wgpu::Queue, wgpu::Surface<'static>, wgpu::TextureFormat, wgpu::Adapter, wgpu::SurfaceConfiguration) {
+    let instance = wgpu::Instance::default();
+    let surface = instance.create_surface(Arc::clone(window)).unwrap();
+    let adapter = instance
+        .request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            compatible_surface: Some(&surface),
+            force_fallback_adapter: false,
+        })
+        .await
+        .unwrap();
+
+    let (device, queue) = adapter
+        .request_device(
+            &wgpu::DeviceDescriptor {
+                label: Some("voxel_device"),
+                ..Default::default()
+            },
+            None,
+        )
+        .await
+        .unwrap();
+
+    let caps = surface.get_capabilities(&adapter);
+    let format = caps.formats[0];
+
+    // Report which GPU backend/adapter is actually in use.
+    let info = adapter.get_info();
+    eprintln!(
+        "[gpu] backend={:?} name={:?} device_type={:?} driver={:?}",
+        info.backend, info.name, info.device_type, info.driver
+    );
+
+    let size = window.inner_size();
+    let config = wgpu::SurfaceConfiguration {
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        format,
+        width: size.width.max(1),
+        height: size.height.max(1),
+        present_mode: wgpu::PresentMode::Fifo,
+        alpha_mode: caps.alpha_modes[0],
+        view_formats: vec![],
+        desired_maximum_frame_latency: 2,
+    };
+    surface.configure(&device, &config);
+
+    (device, queue, surface, format, adapter, config)
+}
+
+fn create_depth_texture(device: &wgpu::Device, width: u32, height: u32) -> (wgpu::TextureView, wgpu::Texture) {
+    let tex = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("depth_texture"),
+        size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: DEPTH_FORMAT,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    });
+    let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
+    (view, tex)
+}
+
+/// A second depth texture that the water shader samples (a copy of the scene
+/// depth, so there is no read-write hazard during the water pass).
+fn create_depth_sample_texture(device: &wgpu::Device, width: u32, height: u32) -> (wgpu::TextureView, wgpu::Texture) {
+    let tex = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("depth_sample_texture"),
+        size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: DEPTH_FORMAT,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
+    (view, tex)
+}
+
+/// Write an RGBA buffer to a BMP file for debugging (no external crates).
+#[allow(dead_code)]
+fn write_rgba_png(path: &str, width: u32, height: u32, rgba: &[u8]) {
+    use std::io::Write;
+    let row_size = (width * 3).div_ceil(4) * 4;
+    let pixel_data_size = row_size * height;
+    let file_size = 54 + pixel_data_size;
+    let mut out = Vec::with_capacity(file_size as usize);
+    out.extend_from_slice(b"BM");
+    out.extend_from_slice(&file_size.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out.extend_from_slice(&54u32.to_le_bytes());
+    out.extend_from_slice(&40u32.to_le_bytes());
+    out.extend_from_slice(&(width as i32).to_le_bytes());
+    out.extend_from_slice(&(height as i32).to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&24u16.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&pixel_data_size.to_le_bytes());
+    out.extend_from_slice(&2835i32.to_le_bytes());
+    out.extend_from_slice(&2835i32.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    for y in (0..height).rev() {
+        let mut row = Vec::with_capacity(row_size as usize);
+        for x in 0..width {
+            let i = ((y * width + x) * 4) as usize;
+            row.push(rgba[i + 2]);
+            row.push(rgba[i + 1]);
+            row.push(rgba[i]);
+        }
+        while row.len() < row_size as usize { row.push(0); }
+        out.extend_from_slice(&row);
+    }
+    if let Ok(mut f) = std::fs::File::create(path) { let _ = f.write_all(&out); }
+}
+
+fn create_atlas(device: &wgpu::Device, queue: &wgpu::Queue) -> (wgpu::TextureView, wgpu::TextureView, wgpu::Sampler) {
+    let data = crate::textures::build_atlas();
+    let normal_data = crate::textures::build_normal_atlas();
+    let mips = crate::textures::mip_levels();
+    let size = wgpu::Extent3d {
+        width: crate::textures::ATLAS_W,
+        height: crate::textures::ATLAS_H,
+        depth_or_array_layers: 1,
+    };
+    let tex = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("block_atlas"),
+        size,
+        mip_level_count: mips,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    let color_levels = crate::textures::generate_mips(&data, crate::textures::ATLAS_W, crate::textures::ATLAS_H);
+    for (level, bytes) in color_levels.iter().enumerate() {
+        let w = (crate::textures::ATLAS_W >> level).max(1);
+        let h = (crate::textures::ATLAS_H >> level).max(1);
+        queue.write_texture(
+            wgpu::ImageCopyTexture {
+                texture: &tex,
+                mip_level: level as u32,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            bytes,
+            wgpu::ImageDataLayout {
+                offset: 0,
+                bytes_per_row: Some(w * 4),
+                rows_per_image: Some(h),
+            },
+            wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+        );
+    }
+    let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
+
+    // Normal map atlas (linear, not sRGB).
+    let ntex = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("block_normal_atlas"),
+        size,
+        mip_level_count: mips,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    let normal_levels = crate::textures::generate_mips(&normal_data, crate::textures::ATLAS_W, crate::textures::ATLAS_H);
+    for (level, bytes) in normal_levels.iter().enumerate() {
+        let w = (crate::textures::ATLAS_W >> level).max(1);
+        let h = (crate::textures::ATLAS_H >> level).max(1);
+        queue.write_texture(
+            wgpu::ImageCopyTexture {
+                texture: &ntex,
+                mip_level: level as u32,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            bytes,
+            wgpu::ImageDataLayout {
+                offset: 0,
+                bytes_per_row: Some(w * 4),
+                rows_per_image: Some(h),
+            },
+            wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+        );
+    }
+    let nview = ntex.create_view(&wgpu::TextureViewDescriptor::default());
+
+    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("atlas_sampler"),
+        address_mode_u: wgpu::AddressMode::ClampToEdge,
+        address_mode_v: wgpu::AddressMode::ClampToEdge,
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        mipmap_filter: wgpu::FilterMode::Linear,
+        ..Default::default()
+    });
+    (view, nview, sampler)
+}
+
+/// Build all render resources for the given surface size.
+pub fn create_resources(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    surface_format: wgpu::TextureFormat,
+    width: u32,
+    height: u32,
+) -> RenderResources {
+    let (width, height) = (width.max(1), height.max(1));
+
+    // Offscreen scene colour target.
+    let scene_texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("scene_texture"),
+        size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: surface_format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    });
+    let scene_view = scene_texture.create_view(&wgpu::TextureViewDescriptor::default());
+
+    // Second colour target: water composites into this (it samples scene_view,
+    // so it cannot write to the same texture).
+    let water_texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("water_texture"),
+        size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: surface_format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    let water_view = water_texture.create_view(&wgpu::TextureViewDescriptor::default());
+
+    let (depth_view, depth_texture) = create_depth_texture(device, width, height);
+    let (depth_sample_view, depth_sample_texture) = create_depth_sample_texture(device, width, height);
+
+    let (atlas_view, normal_view, atlas_sampler) = create_atlas(device, queue);
+
+    // --- Scene pipeline ---
+    let scene_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("voxel_scene_shader"),
+        source: wgpu::ShaderSource::Wgsl(include_str!("shader.wgsl").into()),
+    });
+
+    let scene_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("scene_bgl"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 3,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+        ],
+    });
+
+    let camera_uniform = CameraUniform {
+        view_proj: perspective(1.0, 0.1, 1000.0),
+        inv_view_proj: perspective(1.0, 0.1, 1000.0),
+        cam_pos: [0.0, 0.0, 0.0, 0.0],
+        time: [0.0, 0.0, 0.0, 0.0],
+        screen: [width as f32, height as f32, 1.0 / width as f32, 1.0 / height as f32],
+    };
+    let camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("camera_uniform"),
+        contents: bytemuck::cast_slice(&[camera_uniform]),
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+    });
+
+    let scene_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("scene_bind_group"),
+        layout: &scene_bgl,
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: camera_buffer.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&atlas_view) },
+            wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(&atlas_sampler) },
+            wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&normal_view) },
+        ],
+    });
+
+    let scene_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("scene_pl"),
+        bind_group_layouts: &[&scene_bgl],
+        push_constant_ranges: &[],
+    });
+
+    let scene_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("scene_pipeline"),
+        layout: Some(&scene_layout),
+        vertex: wgpu::VertexState {
+            module: &scene_shader,
+            entry_point: "vs_main",
+            buffers: &[mesh_vertex_buffer_layout()],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &scene_shader,
+            entry_point: "fs_main",
+            targets: &[Some(wgpu::ColorTargetState {
+                format: surface_format,
+                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        }),
+        primitive: wgpu::PrimitiveState {
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: true,
+            depth_compare: wgpu::CompareFunction::Less,
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        multiview: None,
+    });
+
+    // Cutout pipeline: same shader as the scene, but alpha-blended and with
+    // depth writes disabled so leaves/glass blend over what's behind them.
+    let cutout_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("cutout_pipeline"),
+        layout: Some(&scene_layout),
+        vertex: wgpu::VertexState {
+            module: &scene_shader,
+            entry_point: "vs_main",
+            buffers: &[mesh_vertex_buffer_layout()],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &scene_shader,
+            entry_point: "fs_main",
+            targets: &[Some(wgpu::ColorTargetState {
+                format: surface_format,
+                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        }),
+        primitive: wgpu::PrimitiveState {
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: false,
+            depth_compare: wgpu::CompareFunction::Less,
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        multiview: None,
+    });
+
+    // --- Water pipeline (deferred: samples scene colour + depth for SSR) ---
+    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("scene_sampler"),
+        address_mode_u: wgpu::AddressMode::ClampToEdge,
+        address_mode_v: wgpu::AddressMode::ClampToEdge,
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        ..Default::default()
+    });
+
+    let water_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("water_shader"),
+        source: wgpu::ShaderSource::Wgsl(include_str!("water.wgsl").into()),
+    });
+
+    let water_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("water_bgl"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Depth,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 3,
+                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 4,
+                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 5,
+                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+        ],
+    });
+
+    // Noise texture for organic water waves (like SEUS's noisetex).
+    let noise_data = crate::textures::build_noise_texture();
+    let noise_tex = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("water_noise"),
+        size: wgpu::Extent3d { width: 64, height: 64, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    queue.write_texture(
+        wgpu::ImageCopyTexture {
+            texture: &noise_tex,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        &noise_data,
+        wgpu::ImageDataLayout {
+            offset: 0,
+            bytes_per_row: Some(64 * 4),
+            rows_per_image: Some(64),
+        },
+        wgpu::Extent3d { width: 64, height: 64, depth_or_array_layers: 1 },
+    );
+    let noise_view = noise_tex.create_view(&wgpu::TextureViewDescriptor::default());
+    let noise_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("water_noise_sampler"),
+        address_mode_u: wgpu::AddressMode::Repeat,
+        address_mode_v: wgpu::AddressMode::Repeat,
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        ..Default::default()
+    });
+
+    let water_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("water_bind_group"),
+        layout: &water_bgl,
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: camera_buffer.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&scene_view) },
+            wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&depth_sample_view) },
+            wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(&sampler) },
+            wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(&noise_view) },
+            wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::Sampler(&noise_sampler) },
+        ],
+    });
+
+    let water_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("water_pl"),
+        bind_group_layouts: &[&water_bgl],
+        push_constant_ranges: &[],
+    });
+
+    let water_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("water_pipeline"),
+        layout: Some(&water_layout),
+        vertex: wgpu::VertexState {
+            module: &water_shader,
+            entry_point: "vs_main",
+            buffers: &[mesh_vertex_buffer_layout()],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &water_shader,
+            entry_point: "fs_main",
+            targets: &[Some(wgpu::ColorTargetState {
+                format: surface_format,
+                blend: Some(wgpu::BlendState::REPLACE),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        }),
+        primitive: wgpu::PrimitiveState {
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            // Water tests against the scene depth but must NOT write it, because
+            // the shader also samples the depth texture (read-write hazard).
+            depth_write_enabled: false,
+            depth_compare: wgpu::CompareFunction::Less,
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        multiview: None,
+    });
+
+    // --- Post-process pipeline (SEUS-derived GLSL via naga) ---
+    let post_vert_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("seus_post_process_vert"),
+        source: wgpu::ShaderSource::Glsl {
+            shader: std::borrow::Cow::Borrowed(include_str!("../shaders/post_process.vert")),
+            stage: wgpu::naga::ShaderStage::Vertex,
+            defines: Default::default(),
+        },
+    });
+    let post_frag_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("seus_post_process_frag"),
+        source: wgpu::ShaderSource::Glsl {
+            shader: std::borrow::Cow::Borrowed(include_str!("../shaders/post_process.fsh")),
+            stage: wgpu::naga::ShaderStage::Fragment,
+            defines: Default::default(),
+        },
+    });
+
+    let post_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("post_bgl"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+        ],
+    });
+
+    let post_uniforms = PostUniforms { exposure: 1.0, gamma: 2.2, saturation: 1.1 };
+    let post_uniform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("post_uniforms"),
+        contents: bytemuck::cast_slice(&[post_uniforms]),
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+    });
+
+    let post_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("post_bind_group"),
+        layout: &post_bgl,
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&water_view) },
+            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&sampler) },
+            wgpu::BindGroupEntry { binding: 2, resource: post_uniform_buffer.as_entire_binding() },
+        ],
+    });
+
+    let post_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("post_pl"),
+        bind_group_layouts: &[&post_bgl],
+        push_constant_ranges: &[],
+    });
+
+    let post_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("post_pipeline"),
+        layout: Some(&post_layout),
+        vertex: wgpu::VertexState {
+            module: &post_vert_shader,
+            entry_point: "main",
+            buffers: &[],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &post_frag_shader,
+            entry_point: "main",
+            targets: &[Some(wgpu::ColorTargetState {
+                format: surface_format,
+                blend: Some(wgpu::BlendState::REPLACE),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        }),
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        multiview: None,
+    });
+
+    // --- HUD pipeline (crosshair + hotbar) ---
+    let hud_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("hud_shader"),
+        source: wgpu::ShaderSource::Wgsl(include_str!("hud.wgsl").into()),
+    });
+    let hud_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("hud_bgl"),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::VERTEX,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        }],
+    });
+    let hud_uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("hud_uniform"),
+        contents: bytemuck::cast_slice(&[[0.0f32, 1.777, 0.0, 0.0]]),
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+    });
+    let hud_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("hud_bind_group"),
+        layout: &hud_bgl,
+        entries: &[wgpu::BindGroupEntry { binding: 0, resource: hud_uniform.as_entire_binding() }],
+    });
+    let hud_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("hud_pl"),
+        bind_group_layouts: &[&hud_bgl],
+        push_constant_ranges: &[],
+    });
+    let hud_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("hud_pipeline"),
+        layout: Some(&hud_layout),
+        vertex: wgpu::VertexState {
+            module: &hud_shader,
+            entry_point: "vs_main",
+            buffers: &[wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<[f32; 8]>() as u64,
+                step_mode: wgpu::VertexStepMode::Instance,
+                attributes: &[
+                    wgpu::VertexAttribute { offset: 0, shader_location: 0, format: wgpu::VertexFormat::Float32x2 },
+                    wgpu::VertexAttribute { offset: 8, shader_location: 1, format: wgpu::VertexFormat::Float32x2 },
+                    wgpu::VertexAttribute { offset: 16, shader_location: 2, format: wgpu::VertexFormat::Float32x4 },
+                ],
+            }],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &hud_shader,
+            entry_point: "fs_main",
+            targets: &[Some(wgpu::ColorTargetState {
+                format: surface_format,
+                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        }),
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        multiview: None,
+    });
+    // Instance buffer sized for a generous HUD (crosshair + 9 slots + borders).
+    let hud_instance_capacity = 256u32;
+    let hud_instance_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("hud_instances"),
+        size: (hud_instance_capacity as usize * std::mem::size_of::<[f32; 8]>()) as u64,
+        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+
+    RenderResources {
+        scene_pipeline,
+        cutout_pipeline,
+        water_pipeline,
+        post_pipeline,
+        hud_pipeline,
+        hud_bind_group,
+        hud_instance_buffer,
+        hud_instance_capacity,
+        scene_view,
+        water_view,
+        scene_view_texture: scene_texture,
+        water_view_texture: water_texture,
+        depth_view,
+        depth_texture,
+        depth_sample_view,
+        depth_sample_texture,
+        scene_bind_group,
+        water_bind_group,
+        post_bind_group,
+        camera_buffer,
+        scene_size: (width, height),
+    }
+}
+
+fn mesh_vertex_buffer_layout() -> wgpu::VertexBufferLayout<'static> {
+    wgpu::VertexBufferLayout {
+        array_stride: std::mem::size_of::<crate::mesh::Vertex>() as u64,
+        step_mode: wgpu::VertexStepMode::Vertex,
+        attributes: &[
+            wgpu::VertexAttribute { offset: 0, shader_location: 0, format: wgpu::VertexFormat::Float32x3 },
+            wgpu::VertexAttribute { offset: std::mem::size_of::<[f32; 3]>() as u64, shader_location: 1, format: wgpu::VertexFormat::Float32x3 },
+            wgpu::VertexAttribute { offset: std::mem::size_of::<[f32; 6]>() as u64, shader_location: 2, format: wgpu::VertexFormat::Float32x2 },
+            wgpu::VertexAttribute { offset: std::mem::size_of::<[f32; 8]>() as u64, shader_location: 3, format: wgpu::VertexFormat::Float32 },
+        ],
+    }
+}
+
+#[repr(C)]
+#[derive(Copy, Clone, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct CameraUniform {
+    pub view_proj: [[f32; 4]; 4],
+    pub inv_view_proj: [[f32; 4]; 4],
+    pub cam_pos: [f32; 4],
+    pub time: [f32; 4],
+    pub screen: [f32; 4],
+}
+
+#[repr(C)]
+#[derive(Copy, Clone, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct PostUniforms {
+    pub exposure: f32,
+    pub gamma: f32,
+    pub saturation: f32,
+}
+
+/// Load `vkGetInstanceProcAddr` directly from the Vulkan loader DLL.
+fn load_vk_get_instance_proc_addr() -> *mut std::ffi::c_void {
+    // Leak the library so the function pointer stays valid for the process.
+    if let Ok(lib) = unsafe { libloading::Library::new("vulkan-1.dll") } {
+        if let Ok(f) = unsafe {
+            lib.get::<unsafe extern "system" fn() -> *mut std::ffi::c_void>(b"vkGetInstanceProcAddr\0")
+        } {
+            let ptr = *f as *mut std::ffi::c_void;
+            std::mem::forget(lib);
+            return ptr;
+        }
+    }
+    std::ptr::null_mut()
+}
+
+/// Load `vkGetDeviceProcAddr` directly from the Vulkan loader DLL.
+fn load_vk_get_device_proc_addr() -> *mut std::ffi::c_void {
+    if let Ok(lib) = unsafe { libloading::Library::new("vulkan-1.dll") } {
+        if let Ok(f) = unsafe {
+            lib.get::<unsafe extern "system" fn() -> *mut std::ffi::c_void>(b"vkGetDeviceProcAddr\0")
+        } {
+            let ptr = *f as *mut std::ffi::c_void;
+            std::mem::forget(lib);
+            return ptr;
+        }
+    }
+    std::ptr::null_mut()
+}
+
+/// Extract the raw Vulkan handles from a wgpu device/adapter and initialise
+/// NGX (DLSS) on them. Returns true if DLSS was successfully initialised.
+pub fn init_dlss_vulkan(
+    device: &wgpu::Device,
+    adapter: &wgpu::Adapter,
+    dlss: &mut crate::dlss::DlssInstance,
+) -> bool {
+    use wgpu::hal::api::Vulkan;
+    use std::ffi::c_void;
+    use ash::vk::Handle;
+
+    // SAFETY: as_hal is unsafe because the returned handles are only valid while
+    // the wgpu objects are alive. We use them immediately to init NGX.
+    unsafe {
+        // Get the raw device handle.
+        let raw_device = match device.as_hal::<Vulkan, _, _>(|d| {
+            d.map(|d| d.raw_device().handle().as_raw() as usize as *mut c_void)
+        }) {
+            Some(Some(h)) => h,
+            _ => {
+                eprintln!("[dlss] device is not Vulkan; DLSS unavailable");
+                return false;
+            }
+        };
+        // Get the raw physical device + instance + vkGetInstanceProcAddr.
+        let hal_pair = adapter.as_hal::<Vulkan, _, _>(|a| {
+            a.map(|a| {
+                let inst = a.shared_instance().raw_instance();
+                // Load vkGetInstanceProcAddr / vkGetDeviceProcAddr straight from
+                // the Vulkan loader so they match the instance wgpu created.
+                let get_proc = load_vk_get_instance_proc_addr();
+                let get_dev_proc = load_vk_get_device_proc_addr();
+                (
+                    a.raw_physical_device().as_raw() as usize as *mut c_void,
+                    inst.handle().as_raw() as usize as *mut c_void,
+                    get_proc,
+                    get_dev_proc,
+                )
+            })
+        });
+        let (raw_physical, raw_instance, get_proc, get_dev_proc) = match hal_pair {
+            Some(t) => t,
+            None => return false,
+        };
+
+        dlss.init_vulkan(raw_instance, raw_physical, raw_device, get_proc, get_dev_proc)
+    }
+}
+pub fn perspective(fov_radians: f32, near: f32, far: f32) -> [[f32; 4]; 4] {
+    let f = 1.0 / (fov_radians / 2.0).tan();
+    let mut m = [[0.0f32; 4]; 4];
+    m[0][0] = f / 1.777;
+    m[1][1] = f;
+    m[2][2] = far / (near - far);
+    m[2][3] = (far * near) / (near - far);
+    m[3][2] = -1.0;
+    m
+}
+
+/// Invert a 4x4 matrix (row-major). Returns identity if singular.
+pub fn invert4(m: [[f32; 4]; 4]) -> [[f32; 4]; 4] {
+    let mut inv = [[0.0f32; 4]; 4];
+    inv[0][0] = m[1][1] * m[2][2] * m[3][3] - m[1][1] * m[2][3] * m[3][2]
+        - m[2][1] * m[1][2] * m[3][3] + m[2][1] * m[1][3] * m[3][2]
+        + m[3][1] * m[1][2] * m[2][3] - m[3][1] * m[1][3] * m[2][2];
+    inv[1][0] = -m[1][0] * m[2][2] * m[3][3] + m[1][0] * m[2][3] * m[3][2]
+        + m[2][0] * m[1][2] * m[3][3] - m[2][0] * m[1][3] * m[3][2]
+        - m[3][0] * m[1][2] * m[2][3] + m[3][0] * m[1][3] * m[2][2];
+    inv[2][0] = m[1][0] * m[2][1] * m[3][3] - m[1][0] * m[2][3] * m[3][1]
+        - m[2][0] * m[1][1] * m[3][3] + m[2][0] * m[1][3] * m[3][1]
+        + m[3][0] * m[1][1] * m[2][3] - m[3][0] * m[1][3] * m[2][1];
+    inv[3][0] = -m[1][0] * m[2][1] * m[3][2] + m[1][0] * m[2][2] * m[3][1]
+        + m[2][0] * m[1][1] * m[3][2] - m[2][0] * m[1][2] * m[3][1]
+        - m[3][0] * m[1][1] * m[2][2] + m[3][0] * m[1][2] * m[2][1];
+    inv[0][1] = -m[0][1] * m[2][2] * m[3][3] + m[0][1] * m[2][3] * m[3][2]
+        + m[2][1] * m[0][2] * m[3][3] - m[2][1] * m[0][3] * m[3][2]
+        - m[3][1] * m[0][2] * m[2][3] + m[3][1] * m[0][3] * m[2][2];
+    inv[1][1] = m[0][0] * m[2][2] * m[3][3] - m[0][0] * m[2][3] * m[3][2]
+        - m[2][0] * m[0][2] * m[3][3] + m[2][0] * m[0][3] * m[3][2]
+        + m[3][0] * m[0][2] * m[2][3] - m[3][0] * m[0][3] * m[2][2];
+    inv[2][1] = -m[0][0] * m[2][1] * m[3][3] + m[0][0] * m[2][3] * m[3][1]
+        + m[2][0] * m[0][1] * m[3][3] - m[2][0] * m[0][3] * m[3][1]
+        - m[3][0] * m[0][1] * m[2][3] + m[3][0] * m[0][3] * m[2][1];
+    inv[3][1] = m[0][0] * m[2][1] * m[3][2] - m[0][0] * m[2][2] * m[3][1]
+        - m[2][0] * m[0][1] * m[3][2] + m[2][0] * m[0][2] * m[3][1]
+        + m[3][0] * m[0][1] * m[2][2] - m[3][0] * m[0][2] * m[2][1];
+    inv[0][2] = m[0][1] * m[1][2] * m[3][3] - m[0][1] * m[1][3] * m[3][2]
+        - m[1][1] * m[0][2] * m[3][3] + m[1][1] * m[0][3] * m[3][2]
+        + m[3][1] * m[0][2] * m[1][3] - m[3][1] * m[0][3] * m[1][2];
+    inv[1][2] = -m[0][0] * m[1][2] * m[3][3] + m[0][0] * m[1][3] * m[3][2]
+        + m[1][0] * m[0][2] * m[3][3] - m[1][0] * m[0][3] * m[3][2]
+        - m[3][0] * m[0][2] * m[1][3] + m[3][0] * m[0][3] * m[1][2];
+    inv[2][2] = m[0][0] * m[1][1] * m[3][3] - m[0][0] * m[1][3] * m[3][1]
+        - m[1][0] * m[0][1] * m[3][3] + m[1][0] * m[0][3] * m[3][1]
+        + m[3][0] * m[0][1] * m[1][3] - m[3][0] * m[0][3] * m[1][1];
+    inv[3][2] = -m[0][0] * m[1][1] * m[3][2] + m[0][0] * m[1][2] * m[3][1]
+        + m[1][0] * m[0][1] * m[3][2] - m[1][0] * m[0][2] * m[3][1]
+        - m[3][0] * m[0][1] * m[1][2] + m[3][0] * m[0][2] * m[1][1];
+    inv[0][3] = -m[0][1] * m[1][2] * m[2][3] + m[0][1] * m[1][3] * m[2][2]
+        + m[1][1] * m[0][2] * m[2][3] - m[1][1] * m[0][3] * m[2][2]
+        - m[2][1] * m[0][2] * m[1][3] + m[2][1] * m[0][3] * m[1][2];
+    inv[1][3] = m[0][0] * m[1][2] * m[2][3] - m[0][0] * m[1][3] * m[2][2]
+        - m[1][0] * m[0][2] * m[2][3] + m[1][0] * m[0][3] * m[2][2]
+        + m[2][0] * m[0][2] * m[1][3] - m[2][0] * m[0][3] * m[1][2];
+    inv[2][3] = -m[0][0] * m[1][1] * m[2][3] + m[0][0] * m[1][3] * m[2][1]
+        + m[1][0] * m[0][1] * m[2][3] - m[1][0] * m[0][3] * m[2][1]
+        - m[2][0] * m[0][1] * m[1][3] + m[2][0] * m[0][3] * m[1][1];
+    inv[3][3] = m[0][0] * m[1][1] * m[2][2] - m[0][0] * m[1][2] * m[2][1]
+        - m[1][0] * m[0][1] * m[2][2] + m[1][0] * m[0][2] * m[2][1]
+        + m[2][0] * m[0][1] * m[1][2] - m[2][0] * m[0][2] * m[1][1];
+
+    let det = m[0][0] * inv[0][0] + m[0][1] * inv[1][0] + m[0][2] * inv[2][0] + m[0][3] * inv[3][0];
+    if det.abs() < 1e-12 {
+        return [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
+    }
+    let inv_det = 1.0 / det;
+    for i in 0..4 {
+        for j in 0..4 {
+            inv[i][j] *= inv_det;
+        }
+    }
+    inv
+}
