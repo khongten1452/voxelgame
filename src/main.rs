@@ -469,6 +469,8 @@ impl ApplicationHandler for VoxelApp {
         let dlss_ok = renderer::init_dlss_vulkan(&device, &adapter, &mut self.dlss);
         eprintln!("[dlss] init_vulkan => {}", dlss_ok);
         eprintln!("[dlss] {}", dlss::status_string());
+        // The DLSS feature is created lazily on the first frame that has a real
+        // Vulkan command buffer (NGX rejects a null one).
 
         let mut world = world::World::new();
         // Generate the initial area around the spawn.
@@ -824,7 +826,7 @@ impl VoxelApp {
                 origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
             },
-            wgpu::Extent3d { width: size.width, height: size.height, depth_or_array_layers: 1 },
+            wgpu::Extent3d { width: res.scene_size.0, height: res.scene_size.1, depth_or_array_layers: 1 },
         );
 
         // Pass 1b: water into the water target, sampling the scene for SSR.
@@ -841,7 +843,7 @@ impl VoxelApp {
                 origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
             },
-            wgpu::Extent3d { width: size.width, height: size.height, depth_or_array_layers: 1 },
+            wgpu::Extent3d { width: res.scene_size.0, height: res.scene_size.1, depth_or_array_layers: 1 },
         );
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -878,12 +880,14 @@ impl VoxelApp {
             }
         }
 
-        // Pass 2: SEUS-style post-processing to the surface.
+        // Pass 2: SEUS-style post-processing into the low-res output, then blit to
+        // the surface (DLSS-off path). When DLSS is active, the post output is
+        // instead fed to DLSS and the upscaled result is blitted.
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("post_pass"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &surface_view,
+                    view: &res.post_view,
                     resolve_target: None,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -896,6 +900,41 @@ impl VoxelApp {
             });
             pass.set_pipeline(&res.post_pipeline);
             pass.set_bind_group(0, &res.post_bind_group, &[]);
+            pass.draw(0..3, 0..1);
+        }
+
+        // DLSS upscale (if active): evaluate the feature to reconstruct the
+        // full-res image from the low-res post output + depth + motion vectors.
+        // The feature is created lazily inside run_dlss on the first frame.
+        let dlss_ran = if self.dlss.active() {
+            run_dlss(&mut self.dlss, &mut encoder, res)
+        } else {
+            false
+        };
+
+        // Present: blit the DLSS output (if it ran) or the plain post output to
+        // the surface.
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("present_pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &surface_view,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            pass.set_pipeline(&res.blit_pipeline);
+            if dlss_ran {
+                pass.set_bind_group(0, &res.blit_bind_group, &[]);
+            } else {
+                pass.set_bind_group(0, &res.blit_bind_group_post, &[]);
+            }
             pass.draw(0..3, 0..1);
         }
 
@@ -942,6 +981,9 @@ impl VoxelApp {
         }
     }
 
+    /// Run the DLSS upscale for this frame. Extracts the raw Vulkan command
+    /// buffer and texture handles from wgpu and calls NGX EvaluateFeature.
+    /// Returns true if DLSS produced output.
     fn capture_screenshot(&self, path: &str, width: u32, height: u32) {
         let (Some(device), Some(queue), Some(surface), Some(config)) =
             (&self.device, &self.queue, &self.surface, &self.surface_config)
@@ -992,8 +1034,8 @@ impl VoxelApp {
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
-            pass.set_pipeline(&res.post_pipeline);
-            pass.set_bind_group(0, &res.post_bind_group, &[]);
+            pass.set_pipeline(&res.blit_pipeline);
+            pass.set_bind_group(0, &res.blit_bind_group_post, &[]);
             pass.draw(0..3, 0..1);
         }
 
@@ -1115,6 +1157,56 @@ fn build_hud_instances(selected: usize, aspect: f32) -> Vec<[f32; 8]> {
     }
 
     v
+}
+
+/// Run the DLSS upscale for this frame. Extracts the raw Vulkan command buffer
+/// and texture handles from wgpu and calls NGX EvaluateFeature. Returns true if
+/// DLSS produced output.
+fn run_dlss(
+    dlss: &mut dlss::DlssInstance,
+    encoder: &mut wgpu::CommandEncoder,
+    res: &renderer::RenderResources,
+) -> bool {
+    use wgpu::hal::api::Vulkan;
+    use ash::vk::Handle;
+
+    // Helper: (view, image, format, w, h) for a texture + its view.
+    let img = |tex: &wgpu::Texture, view: &wgpu::TextureView, fmt: i32, w: u32, h: u32| unsafe {
+        let image = tex.as_hal::<Vulkan, _, _>(|t| t.map(|t| t.raw_handle().as_raw() as u64));
+        let view_h = view.as_hal::<Vulkan, _, _>(|v| v.map(|v| v.raw_handle().as_raw() as u64));
+        match (image, view_h) {
+            (Some(i), Some(v)) => Some((v, i, fmt, w, h)),
+            _ => None,
+        }
+    };
+
+    let (rw, rh) = res.dlss_render_size;
+    let (ow, oh) = res.dlss_output_size;
+    // VK_FORMAT_R8G8B8A8_UNORM = 37, VK_FORMAT_D32_SFLOAT = 126, VK_FORMAT_R16G16_SFLOAT = 103.
+    let color = img(&res.post_texture, &res.post_view, 37, rw, rh);
+    let depth = img(&res.depth_texture, &res.depth_view, 126, rw, rh);
+    let motion = img(&res.dlss_motion_texture, &res.dlss_motion_view, 103, rw, rh);
+    let output = img(&res.dlss_output_texture, &res.dlss_output_view, 37, ow, oh);
+    let (Some(color), Some(depth), Some(motion), Some(output)) = (color, depth, motion, output) else {
+        return false;
+    };
+
+    let mut ok = false;
+    unsafe {
+        encoder.as_hal_mut::<Vulkan, _, _>(|enc| {
+            let Some(enc) = enc else { return };
+            let cmd = enc.raw_handle().as_raw() as *mut std::ffi::c_void;
+            // NGX requires a real command buffer to create the feature, so we
+            // create it on the first frame that has one.
+            if !dlss.feature_ready() {
+                dlss.create_feature(std::ptr::null_mut(), cmd, rw, rh, ow, oh);
+            }
+            if dlss.feature_ready() {
+                ok = dlss.evaluate(cmd, color, depth, motion, output, 0.0, 0.0, false);
+            }
+        });
+    }
+    ok
 }
 
 /// Sun direction for a given time of day. Returns a normalized direction toward

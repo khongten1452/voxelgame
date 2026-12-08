@@ -29,6 +29,25 @@ pub struct RenderResources {
     pub post_bind_group: wgpu::BindGroup,
     pub camera_buffer: wgpu::Buffer,
     pub scene_size: (u32, u32),
+    /// Full-resolution output texture DLSS writes into.
+    pub dlss_output_texture: wgpu::Texture,
+    pub dlss_output_view: wgpu::TextureView,
+    /// Motion-vector target (Rg16Float) for DLSS.
+    pub dlss_motion_texture: wgpu::Texture,
+    pub dlss_motion_view: wgpu::TextureView,
+    /// Internal render size used for the DLSS path.
+    pub dlss_render_size: (u32, u32),
+    pub dlss_output_size: (u32, u32),
+    /// Fullscreen blit pipeline + bind group (presents the final image to the
+    /// surface). The bind group samples the DLSS output texture.
+    pub blit_pipeline: wgpu::RenderPipeline,
+    pub blit_bind_group: wgpu::BindGroup,
+    /// A second blit bind group sampling the plain post output (DLSS-off path).
+    pub blit_bind_group_post: wgpu::BindGroup,
+    /// Dedicated post-process output target (post reads water_view, so it needs
+    /// its own target to write into).
+    pub post_texture: wgpu::Texture,
+    pub post_view: wgpu::TextureView,
 }
 
 pub async fn create_device(window: &Arc<Window>) -> (wgpu::Device, wgpu::Queue, wgpu::Surface<'static>, wgpu::TextureFormat, wgpu::Adapter, wgpu::SurfaceConfiguration) {
@@ -257,14 +276,23 @@ pub fn create_resources(
 ) -> RenderResources {
     let (width, height) = (width.max(1), height.max(1));
 
-    // Offscreen scene colour target.
+    // Internal render resolution. When DLSS is available we render the scene at
+    // a reduced resolution and let DLSS reconstruct the full-res image; this is
+    // the whole point of DLSS. The offscreen targets are therefore low-res and
+    // in a linear (non-sRGB) format DLSS expects.
+    let dlss_scale = 0.667f32;
+    let rw = ((width as f32 * dlss_scale) as u32).max(1);
+    let rh = ((height as f32 * dlss_scale) as u32).max(1);
+    let offscreen_format = wgpu::TextureFormat::Rgba8Unorm;
+
+    // Offscreen scene colour target (low-res, linear).
     let scene_texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("scene_texture"),
-        size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        size: wgpu::Extent3d { width: rw, height: rh, depth_or_array_layers: 1 },
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format: surface_format,
+        format: offscreen_format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
     });
@@ -274,18 +302,18 @@ pub fn create_resources(
     // so it cannot write to the same texture).
     let water_texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("water_texture"),
-        size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        size: wgpu::Extent3d { width: rw, height: rh, depth_or_array_layers: 1 },
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format: surface_format,
+        format: offscreen_format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
     });
     let water_view = water_texture.create_view(&wgpu::TextureViewDescriptor::default());
 
-    let (depth_view, depth_texture) = create_depth_texture(device, width, height);
-    let (depth_sample_view, depth_sample_texture) = create_depth_sample_texture(device, width, height);
+    let (depth_view, depth_texture) = create_depth_texture(device, rw, rh);
+    let (depth_sample_view, depth_sample_texture) = create_depth_sample_texture(device, rw, rh);
 
     let (atlas_view, normal_view, atlas_sampler) = create_atlas(device, queue);
 
@@ -380,7 +408,7 @@ pub fn create_resources(
             module: &scene_shader,
             entry_point: "fs_main",
             targets: &[Some(wgpu::ColorTargetState {
-                format: surface_format,
+                format: offscreen_format,
                 blend: Some(wgpu::BlendState::ALPHA_BLENDING),
                 write_mask: wgpu::ColorWrites::ALL,
             })],
@@ -416,7 +444,7 @@ pub fn create_resources(
             module: &scene_shader,
             entry_point: "fs_main",
             targets: &[Some(wgpu::ColorTargetState {
-                format: surface_format,
+                format: offscreen_format,
                 blend: Some(wgpu::BlendState::ALPHA_BLENDING),
                 write_mask: wgpu::ColorWrites::ALL,
             })],
@@ -579,7 +607,7 @@ pub fn create_resources(
             module: &water_shader,
             entry_point: "fs_main",
             targets: &[Some(wgpu::ColorTargetState {
-                format: surface_format,
+                format: offscreen_format,
                 blend: Some(wgpu::BlendState::REPLACE),
                 write_mask: wgpu::ColorWrites::ALL,
             })],
@@ -688,7 +716,7 @@ pub fn create_resources(
             module: &post_frag_shader,
             entry_point: "main",
             targets: &[Some(wgpu::ColorTargetState {
-                format: surface_format,
+                format: offscreen_format,
                 blend: Some(wgpu::BlendState::REPLACE),
                 write_mask: wgpu::ColorWrites::ALL,
             })],
@@ -774,6 +802,128 @@ pub fn create_resources(
         mapped_at_creation: false,
     });
 
+    // --- DLSS render targets ---
+    // The scene/water/depth targets above are already the low-res DLSS input.
+    // We only need a full-res output texture and a motion-vector target.
+    let dlss_output_texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("dlss_output"),
+        size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+            | wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    });
+    let dlss_output_view = dlss_output_texture.create_view(&wgpu::TextureViewDescriptor::default());
+
+    let dlss_motion_texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("dlss_motion"),
+        size: wgpu::Extent3d { width: rw, height: rh, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rg16Float,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+    });
+    let dlss_motion_view = dlss_motion_texture.create_view(&wgpu::TextureViewDescriptor::default());
+
+    // --- Post-process output target (low-res) ---
+    let post_texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("post_texture"),
+        size: wgpu::Extent3d { width: rw, height: rh, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: offscreen_format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+    });
+    let post_view = post_texture.create_view(&wgpu::TextureViewDescriptor::default());
+
+    // --- Blit pipeline (present final image to the surface) ---
+    let blit_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("blit_shader"),
+        source: wgpu::ShaderSource::Wgsl(include_str!("blit.wgsl").into()),
+    });
+    let blit_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("blit_bgl"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+        ],
+    });
+    let blit_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("blit_pl"),
+        bind_group_layouts: &[&blit_bgl],
+        push_constant_ranges: &[],
+    });
+    let blit_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("blit_pipeline"),
+        layout: Some(&blit_layout),
+        vertex: wgpu::VertexState {
+            module: &blit_shader,
+            entry_point: "vs_main",
+            buffers: &[],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &blit_shader,
+            entry_point: "fs_main",
+            targets: &[Some(wgpu::ColorTargetState {
+                format: surface_format,
+                blend: Some(wgpu::BlendState::REPLACE),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        }),
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        multiview: None,
+    });
+    let blit_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("blit_sampler"),
+        address_mode_u: wgpu::AddressMode::ClampToEdge,
+        address_mode_v: wgpu::AddressMode::ClampToEdge,
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        ..Default::default()
+    });
+    let blit_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("blit_bind_group"),
+        layout: &blit_bgl,
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&dlss_output_view) },
+            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&blit_sampler) },
+        ],
+    });
+    let blit_bind_group_post = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("blit_bind_group_post"),
+        layout: &blit_bgl,
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&post_view) },
+            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&blit_sampler) },
+        ],
+    });
+
     RenderResources {
         scene_pipeline,
         cutout_pipeline,
@@ -795,7 +945,18 @@ pub fn create_resources(
         water_bind_group,
         post_bind_group,
         camera_buffer,
-        scene_size: (width, height),
+        scene_size: (rw, rh),
+        dlss_output_texture,
+        dlss_output_view,
+        dlss_motion_texture,
+        dlss_motion_view,
+        dlss_render_size: (rw, rh),
+        dlss_output_size: (width, height),
+        blit_pipeline,
+        blit_bind_group,
+        blit_bind_group_post,
+        post_texture,
+        post_view,
     }
 }
 
@@ -907,6 +1068,39 @@ pub fn init_dlss_vulkan(
         dlss.init_vulkan(raw_instance, raw_physical, raw_device, get_proc, get_dev_proc)
     }
 }
+/// Create the DLSS feature on the device. Returns true on success.
+#[allow(dead_code)]
+pub fn create_dlss_feature(
+    device: &wgpu::Device,
+    dlss: &mut crate::dlss::DlssInstance,
+    render_w: u32,
+    render_h: u32,
+    target_w: u32,
+    target_h: u32,
+) -> bool {
+    use wgpu::hal::api::Vulkan;
+    use ash::vk::Handle;
+    use std::ffi::c_void;
+
+    let raw_device = unsafe {
+        device.as_hal::<Vulkan, _, _>(|d| {
+            d.map(|d| d.raw_device().handle().as_raw() as usize as *mut c_void)
+        })
+    };
+    let Some(Some(raw_device)) = raw_device else {
+        return false;
+    };
+    // Creation can pass a null command buffer.
+    dlss.create_feature(
+        raw_device,
+        std::ptr::null_mut(),
+        render_w,
+        render_h,
+        target_w,
+        target_h,
+    )
+}
+
 pub fn perspective(fov_radians: f32, near: f32, far: f32) -> [[f32; 4]; 4] {
     let f = 1.0 / (fov_radians / 2.0).tan();
     let mut m = [[0.0f32; 4]; 4];

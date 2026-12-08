@@ -63,15 +63,15 @@ impl DlssMode {
         }
     }
 
-    /// NGX perf-quality enum value.
+    /// NGX perf-quality enum value (NVSDK_NGX_PerfQuality_Value).
     fn ngx_value(self) -> i32 {
         match self {
-            DlssMode::UltraPerformance => 0,
-            DlssMode::Performance => 1,
-            DlssMode::Balanced => 2,
-            DlssMode::Quality => 3,
-            DlssMode::Dlssaa => 4,
-            DlssMode::Off => 4,
+            DlssMode::Performance => 0,
+            DlssMode::Balanced => 1,
+            DlssMode::Quality => 2,
+            DlssMode::UltraPerformance => 3,
+            DlssMode::Dlssaa => 5,
+            DlssMode::Off => 2,
         }
     }
 }
@@ -154,6 +154,16 @@ struct NgxFeatureCommonInfo {
 type FnShutdown1 = unsafe extern "system" fn(device: *mut c_void) -> NgxResult;
 type FnShutdown2 = unsafe extern "system" fn() -> NgxResult;
 
+/// `NVSDK_NGX_VULKAN_RequiredExtensions(unsigned* instanceCount,
+/// const char*** instanceExtensions, unsigned* deviceCount,
+/// const char*** deviceExtensions)`.
+type FnRequiredExtensions = unsafe extern "system" fn(
+    instance_count: *mut u32,
+    instance_exts: *mut *const *const i8,
+    device_count: *mut u32,
+    device_exts: *mut *const *const i8,
+) -> NgxResult;
+
 type FnIsFeatureSupported =
     unsafe extern "system" fn(feature: i32, device: *mut c_void) -> NgxResult;
 
@@ -161,14 +171,143 @@ type FnGetScratchBufferSize =
     unsafe extern "system" fn(feature: i32, device: *mut c_void) -> u64;
 
 type FnCreateFeature = unsafe extern "system" fn(
-    device: *mut c_void,
     cmd_list: *mut c_void,
     feature_id: i32,
-    feature_info: *const c_void,
+    feature_info: *mut c_void,
     output_handle: *mut NgxHandle,
 ) -> NgxResult;
 
 type FnReleaseFeature = unsafe extern "system" fn(handle: NgxHandle) -> NgxResult;
+
+// --- Parameter API (NVSDK_NGX_Parameter_*) --------------------------------
+// NGX exposes a generic key/value parameter object. The Set/Get methods are
+// **C++ virtual methods on the NVSDK_NGX_Parameter vtable**, not exported
+// functions, so we call them through the vtable. On Windows (MSVC) the SDK's
+// overload groups are laid out in REVERSE declaration order, so the vtable is:
+//   0: Set(const char*, void*)      (S_P)
+//   1: Set(const char*, ID3D12Resource*)
+//   2: Set(const char*, ID3D11Resource*)
+//   3: Set(const char*, int)        (S_I)
+//   4: Set(const char*, u32)        (S_U32)
+//   5: Set(const char*, double)
+//   6: Set(const char*, float)      (S_F)
+//   7: Set(const char*, u64)
+//   8..15: Get overloads (same order), 16: Reset.
+// (Confirmed against NVIDIA's own NGX-using code.)
+type FnGetCapabilityParameters =
+    unsafe extern "system" fn(out_params: *mut *mut c_void) -> NgxResult;
+type FnAllocateParameters = unsafe extern "system" fn(out_params: *mut *mut c_void) -> NgxResult;
+type FnDestroyParameters = unsafe extern "system" fn(params: *mut c_void) -> NgxResult;
+
+/// A C++ virtual method on the parameter object: `void(const char*, T)`.
+type VtableSetI = unsafe extern "system" fn(this: *mut c_void, name: *const i8, value: i32);
+type VtableSetUI = unsafe extern "system" fn(this: *mut c_void, name: *const i8, value: u32);
+type VtableSetF = unsafe extern "system" fn(this: *mut c_void, name: *const i8, value: f32);
+type VtableSetPtr = unsafe extern "system" fn(this: *mut c_void, name: *const i8, value: *mut c_void);
+
+/// Call a vtable method at `index` on the parameter object `params`.
+unsafe fn param_vtable_fn<T>(params: *mut c_void, index: usize) -> T {
+    // The object begins with a pointer to its vtable.
+    let vtable = *(params as *const *const usize);
+    let fn_ptr = *vtable.add(index);
+    std::mem::transmute_copy(&fn_ptr)
+}
+
+unsafe fn param_set_ui(params: *mut c_void, name: *const i8, value: u32) {
+    let f: VtableSetUI = param_vtable_fn(params, 4);
+    f(params, name, value);
+}
+unsafe fn param_set_i(params: *mut c_void, name: *const i8, value: i32) {
+    let f: VtableSetI = param_vtable_fn(params, 3);
+    f(params, name, value);
+}
+unsafe fn param_set_f(params: *mut c_void, name: *const i8, value: f32) {
+    let f: VtableSetF = param_vtable_fn(params, 6);
+    f(params, name, value);
+}
+unsafe fn param_set_ptr(params: *mut c_void, name: *const i8, value: *mut c_void) {
+    let f: VtableSetPtr = param_vtable_fn(params, 0);
+    f(params, name, value);
+}
+
+/// `NVSDK_NGX_VULKAN_CreateFeature1(VkDevice, VkCommandBuffer, NVSDK_NGX_Feature,
+/// NVSDK_NGX_Parameter*, NVSDK_NGX_Handle**)` — the device-taking variant.
+type FnCreateFeature1Dev = unsafe extern "system" fn(
+    device: *mut c_void,
+    cmd_list: *mut c_void,
+    feature_id: i32,
+    params: *mut c_void,
+    out_handle: *mut NgxHandle,
+) -> NgxResult;
+
+/// `NVSDK_NGX_Parameter_GetUI` vtable slot (8..15 are Get overloads, same
+/// reverse order as Set; u32 Get is slot 12).
+type VtableGetUI =
+    unsafe extern "system" fn(this: *const c_void, name: *const i8, out: *mut u32) -> NgxResult;
+
+#[allow(dead_code)]
+unsafe fn param_get_ui(params: *mut c_void, name: *const i8, out: *mut u32) -> NgxResult {
+    let f: VtableGetUI = param_vtable_fn(params, 12);
+    f(params, name, out)
+}
+
+/// `NVSDK_NGX_Resource_VK` — an image view resource (from nvsdk_ngx_vk.h). NGX
+/// takes these by pointer for the Color/Depth/MotionVectors/Output parameters.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct VkImageSubresourceRange {
+    pub aspect_mask: u32,
+    pub base_mip_level: u32,
+    pub level_count: u32,
+    pub base_array_layer: u32,
+    pub layer_count: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct NgxResourceVk {
+    // union { img { view, image, range, format, width, height }, buf {..} }
+    pub view: u64,
+    pub image: u64,
+    pub range: VkImageSubresourceRange,
+    pub format: i32,
+    pub width: u32,
+    pub height: u32,
+    pub rtype: i32, // 0 = image view, 1 = buffer
+    pub rw: u8,     // bool
+    pub _pad: [u8; 3],
+}
+
+impl NgxResourceVk {
+    pub fn image(view: u64, image: u64, format: i32, width: u32, height: u32, rw: bool) -> Self {
+        Self {
+            view,
+            image,
+            range: VkImageSubresourceRange {
+                aspect_mask: 0x1, // VK_IMAGE_ASPECT_COLOR_BIT
+                base_mip_level: 0,
+                level_count: 1,
+                base_array_layer: 0,
+                layer_count: 1,
+            },
+            format,
+            width,
+            height,
+            rtype: 0,
+            rw: if rw { 1 } else { 0 },
+            _pad: [0; 3],
+        }
+    }
+}
+
+/// `NVSDK_NGX_VULKAN_EvaluateFeature(VkCommandBuffer, const NVSDK_NGX_Handle*,
+/// const NVSDK_NGX_Parameter*, PFN_NVSDK_NGX_ProgressCallback)`.
+type FnEvaluateFeature = unsafe extern "system" fn(
+    cmd_list: *mut c_void,
+    handle: *const c_void,
+    params: *mut c_void,
+    callback: *mut c_void,
+) -> NgxResult;
 
 // ---------------------------------------------------------------------------
 // The loaded NGX runtime.
@@ -187,7 +326,13 @@ struct NgxRuntime {
     is_feature_supported: Option<FnIsFeatureSupported>,
     get_scratch_buffer_size: FnGetScratchBufferSize,
     create_feature: FnCreateFeature,
+    create_feature1: Option<FnCreateFeature1Dev>,
     release_feature: FnReleaseFeature,
+    evaluate_feature: Option<FnEvaluateFeature>,
+    get_capability_parameters: Option<FnGetCapabilityParameters>,
+    allocate_parameters: Option<FnAllocateParameters>,
+    destroy_parameters: Option<FnDestroyParameters>,
+    required_extensions: Option<FnRequiredExtensions>,
 }
 
 // The NGX function pointers are safe to share across threads.
@@ -283,6 +428,35 @@ fn load_runtime() -> Option<NgxRuntime> {
                     Ok(f) => *f,
                     Err(_) => continue,
                 };
+            let create_feature1 = lib
+                .get::<FnCreateFeature1Dev>(b"NVSDK_NGX_VULKAN_CreateFeature1\0")
+                .ok()
+                .map(|f| *f);
+            let evaluate_feature = lib
+                .get::<FnEvaluateFeature>(b"NVSDK_NGX_VULKAN_EvaluateFeature_C\0")
+                .ok()
+                .map(|f| *f)
+                .or_else(|| {
+                    lib.get::<FnEvaluateFeature>(b"NVSDK_NGX_VULKAN_EvaluateFeature\0")
+                        .ok()
+                        .map(|f| *f)
+                });
+            let get_capability_parameters = lib
+                .get::<FnGetCapabilityParameters>(b"NVSDK_NGX_VULKAN_GetCapabilityParameters\0")
+                .ok()
+                .map(|f| *f);
+            let allocate_parameters = lib
+                .get::<FnAllocateParameters>(b"NVSDK_NGX_VULKAN_AllocateParameters\0")
+                .ok()
+                .map(|f| *f);
+            let destroy_parameters = lib
+                .get::<FnDestroyParameters>(b"NVSDK_NGX_VULKAN_DestroyParameters\0")
+                .ok()
+                .map(|f| *f);
+            let required_extensions = lib
+                .get::<FnRequiredExtensions>(b"NVSDK_NGX_VULKAN_RequiredExtensions\0")
+                .ok()
+                .map(|f| *f);
 
             eprintln!("[dlss] loaded NGX runtime from {}", path.display());
             return Some(NgxRuntime {
@@ -295,7 +469,13 @@ fn load_runtime() -> Option<NgxRuntime> {
                 is_feature_supported,
                 get_scratch_buffer_size,
                 create_feature,
+                create_feature1,
                 release_feature,
+                evaluate_feature,
+                get_capability_parameters,
+                allocate_parameters,
+                destroy_parameters,
+                required_extensions,
             });
         }
     }
@@ -337,6 +517,10 @@ pub struct DlssInstance {
     /// True if NGX was initialised on the device.
     initialised: bool,
     feature_handle: NgxHandle,
+    /// The NGX parameter object used for create/evaluate.
+    params: *mut c_void,
+    /// True once the DLSS feature has been created.
+    feature_created: bool,
 }
 
 impl DlssInstance {
@@ -356,6 +540,8 @@ impl DlssInstance {
             sdk_available,
             initialised: false,
             feature_handle: std::ptr::null_mut(),
+            params: std::ptr::null_mut(),
+            feature_created: false,
         }
     }
 
@@ -410,6 +596,34 @@ impl DlssInstance {
         "[dlss] init args: inst={:p} phys={:p} dev={:p} gipa={:p} gdpa={:p}",
         instance, physical_device, device, get_instance_proc_addr, get_device_proc_addr
     );
+    // Log the Vulkan extensions DLSS requires, so we can compare against what
+    // wgpu enabled on the device.
+    if let Some(req) = rt.required_extensions {
+        unsafe {
+            let mut ni: u32 = 0;
+            let mut nd: u32 = 0;
+            let mut ie: *const *const i8 = std::ptr::null();
+            let mut de: *const *const i8 = std::ptr::null();
+            let r = req(&mut ni, &mut ie, &mut nd, &mut de);
+            if r == NVSDK_NGX_Result_Success || r == NGX_SUCCESS {
+                let mut names = Vec::new();
+                for i in 0..nd {
+                    let p = *de.add(i as usize);
+                    if !p.is_null() {
+                        names.push(
+                            std::ffi::CStr::from_ptr(p)
+                                .to_string_lossy()
+                                .into_owned(),
+                        );
+                    }
+                }
+                eprintln!(
+                    "[dlss] required device extensions ({}): {:?}",
+                    nd, names
+                );
+            }
+        }
+    }
     let result = unsafe {
         eprintln!(
             "[dlss] calling NVSDK_NGX_VULKAN_Init (core={})...",
@@ -474,6 +688,189 @@ impl DlssInstance {
     /// Whether DLSS will actually be applied this frame.
     pub fn active(&self) -> bool {
         self.sdk_available && self.initialised && self.mode != DlssMode::Off
+    }
+
+    /// True once the DLSS feature has been created and can be evaluated.
+    pub fn feature_ready(&self) -> bool {
+        self.feature_created && !self.feature_handle.is_null()
+    }
+
+    /// Create the DLSS super-resolution feature. `cmd_list` is the raw
+    /// `VkCommandBuffer` (may be null for creation). Must be called after
+    /// `init_vulkan`. Returns true on success.
+    ///
+    /// `render_w`/`render_h` are the internal (low-res) dimensions DLSS will
+    /// upscale from; `target_w`/`target_h` are the output dimensions.
+    pub fn create_feature(
+        &mut self,
+        _device: *mut c_void,
+        cmd_list: *mut c_void,
+        render_w: u32,
+        render_h: u32,
+        target_w: u32,
+        target_h: u32,
+    ) -> bool {
+        let Some(rt) = runtime().as_ref() else {
+            return false;
+        };
+        if !self.initialised || self.feature_created {
+            return self.feature_created;
+        }
+        let (Some(get_cap), Some(alloc)) = (rt.get_capability_parameters, rt.allocate_parameters)
+        else {
+            eprintln!("[dlss] parameter API unavailable; cannot create feature");
+            return false;
+        };
+
+        unsafe {
+            // Prefer a freshly allocated parameters object (writable).
+            let mut params: *mut c_void = std::ptr::null_mut();
+            let mut r = alloc(&mut params);
+            if (r != NVSDK_NGX_Result_Success && r != NGX_SUCCESS) || params.is_null() {
+                r = get_cap(&mut params);
+            }
+            if (r != NVSDK_NGX_Result_Success && r != NGX_SUCCESS) || params.is_null() {
+                eprintln!("[dlss] parameter allocation failed 0x{:08X}", r);
+                return false;
+            }
+            self.params = params;
+
+            // Parameter names are the SHORT strings NGX uses (not the
+            // NVSDK_NGX_Parameter_* macro names). These are set through the
+            // parameter object's C++ vtable.
+            let c = |s: &str| -> Vec<u8> {
+                let mut v = s.as_bytes().to_vec();
+                v.push(0);
+                v
+            };
+            param_set_ui(params, c("CreationNodeMask").as_ptr() as *const i8, 1);
+            param_set_ui(params, c("VisibilityNodeMask").as_ptr() as *const i8, 1);
+            param_set_ui(params, c("Width").as_ptr() as *const i8, render_w);
+            param_set_ui(params, c("Height").as_ptr() as *const i8, render_h);
+            param_set_ui(params, c("OutWidth").as_ptr() as *const i8, target_w);
+            param_set_ui(params, c("OutHeight").as_ptr() as *const i8, target_h);
+            param_set_i(
+                params,
+                c("PerfQualityValue").as_ptr() as *const i8,
+                self.mode.ngx_value(),
+            );
+            // Feature create flags: bit0 = IsHDR, bit1 = MVLowRes. Our colour is
+            // LDR (Rgba8Unorm) and our motion vectors are at render resolution,
+            // so set MVLowRes only.
+            param_set_i(params, c("DLSS.Feature.Create.Flags").as_ptr() as *const i8, 2);
+            param_set_i(params, c("DLSS.Enable.Output.Subrects").as_ptr() as *const i8, 0);
+            // Request the latest transformer model (preset K) via the quality hint.
+            param_set_i(
+                params,
+                c("DLSS.Hint.Render.Preset.Quality").as_ptr() as *const i8,
+                10,
+            );
+
+            let mut handle: NgxHandle = std::ptr::null_mut();
+            // Prefer the 4-arg CreateFeature (accepts a null command buffer);
+            // CreateFeature1 requires a live command buffer and extra params.
+            let r = (rt.create_feature)(
+                cmd_list,
+                NVSDK_NGX_Feature_SuperSampling,
+                params,
+                &mut handle,
+            );
+            if r == NVSDK_NGX_Result_Success || r == NGX_SUCCESS {
+                self.feature_handle = handle;
+                self.feature_created = true;
+                // Set the per-frame params that stay constant.
+                param_set_f(params, c("Sharpness").as_ptr() as *const i8, 0.0);
+                param_set_ui(
+                    params,
+                    c("DLSS.Render.Subrect.Dimensions.Width").as_ptr() as *const i8,
+                    render_w,
+                );
+                param_set_ui(
+                    params,
+                    c("DLSS.Render.Subrect.Dimensions.Height").as_ptr() as *const i8,
+                    render_h,
+                );
+                param_set_f(params, c("DLSS.Pre.Exposure").as_ptr() as *const i8, 1.0);
+                param_set_f(params, c("DLSS.Exposure.Scale").as_ptr() as *const i8, 1.0);
+                eprintln!("[dlss] DLSS feature created ({}x{} -> {}x{})", render_w, render_h, target_w, target_h);
+                true
+            } else {
+                eprintln!("[dlss] CreateFeature failed 0x{:08X}", r);
+                false
+            }
+        }
+    }
+
+    /// Evaluate (run) the DLSS feature for this frame, upscaling the low-res
+    /// colour into the output. The image handles are raw Vulkan `VkImage` and
+    /// `VkImageView` handles; NGX takes them in `NVSDK_NGX_Resource_VK` structs.
+    /// Returns true on success.
+    #[allow(clippy::too_many_arguments)]
+    pub fn evaluate(
+        &mut self,
+        cmd_list: *mut c_void,
+        color: (u64, u64, i32, u32, u32),   // (view, image, format, w, h)
+        depth: (u64, u64, i32, u32, u32),
+        motion_vectors: (u64, u64, i32, u32, u32),
+        output: (u64, u64, i32, u32, u32),
+        jitter_x: f32,
+        jitter_y: f32,
+        reset: bool,
+    ) -> bool {
+        let Some(rt) = runtime().as_ref() else {
+            return false;
+        };
+        if !self.feature_ready() {
+            return false;
+        }
+        let Some(eval) = rt.evaluate_feature else {
+            return false;
+        };
+        let params = self.params;
+        if params.is_null() {
+            return false;
+        }
+        let c = |s: &str| -> Vec<u8> {
+            let mut v = s.as_bytes().to_vec();
+            v.push(0);
+            v
+        };
+        unsafe {
+            // Build the resource structs NGX expects.
+            let color_r = NgxResourceVk::image(color.0, color.1, color.2, color.3, color.4, false);
+            let depth_r = NgxResourceVk::image(depth.0, depth.1, depth.2, depth.3, depth.4, false);
+            let motion_r = NgxResourceVk::image(motion_vectors.0, motion_vectors.1, motion_vectors.2, motion_vectors.3, motion_vectors.4, false);
+            let output_r = NgxResourceVk::image(output.0, output.1, output.2, output.3, output.4, true);
+            param_set_ptr(
+                params,
+                c("Color").as_ptr() as *const i8,
+                &color_r as *const _ as *mut c_void,
+            );
+            param_set_ptr(
+                params,
+                c("Depth").as_ptr() as *const i8,
+                &depth_r as *const _ as *mut c_void,
+            );
+            param_set_ptr(
+                params,
+                c("MotionVectors").as_ptr() as *const i8,
+                &motion_r as *const _ as *mut c_void,
+            );
+            param_set_ptr(
+                params,
+                c("Output").as_ptr() as *const i8,
+                &output_r as *const _ as *mut c_void,
+            );
+            param_set_f(params, c("Jitter.Offset.X").as_ptr() as *const i8, jitter_x);
+            param_set_f(params, c("Jitter.Offset.Y").as_ptr() as *const i8, jitter_y);
+            param_set_i(
+                params,
+                c("Reset").as_ptr() as *const i8,
+                if reset { 1 } else { 0 },
+            );
+            let r = eval(cmd_list, self.feature_handle, params, std::ptr::null_mut());
+            r == NVSDK_NGX_Result_Success || r == NGX_SUCCESS
+        }
     }
 
     /// Release the feature and shut NGX down for this device.
