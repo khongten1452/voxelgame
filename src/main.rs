@@ -65,6 +65,10 @@ struct VoxelApp {
     dirty_chunks: HashSet<(i32, i32)>,
     /// Last chunk the player was in, to detect streaming needs.
     last_player_chunk: (i32, i32),
+    /// Accumulator for the FPS report.
+    fps_accum: f32,
+    /// Accumulated CPU time spent in render (ms) for the FPS report.
+    cpu_ms_accum: f32,
     /// Whether the player is in flight mode (double-tap space toggles).
     flying: bool,
     /// Timestamp of the last space press, for double-tap detection.
@@ -114,6 +118,8 @@ impl VoxelApp {
             player_height: 1.8,
             dirty_chunks: HashSet::new(),
             last_player_chunk: (i32::MIN, i32::MIN),
+            fps_accum: 0.0,
+            cpu_ms_accum: 0.0,
             flying: false,
             last_space_press: None,
         }
@@ -446,7 +452,10 @@ impl ApplicationHandler for VoxelApp {
                 .create_window(
                     WindowAttributes::default()
                         .with_title("VoxelGame — Rust + Vulkan + SEUS shaders + DLSS")
-                        .with_inner_size(winit::dpi::LogicalSize::new(1280, 720)),
+                        .with_inner_size(winit::dpi::PhysicalSize::new(
+                            std::env::var("VOXEL_W").ok().and_then(|s| s.parse().ok()).unwrap_or(1280u32),
+                            std::env::var("VOXEL_H").ok().and_then(|s| s.parse().ok()).unwrap_or(720u32),
+                        )),
                 )
                 .unwrap(),
         );
@@ -608,6 +617,23 @@ impl ApplicationHandler for VoxelApp {
                 let dt = (now - self.last_frame).as_secs_f32().min(0.1);
                 self.last_frame = now;
                 self.elapsed += dt;
+                // FPS report (VOXEL_FPS=1).
+                if std::env::var("VOXEL_FPS").is_ok() {
+                    self.frame_count += 1;
+                    self.fps_accum += dt;
+                    if self.fps_accum >= 1.0 {
+                        eprintln!(
+                            "[fps] {:.1}  cpu_render_ms {:.2}  size {}x{}",
+                            self.frame_count as f32 / self.fps_accum,
+                            self.cpu_ms_accum / self.frame_count.max(1) as f32,
+                            self.window.as_ref().map(|w| w.inner_size().width).unwrap_or(0),
+                            self.window.as_ref().map(|w| w.inner_size().height).unwrap_or(0),
+                        );
+                        self.frame_count = 0;
+                        self.fps_accum = 0.0;
+                        self.cpu_ms_accum = 0.0;
+                    }
+                }
                 // Advance time of day: a full day cycle in ~10 minutes.
                 self.time_of_day = (self.time_of_day + dt / 600.0) % 1.0;
                 // Weather drifts slowly; VOXEL_RAIN forces rain on.
@@ -627,7 +653,12 @@ impl ApplicationHandler for VoxelApp {
                     self.keys.insert(KeyCode::KeyW);
                 }
                 self.update_chunks();
+                let t0 = std::time::Instant::now();
                 self.render();
+                if std::env::var("VOXEL_FPS").is_ok() {
+                    let cpu_ms = t0.elapsed().as_secs_f32() * 1000.0;
+                    self.cpu_ms_accum += cpu_ms;
+                }
             }
             WindowEvent::CloseRequested => {
                 event_loop.exit();

@@ -70,10 +70,21 @@ pub async fn create_device(window: &Arc<Window>) -> (wgpu::Device, wgpu::Queue, 
         format,
         width: size.width.max(1),
         height: size.height.max(1),
-        present_mode: wgpu::PresentMode::Fifo,
+        // Present mode: default to Immediate (no vsync) because the Windows
+        // compositor was throttling this fast game to half the refresh rate
+        // (~31fps). The GPU renders far faster than the display, so uncapped is
+        // smooth. VOXEL_VSYNC=1 restores vsync (Fifo).
+        present_mode: if std::env::var("VOXEL_VSYNC").is_ok() {
+            wgpu::PresentMode::Fifo
+        } else {
+            wgpu::PresentMode::Immediate
+        },
         alpha_mode: caps.alpha_modes[0],
         view_formats: vec![],
-        desired_maximum_frame_latency: 2,
+        // Frame latency 1 avoids the Windows/DWM "half-rate vsync" artifact
+        // (which caps a fast game to exactly half the refresh rate, e.g. 30fps
+        // on a 60Hz display).
+        desired_maximum_frame_latency: 1,
     };
     surface.configure(&device, &config);
 

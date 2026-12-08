@@ -201,7 +201,7 @@ fn calculate_water_caustics(world_pos: vec3<f32>, world_light_vector: vec3<f32>,
     let lookup_center = world_pos - flat_refract_vector * point_to_water_length;
 
     let distance_threshold = 0.15;
-    let num_samples = 1;
+    let num_samples = 0;
     var caustics = 0.0;
     var c = 0;
 
@@ -313,8 +313,8 @@ fn blur_scene(uv: vec2<f32>, radius: f32) -> vec3<f32> {
     let texel = camera.screen.zw * radius;
     var sum = vec3<f32>(0.0);
     var wsum = 0.0;
-    for (var y = -2; y <= 2; y = y + 1) {
-        for (var x = -2; x <= 2; x = x + 1) {
+    for (var y = -1; y <= 1; y = y + 1) {
+        for (var x = -1; x <= 1; x = x + 1) {
             let w = 1.0 / (1.0 + f32(x * x + y * y));
             let o = vec2<f32>(f32(x), f32(y)) * texel;
             sum += textureSampleLevel(scene_color, scene_sampler, clamp(uv + o, vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb * w;
@@ -326,14 +326,15 @@ fn blur_scene(uv: vec2<f32>, radius: f32) -> vec3<f32> {
 
 // Screen-space reflection: march the reflection ray through the depth buffer and
 // return the colour of whatever it hits (the actual terrain/sky). This is the
-// reflection SEUS gets from its screen-space reflection pass.
+// reflection SEUS gets from its screen-space reflection pass. Kept cheap: a
+// short march and a single tap on hit (no per-step blur).
 fn trace_ssr(origin: vec3<f32>, dir: vec3<f32>, sky: vec3<f32>) -> vec3<f32> {
     var pos = origin;
     let screen = camera.screen.xy;
-    var step = 0.4;
-    for (var i = 0; i < 48; i = i + 1) {
+    var step = 0.6;
+    for (var i = 0; i < 24; i = i + 1) {
         pos += dir * step;
-        step *= 1.08;
+        step *= 1.12;
         let clip = camera.view_proj * vec4<f32>(pos, 1.0);
         if (clip.w <= 0.0) { break; }
         let ndc = clip.xyz / clip.w;
@@ -343,9 +344,8 @@ fn trace_ssr(origin: vec3<f32>, dir: vec3<f32>, sky: vec3<f32>) -> vec3<f32> {
         let coord = vec2<i32>(uv * screen);
         let scene_d = textureLoad(scene_depth, coord, 0);
         if (ndc.z > scene_d + 0.001) {
-            // Blur the reflection hit heavily so it reads as a soft, calm
-            // reflection rather than a sharp blocky mirror.
-            return blur_scene(uv, 5.0);
+            // Single tap — cheap reflection of the hit surface.
+            return textureSampleLevel(scene_color, scene_sampler, uv, 0.0).rgb;
         }
     }
     return sky;
