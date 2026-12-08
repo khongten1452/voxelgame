@@ -611,6 +611,17 @@ impl ApplicationHandler for VoxelApp {
                         self.resources = Some(renderer::create_resources(
                             device, queue, format, size.width, size.height,
                         ));
+                        // The DLSS feature was created for the old resolution and
+                        // its output texture no longer matches the new one. Release
+                        // it and update the sizes so it is recreated for the new
+                        // window size on the next frame.
+                        self.dlss.reset_feature();
+                        let scale = self.dlss.mode.scale();
+                        self.dlss.input_size = (
+                            ((size.width as f32 * scale) as u32).max(1),
+                            ((size.height as f32 * scale) as u32).max(1),
+                        );
+                        self.dlss.output_size = (size.width, size.height);
                     }
                 }
             }

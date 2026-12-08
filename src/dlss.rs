@@ -976,6 +976,28 @@ impl DlssInstance {
         }
         self.initialised = false;
     }
+
+    /// Release the current feature (if any) so it can be recreated at a new
+    /// resolution after a window resize. NGX is left initialised; only the
+    /// feature handle and its parameters are torn down. The next
+    /// `create_feature` call will build a fresh feature for the new size.
+    pub fn reset_feature(&mut self) {
+        if let Some(rt) = runtime().as_ref() {
+            unsafe {
+                if !self.feature_handle.is_null() {
+                    let _ = (rt.release_feature)(self.feature_handle);
+                    self.feature_handle = std::ptr::null_mut();
+                }
+                if !self.params.is_null() {
+                    if let Some(destroy) = rt.destroy_parameters {
+                        let _ = destroy(self.params);
+                    }
+                    self.params = std::ptr::null_mut();
+                }
+            }
+        }
+        self.feature_created = false;
+    }
 }
 
 impl Drop for DlssInstance {
