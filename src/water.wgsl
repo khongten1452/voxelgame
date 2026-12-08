@@ -274,18 +274,14 @@ fn water_fog(
         water_fog_color = mix(water_fog_color, color_sunlight * 21.0 * water_fog_color, vec3<f32>(scatter * (1.0 - rain_strength)));
     }
 
-    // SEUS's clear-water absorption: very gentle, so the lakebed shows through
-    // clearly. Clear water is nearly transparent — you see the bottom.
-    color *= pow(vec3<f32>(0.62, 0.85, 1.0) * 0.99, vec3<f32>(water_depth * 0.12 + 0.12));
-    // SEUS's water_fog_color is authored for its HDR range (it multiplies by 40
-    // and the whole composite by 0.0001 before tonemapping). Here we use a
-    // directly-visible clear-water body colour instead: a bright, slightly blue
-    // water that lets the bottom show through. This matches the reference's
-    // clear, sunlit pond look.
-    let clear_body = vec3<f32>(0.34, 0.58, 0.66);
-    // Deep water leans toward the body colour; shallow water shows the bottom.
-    let depth_mix = saturate(water_depth / 6.0);
-    color = mix(color * 1.6, clear_body, depth_mix * 0.6);
+    // SEUS's clear-water absorption: gentle, so the lakebed shows through but the
+    // water keeps its blue colour.
+    color *= pow(vec3<f32>(0.55, 0.8, 1.0) * 0.99, vec3<f32>(water_depth * 0.15 + 0.15));
+    // Clear-water body colour: a saturated blue-teal, not white. Deep water
+    // leans toward this; shallow water shows the bottom through it.
+    let clear_body = vec3<f32>(0.10, 0.32, 0.42);
+    let depth_mix = saturate(water_depth / 5.0);
+    color = mix(color, clear_body, depth_mix * 0.55);
     return color;
 }
 
@@ -435,14 +431,14 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     // specular, not a sharp glint.
     let specular = specular_ggx(n, view_dir, sun_dir, 1.0, 0.02, color_sunlight) * sunlight_mult;
 
-    // Clear water: almost fully transparent (the bottom shows through), with only
-    // a very faint fresnel reflection. The reflection is capped low so the water
-    // never looks like a mirror/metal — it stays clear like SEUS.
-    let reflect_amount = clamp(fresnel, 0.0, 1.0) * 0.15;
+    // Clear water reflects the sky and terrain — this is what makes the wave
+    // ripples visible on the surface. Keep it moderate so it reads as water, not
+    // polished metal, but strong enough that the waves show.
+    let reflect_amount = clamp(fresnel, 0.0, 1.0) * 0.55;
     var color = mix(underwater, reflection, reflect_amount);
 
-    // Sun glints on the ripples.
-    color += specular * 0.3;
+    // Sun glints on the ripples — bright specular sparkles on the wave crests.
+    color += specular * 1.5;
 
     // Distance fog toward the sky (matches the scene shader).
     let dist = length(camera.cam_pos.xyz - p);
