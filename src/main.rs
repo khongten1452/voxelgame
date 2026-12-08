@@ -452,6 +452,27 @@ impl ApplicationHandler for VoxelApp {
             self.pitch = -0.22;
             eprintln!("[spawn] DEEP override -> {:?} depth {}", self.camera, best.2);
         }
+        // Debug: VOXEL_UNDER submerges the camera just below the surface over the
+        // deepest water so the underwater caustics can be inspected.
+        if std::env::var("VOXEL_UNDER").is_ok() {
+            let mut best = (0i32, 0i32, 0i32);
+            for x in -100..100 {
+                for z in -100..100 {
+                    let mut d = 0;
+                    for y in 1..world::SEA_LEVEL {
+                        if world.get(x, y, z) == world::Block::Water as u8 {
+                            d += 1;
+                        }
+                    }
+                    if d > best.2 {
+                        best = (x, z, d);
+                    }
+                }
+            }
+            self.camera = [best.0 as f32 + 0.5, world::SEA_LEVEL as f32 - 2.0, best.1 as f32 + 0.5];
+            self.pitch = -0.35;
+            eprintln!("[spawn] UNDER override -> {:?} depth {}", self.camera, best.2);
+        }
 
         self.device = Some(device);
         self.queue = Some(queue);
@@ -553,6 +574,11 @@ impl ApplicationHandler for VoxelApp {
                     self.weather = (self.weather + dt * 0.02).sin().abs() * 0.0;
                 }
                 self.update_player(dt);
+                // Debug: VOXEL_UNDER freezes the camera underwater so the
+                // caustics can be inspected without buoyancy floating it up.
+                if std::env::var("VOXEL_UNDER").is_ok() {
+                    self.camera[1] = world::SEA_LEVEL as f32 - 2.0;
+                }
                 // Debug: VOXEL_WALK auto-walks forward to prove chunk streaming.
                 if std::env::var("VOXEL_WALK").is_ok() {
                     self.keys.insert(KeyCode::KeyW);

@@ -46,6 +46,28 @@ fn water_wave(p: vec3<f32>, time: f32) -> f32 {
          + sin((p.x + p.z) * 0.4 + time * 0.9) * 0.035;
 }
 
+// Underwater caustics: the bright, shifting web of focused sunlight that
+// refracts through the wavy surface onto the lakebed. Built from layered,
+// time-animated sine fields whose product creates the characteristic caustic
+// cells, then sharpened into thin bright lines. Returns 0..1.
+fn caustics(p: vec3<f32>, time: f32) -> f32 {
+    // Project onto the horizontal plane and slowly drift/warp so the pattern
+    // flows like real refracted light.
+    var q = p.xz * 0.28;
+    q.x += sin(q.y * 1.3 + time * 0.9) * 0.45;
+    q.y += cos(q.x * 1.1 + time * 0.7) * 0.45;
+
+    // Layered wave interference — the product of sines forms a cellular web.
+    let a = sin(q.x * 3.1 + time * 1.1) * sin(q.y * 3.3 - time * 0.8);
+    let b = sin(q.x * 5.3 - time * 1.3) * sin(q.y * 4.7 + time * 1.0);
+    let c = sin((q.x + q.y) * 2.3 + time * 1.2) * sin((q.x - q.y) * 2.7 - time * 0.9);
+    var v = a * 0.5 + b * 0.3 + c * 0.2;
+
+    // Sharpen into thin bright caustic filaments.
+    v = abs(v);
+    return pow(1.0 - v, 10.0);
+}
+
 @vertex
 fn vs_main(input: VertexInput) -> VertexOutput {
     var out: VertexOutput;
@@ -208,8 +230,27 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let cam_below_sea = camera.cam_pos.y < f32(SEA_LEVEL) + 0.9;
     if (cam_below_sea) {
         let water_tint = vec3<f32>(0.10, 0.35, 0.45);
-        let uw_fog = clamp(dist / 30.0, 0.0, 1.0);
-        color = mix(color * water_tint, water_tint * 0.4, uw_fog);
+        // Realistic exponential water absorption — gentle enough that the
+        // lakebed and its caustics stay visible, unlike a hard distance fog.
+        let uw_fog = 1.0 - exp(-dist * 0.018);
+
+        // Caustic light: focused sunlight refracting through the wavy surface
+        // onto the lakebed. Only affects surfaces facing up (the floor), and
+        // fades with depth. This is the bright shifting web you see underwater.
+        let up_facing = clamp(n.y, 0.0, 1.0);
+        let depth_below = max(f32(SEA_LEVEL) - input.world_pos.y, 0.0);
+        // Caustics are strongest near the surface and fade as it gets deeper.
+        let caustic_fade = exp(-depth_below * 0.04);
+        let caustic = caustics(input.world_pos, camera.time.x) * up_facing * caustic_fade;
+        // Bright sunlight-coloured caustic light, scaled by daylight. Kept slightly
+        // blue-tinted and not fully white so it reads as light through water.
+        let caustic_light = vec3<f32>(0.45, 0.80, 0.78) * caustic * 2.4 * clamp(daylight, 0.0, 1.0);
+
+        // Water body absorption: red is absorbed first, so deep water goes
+        // blue-green. Apply the tint, then add the caustic light on top.
+        let absorbed = color * water_tint * exp(-depth_below * 0.02);
+        color = mix(absorbed, water_tint * 0.5, uw_fog);
+        color += caustic_light;
     }
 
     return vec4<f32>(color, out_alpha);
