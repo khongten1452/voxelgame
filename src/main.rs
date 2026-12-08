@@ -121,6 +121,22 @@ impl VoxelApp {
     }
 
     fn update_player(&mut self, dt: f32) {
+        // Arrow-key look control: span the view around instead of the mouse.
+        // Left/Right turn the yaw, Up/Down tilt the pitch.
+        let look_speed = 1.8; // radians per second
+        if self.keys.contains(&KeyCode::ArrowLeft) {
+            self.yaw += look_speed * dt;
+        }
+        if self.keys.contains(&KeyCode::ArrowRight) {
+            self.yaw -= look_speed * dt;
+        }
+        if self.keys.contains(&KeyCode::ArrowUp) {
+            self.pitch = (self.pitch + look_speed * dt).clamp(-1.5, 1.5);
+        }
+        if self.keys.contains(&KeyCode::ArrowDown) {
+            self.pitch = (self.pitch - look_speed * dt).clamp(-1.5, 1.5);
+        }
+
         let (sy, cy) = self.yaw.sin_cos();
         let forward = [sy, 0.0, cy];
         let right = [-cy, 0.0, sy];
@@ -595,11 +611,9 @@ impl ApplicationHandler for VoxelApp {
 
     fn device_event(&mut self, _event_loop: &winit::event_loop::ActiveEventLoop, _device_id: winit::event::DeviceId, event: DeviceEvent) {
         match event {
-            DeviceEvent::MouseMotion { delta } => {
-                if self.grabbed {
-                    self.yaw -= delta.0 as f32 * 0.002;
-                    self.pitch = (self.pitch - delta.1 as f32 * 0.002).clamp(-1.5, 1.5);
-                }
+            DeviceEvent::MouseMotion { delta: _delta } => {
+                // Mouse look is replaced by arrow-key look control (see
+                // update_player). Kept here so the cursor grab still works.
             }
             _ => {}
         }
