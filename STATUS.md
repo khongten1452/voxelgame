@@ -282,3 +282,15 @@ voxelgame/
    `NVSDK_NGX_VULKAN_EvaluateFeature` to reconstruct the full-res frame.
 5. Chunk streaming: generate/unload chunks around the player instead of a fixed
    12x12 block.
+## DLSS status (2026-12-08)
+
+NGX core loads and `NVSDK_NGX_VULKAN_Init` succeeds, but `NVSDK_NGX_VULKAN_CreateFeature` returns `0xBAD0000B` (unable-to-initialize-feature). Root cause identified: DLSS requires four Vulkan **device extensions** that wgpu-hal does not enable:
+
+- VK_NVX_binary_import
+- VK_NVX_image_view_handle
+- VK_EXT_buffer_device_address
+- VK_KHR_push_descriptor
+
+wgpu 0.20/0.21 only enables VK_KHR_buffer_device_address (not the EXT variant) and none of the NVX/push-descriptor extensions. To make real DLSS work, the device must be created with these extensions enabled (either patch wgpu-hal, or create the VkDevice manually via ash and hand it to wgpu with `Device::from_raw` / unsafe hal). The render path already renders at a reduced internal resolution and blits; it falls back to a plain upscale when DLSS is unavailable.
+
+Also fixed this session: NGX parameter vtable slot order (Set: P=0, D12=1, D11=2, I=3, U32=4, D=5, F=6, U64=7), short parameter names (Width/Height/OutWidth/OutHeight/PerfQualityValue/Color/Depth/MotionVectors/Output), correct PerfQualityValue enum (Performance=0, Balanced=1, Quality=2, UltraPerformance=3), and lazy feature creation with a real command buffer.
