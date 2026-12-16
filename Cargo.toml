@@ -12,6 +12,15 @@ bytemuck = { version = "1", features = ["derive"] }
 png = "0.17"
 libloading = "0.8"
 ash = "0.37"
+serde_json = "1.0.157"
+
+# Vanilla Minecraft world generation, vendored from Soulshale
+# (https://github.com/hthoene/soulshale, Apache-2.0) into vendor/soulshale.
+soulshale-base = { path = "vendor/soulshale/soulshale-base" }
+soulshale-chunk = { path = "vendor/soulshale/soulshale-chunk" }
+soulshale-data = { path = "vendor/soulshale/soulshale-data" }
+soulshale-datapack = { path = "vendor/soulshale/soulshale-datapack" }
+soulshale-worldgen = { path = "vendor/soulshale/soulshale-worldgen" }
 
 # Patch wgpu-hal to enable the Vulkan device extensions that NVIDIA NGX/DLSS
 # requires (VK_NVX_binary_import, VK_NVX_image_view_handle,

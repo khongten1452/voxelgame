@@ -6,8 +6,13 @@
 //! producing new terrain (the old fixed-radius world stopped at the edge).
 
 pub const CHUNK_SIZE: usize = 16;
-pub const WORLD_HEIGHT: usize = 64;
+pub const WORLD_HEIGHT: usize = 128;
 pub const SEA_LEVEL: i32 = 22;
+
+/// Vanilla (Soulshale-generated) terrain is translated down by this many blocks
+/// so Vanilla sea level (63, top water block at 62) lines up with the game's
+/// `SEA_LEVEL` (22). Game y=0 is Vanilla y=40; Vanilla y=167 is game y=127.
+pub const VANILLA_Y_OFFSET: i32 = 40;
 
 /// How many chunks around the player are kept loaded.
 pub const VIEW_RADIUS_CHUNKS: i32 = 8;
@@ -125,13 +130,23 @@ impl Block {
 pub struct World {
     pub chunks: std::collections::HashMap<(i32, i32), Vec<u8>>,
     pub seed: u64,
+    /// Real Vanilla world generation via the vendored Soulshale crates.
+    /// `None` falls back to the built-in procedural heightmap.
+    vanilla: Option<crate::vanilla::VanillaWorld>,
 }
 
 impl World {
     pub fn new() -> Self {
         // Fixed seed for reproducible terrain (change for variety).
         let seed = 0x5EED_1234_ABCD_0001u64;
-        Self { chunks: std::collections::HashMap::new(), seed }
+        // Seed for the Vanilla generator.
+        let vanilla_seed = 12345i64;
+        let vanilla = crate::vanilla::VanillaWorld::new(vanilla_seed);
+        Self {
+            chunks: std::collections::HashMap::new(),
+            seed,
+            vanilla,
+        }
     }
 
     /// Multi-octave value-noise heightmap. Returns a terrain height in blocks.
@@ -351,11 +366,45 @@ impl World {
         let pcz = (player_z / CHUNK_SIZE as f32).floor() as i32;
 
         let mut generated = Vec::new();
-        for cx in (pcx - VIEW_RADIUS_CHUNKS)..=(pcx + VIEW_RADIUS_CHUNKS) {
-            for cz in (pcz - VIEW_RADIUS_CHUNKS)..=(pcz + VIEW_RADIUS_CHUNKS) {
-                if !self.chunks.contains_key(&(cx, cz)) {
-                    self.generate_chunk(cx, cz);
-                    generated.push((cx, cz));
+        if self.vanilla.is_some() {
+            // Collect every missing chunk in the view radius and generate them
+            // together with Vanilla terrain + features.
+            let existing: std::collections::HashSet<(i32, i32)> =
+                self.chunks.keys().copied().collect();
+            let mut missing = Vec::new();
+            for cx in (pcx - VIEW_RADIUS_CHUNKS)..=(pcx + VIEW_RADIUS_CHUNKS) {
+                for cz in (pcz - VIEW_RADIUS_CHUNKS)..=(pcz + VIEW_RADIUS_CHUNKS) {
+                    if !self.chunks.contains_key(&(cx, cz)) {
+                        missing.push((cx, cz));
+                    }
+                }
+            }
+            if !missing.is_empty() {
+                let gens = self
+                    .vanilla
+                    .as_mut()
+                    .unwrap()
+                    .generate_chunks(&missing, &existing);
+                for (coord, data) in gens {
+                    let is_new = !self.chunks.contains_key(&coord);
+                    self.chunks.insert(coord, data);
+                    if is_new {
+                        generated.push(coord);
+                    } else {
+                        // An existing chunk was modified by a neighbour's
+                        // features (tree/grass spilling over a border); it needs
+                        // a remesh too.
+                        generated.push(coord);
+                    }
+                }
+            }
+        } else {
+            for cx in (pcx - VIEW_RADIUS_CHUNKS)..=(pcx + VIEW_RADIUS_CHUNKS) {
+                for cz in (pcz - VIEW_RADIUS_CHUNKS)..=(pcz + VIEW_RADIUS_CHUNKS) {
+                    if !self.chunks.contains_key(&(cx, cz)) {
+                        self.generate_chunk(cx, cz);
+                        generated.push((cx, cz));
+                    }
                 }
             }
         }

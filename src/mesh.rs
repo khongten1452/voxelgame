@@ -301,8 +301,9 @@ fn emit_plant(mesh: &mut MeshBuffers, wx: i32, y: i32, wz: i32, block: u8) {
 fn emit_water_grid(mesh: &mut MeshBuffers, wx: i32, y: i32, wz: i32) {
     const N: usize = 4;
     let base = mesh.vertices.len() as u32;
-    let surf_y = crate::world::SEA_LEVEL as f32 + 0.9;
-    let _ = y;
+    // Surface just below the top of the water block itself so rivers and ponds
+    // at any elevation (Vanilla terrain) sit where they should.
+    let surf_y = y as f32 + 0.9;
     for gy in 0..=N {
         for gx in 0..=N {
             let x = wx as f32 + gx as f32 / N as f32;

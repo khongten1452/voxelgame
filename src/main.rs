@@ -1,3 +1,4 @@
+mod vanilla;
 mod world;
 mod mesh;
 mod renderer;
@@ -482,6 +483,15 @@ impl ApplicationHandler for VoxelApp {
         self.camera = spawn_pos;
         self.pitch = spawn_pitch;
         self.yaw = spawn_yaw;
+        // Debug: VOXEL_AIR lifts the camera high above the terrain for an
+        // overview (used to check chunk seams and worldgen quality).
+        if std::env::var("VOXEL_AIR").is_ok() {
+            let top = column_top(&world, self.camera[0] as i32, self.camera[2] as i32);
+            self.camera[1] = top as f32 + 40.0;
+            self.pitch = -0.95;
+            self.flying = true;
+            eprintln!("[spawn] AIR overview -> {:?}", self.camera);
+        }
         // Debug: VOXEL_DEEP raises the camera high over the deepest water so the
         // deep-ocean swirl can be inspected.
         if std::env::var("VOXEL_DEEP").is_ok() {
@@ -1335,11 +1345,12 @@ fn is_water_column(world: &world::World, x: i32, z: i32) -> bool {
     world.get(x, top, z) == world::Block::Water as u8
 }
 
-/// Find a shoreline spawn: a land column right next to open water, facing the
-/// water so the SEUS water shader fills the view (like the reference screenshot).
+/// Find a shoreline spawn: a calm grass column next to open water, facing the
+/// water so the shader's water fills the view (like the reference screenshot).
+/// Avoids cliff tops by requiring the surrounding terrain to be fairly flat.
 fn find_land_spawn(world: &world::World) -> ([f32; 3], f32, f32) {
     let mut best: Option<([f32; 3], f32, i32)> = None; // pos, yaw, score
-    let mut best_score = -1;
+    let mut best_score = i32::MIN;
     // Search for a land column that has open water a short distance away.
     for x in -110..110i32 {
         for z in -110..110i32 {
@@ -1347,7 +1358,25 @@ fn find_land_spawn(world: &world::World) -> ([f32; 3], f32, f32) {
             if world.get(x, sy, z) != world::Block::Grass as u8 {
                 continue;
             }
-            if sy <= world::SEA_LEVEL {
+            if sy <= world::SEA_LEVEL || sy > world::SEA_LEVEL + 8 {
+                continue;
+            }
+            // Reject cliff tops / steep slopes: require the 3x3 around the feet
+            // and 3 blocks ahead to be within 2 blocks of each other.
+            let mut flat = true;
+            for ox in -2..=2i32 {
+                for oz in -2..=2i32 {
+                    let h = column_top(world, x + ox, z + oz);
+                    if (h - sy).abs() > 2 {
+                        flat = false;
+                        break;
+                    }
+                }
+                if !flat {
+                    break;
+                }
+            }
+            if !flat {
                 continue;
             }
             // For each direction, find how far the water starts. We want water
@@ -1367,7 +1396,7 @@ fn find_land_spawn(world: &world::World) -> ([f32; 3], f32, f32) {
                     }
                     d += 1;
                 }
-                if water_start < 1 || water_start > 8 {
+                if water_start < 2 || water_start > 10 {
                     continue; // want to be close to the shore
                 }
                 // How much water is beyond the shore (up to 40 blocks)?
@@ -1383,8 +1412,9 @@ fn find_land_spawn(world: &world::World) -> ([f32; 3], f32, f32) {
                     }
                     wd += 1;
                 }
-                // Score: prefer a big body of water close to the shore.
-                let score = water_extent * 4 - water_start;
+                // Score: prefer a big body of water close to the shore, and a
+                // view slightly above the water rather than a tall cliff.
+                let score = water_extent * 4 - water_start * 2 - (sy - world::SEA_LEVEL) * 3;
                 if score > best_score {
                     best_score = score;
                     let feet_y = sy as f32 + 1.0;

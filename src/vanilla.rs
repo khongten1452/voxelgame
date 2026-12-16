@@ -1,0 +1,352 @@
+//! Vanilla Minecraft world generation via the vendored Soulshale crates
+//! (https://github.com/hthoene/soulshale, Apache-2.0).
+//!
+//! Soulshale implements Minecraft's real noise/density terrain, biomes, surface
+//! rules, aquifers, carvers and feature decoration. This module runs that
+//! generator and converts the generated chunks into this game's compact block
+//! set so the renderer draws real Minecraft terrain (plains, forests, oceans,
+//! hills, caves, trees, flowers) instead of procedural noise.
+
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+
+use serde_json::json;
+use soulshale_base::ChunkPos;
+use soulshale_chunk::facts;
+use soulshale_data::block::{BlockState, STATE_COUNT};
+use soulshale_datapack::LoadedPacks;
+use soulshale_worldgen::{
+    DimensionSpec, NeighbourBiomes, ProtoChunk, ReferencedStarts, TerrainGenerator, TerrainJob,
+};
+
+use crate::world::{Block, CHUNK_SIZE, VANILLA_Y_OFFSET, WORLD_HEIGHT};
+
+/// Directory of the extracted Vanilla data pack (copied from Soulshale's
+/// per-machine cache into the repository so the game is self-contained).
+const PACK_DIR: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/vendor/soulshale/data/vanilla-pack/61082a6d523bb729ae1e775a0c3c74bdee576c27"
+);
+
+/// Install Soulshale's per-state chunk facts (required by the generator and
+/// feature decoration). Mirrors Soulshale's own test support.
+fn install_facts(packs: &LoadedPacks) {
+    let motion =
+        soulshale_worldgen::blocks::BlockSet::from_tag(packs, "minecraft:blocks_motion_in_heightmap");
+    let motion_no_leaves = soulshale_worldgen::blocks::BlockSet::from_tag(
+        packs,
+        "minecraft:blocks_motion_in_heightmap_no_leaves",
+    );
+    let flags: Vec<u8> = (0..STATE_COUNT)
+        .map(|id| {
+            let state = BlockState(id as u16);
+            let mut f = 0;
+            if state.is_air() {
+                f |= facts::AIR;
+            }
+            if state.random_ticks() {
+                f |= facts::RANDOM_TICKING;
+            }
+            if !state.fluid_state().is_empty() {
+                f |= facts::FLUID;
+            }
+            if motion.contains(state) {
+                f |= facts::BLOCKS_MOTION;
+            }
+            if motion_no_leaves.contains(state) {
+                f |= facts::BLOCKS_MOTION_NO_LEAVES;
+            }
+            f
+        })
+        .collect();
+    let biome_count = packs
+        .registry("minecraft:worldgen/biome")
+        .map_or(0, |r| r.entries().len() as u32);
+    facts::install(facts::Tables {
+        block_flags: Box::leak(flags.into_boxed_slice()),
+        biome_count,
+    });
+}
+
+/// Map a Vanilla block name to this game's block palette. Anything not in the
+/// palette falls back to a closest-looking block so terrain stays solid.
+fn map_block(name: &str) -> Block {
+    let n = name.strip_prefix("minecraft:").unwrap_or(name);
+    match n {
+        "air" | "cave_air" | "void_air" => Block::Air,
+        "water" | "bubble_column" => Block::Water,
+        "bedrock" => Block::Bedrock,
+        "grass_block" => Block::Grass,
+        "dirt" | "coarse_dirt" | "podzol" | "rooted_dirt" | "mud" | "mycelium" | "packed_mud"
+        | "moss_block" | "clay" => Block::Dirt,
+        "sand" | "red_sand" | "gravel" | "suspicious_sand" | "suspicious_gravel" => Block::Sand,
+        "stone" | "granite" | "diorite" | "andesite" | "deepslate" | "tuff" | "calcite"
+        | "basalt" | "smooth_basalt" | "dripstone_block" | "pointed_dripstone"
+        | "cobbled_deepslate" | "lava" | "magma_block" => Block::Stone,
+        "sandstone" | "red_sandstone" | "smooth_sandstone" => Block::Sand,
+        "snow_block" | "snow" | "powder_snow" => Block::Grass,
+        "cobblestone" | "mossy_cobblestone" => Block::Cobblestone,
+        "glass" | "tinted_glass" | "ice" | "packed_ice" | "blue_ice" => Block::Glass,
+        "dandelion" => Block::Dandelion,
+        "poppy" | "red_tulip" | "orange_tulip" | "white_tulip" | "pink_tulip" | "oxeye_daisy"
+        | "allium" | "azure_bluet" | "lily_of_the_valley" | "torchflower" | "sunflower"
+        | "lilac" | "rose_bush" | "peony" | "wildflowers" => Block::Poppy,
+        "cornflower" | "blue_orchid" | "pitcher_plant" => Block::Cornflower,
+        "short_grass" | "grass" | "tall_grass" | "fern" | "large_fern" | "dead_bush"
+        | "sweet_berry_bush" | "seagrass" | "tall_seagrass" | "kelp" | "kelp_plant"
+        | "sugar_cane" | "bush" | "firefly_bush" => Block::TallGrass,
+        other => {
+            if other.ends_with("_leaves") || other.ends_with("_wart_block") {
+                Block::Leaves
+            } else if other.ends_with("_log")
+                || other.ends_with("_wood")
+                || other.ends_with("_stem")
+            {
+                Block::Wood
+            } else if other.ends_with("_planks") {
+                Block::Planks
+            } else {
+                Block::Stone
+            }
+        }
+    }
+}
+
+/// Cached terrain for recently generated chunks; chunks stay in the cache so
+/// edits and later feature spills keep working as the player roams.
+struct CachedChunk {
+    proto: ProtoChunk,
+    terrain: bool,
+    decorated: bool,
+}
+
+pub struct VanillaWorld {
+    generator: TerrainGenerator,
+    cache: HashMap<(i32, i32), CachedChunk>,
+}
+
+impl VanillaWorld {
+    pub fn new(seed: i64) -> Option<Self> {
+        if !std::path::Path::new(PACK_DIR).exists() {
+            eprintln!("[vanilla] data pack missing at {PACK_DIR}; using procedural terrain");
+            return None;
+        }
+        let pack_path = PathBuf::from(PACK_DIR);
+        let packs = soulshale_datapack::load(&[pack_path.as_path()]).ok()?;
+        install_facts(&packs);
+        let source = json!({"type": "minecraft:multi_noise", "preset": "minecraft:overworld"});
+        let spec = DimensionSpec {
+            noise_settings: "minecraft:overworld",
+            biome_source: &source,
+            // Full Vanilla overworld dimension (-64..320); extraction below
+            // takes the slice starting at `VANILLA_Y_OFFSET` that fits the
+            // game's world height.
+            min_y: -64,
+            height: 384,
+            has_sky_light: true,
+        };
+        let generator = TerrainGenerator::new(&packs, spec, seed).ok()?;
+        eprintln!(
+            "[vanilla] Soulshale terrain generator ready (seed {seed}, sea level {})",
+            generator.sea_level()
+        );
+        Some(Self {
+            generator,
+            cache: HashMap::new(),
+        })
+    }
+
+    /// Generate terrain and features for `targets` (chunks the game wants now).
+    ///
+    /// Returns block arrays for the requested chunks plus any neighbours that
+    /// were modified by cross-chunk feature writes (listed in `existing`).
+    pub fn generate_chunks(
+        &mut self,
+        targets: &[(i32, i32)],
+        existing: &HashSet<(i32, i32)>,
+    ) -> HashMap<(i32, i32), Vec<u8>> {
+        let mut out = HashMap::new();
+        if targets.is_empty() {
+            return out;
+        }
+
+        // Evict cached chunks far from the area being generated.
+        let anchor = targets[0];
+        let keep = crate::world::UNLOAD_RADIUS_CHUNKS + 3;
+        self.cache.retain(|&(cx, cz), _| {
+            (cx - anchor.0).abs() <= keep && (cz - anchor.1).abs() <= keep
+        });
+
+        let todo: Vec<(i32, i32)> = targets
+            .iter()
+            .copied()
+            .filter(|c| !self.cache.get(c).map_or(false, |e| e.decorated))
+            .collect();
+        if todo.is_empty() {
+            for &c in targets {
+                if let Some(entry) = self.cache.get(&c) {
+                    out.insert(c, extract_blocks(&entry.proto));
+                }
+            }
+            return out;
+        }
+
+        // Terrain needs a 1-chunk margin of biomes; feature decoration needs a
+        // 1-chunk margin of terrain (the features write into a 3x3 area).
+        let biome_area = expand_bbox(&todo, 2);
+        let terrain_area = expand_bbox(&todo, 1);
+
+        // 1. Biomes for the biome area.
+        let mut biome_coords = Vec::new();
+        let mut biome_chunks: HashMap<(i32, i32), ProtoChunk> = HashMap::new();
+        for cz in biome_area.1..=biome_area.3 {
+            for cx in biome_area.0..=biome_area.2 {
+                biome_coords.push((cx, cz));
+                let ch = self.generator.new_chunk(ChunkPos::new(cx, cz));
+                biome_chunks.insert((cx, cz), ch);
+            }
+        }
+        {
+            let mut batch: Vec<ProtoChunk> = std::mem::take(&mut biome_coords)
+                .into_iter()
+                .map(|c| biome_chunks.remove(&c).unwrap())
+                .collect();
+            self.generator.generate_biomes(&mut batch);
+            for (i, chunk) in batch.into_iter().enumerate() {
+                let c = (biome_area.0 + (i as i32 % (biome_area.2 - biome_area.0 + 1)),
+                         biome_area.1 + (i as i32 / (biome_area.2 - biome_area.0 + 1)));
+                biome_chunks.insert(c, chunk);
+            }
+        }
+
+        // 2. Terrain for uncached chunks in the terrain area.
+        let mut job_coords = Vec::new();
+        for cz in terrain_area.1..=terrain_area.3 {
+            for cx in terrain_area.0..=terrain_area.2 {
+                if !self.cache.get(&(cx, cz)).map_or(false, |e| e.terrain) {
+                    job_coords.push((cx, cz));
+                }
+            }
+        }
+        if !job_coords.is_empty() {
+            let mut jobs: Vec<TerrainJob> = Vec::with_capacity(job_coords.len());
+            for &(cx, cz) in &job_coords {
+                let neighbours = NeighbourBiomes::collect(|ox, oz| {
+                    &biome_chunks[&(cx + ox, cz + oz)]
+                });
+                jobs.push(TerrainJob {
+                    chunk: biome_chunks[&(cx, cz)].clone(),
+                    neighbours,
+                    structures: ReferencedStarts::empty(),
+                    blender: None,
+                });
+            }
+            self.generator.generate_terrain(&mut jobs);
+            for ((cx, cz), job) in job_coords.into_iter().zip(jobs.into_iter()) {
+                self.cache.insert(
+                    (cx, cz),
+                    CachedChunk {
+                        proto: job.chunk,
+                        terrain: true,
+                        decorated: false,
+                    },
+                );
+            }
+        }
+
+        // 3. Decorate each target chunk in its 3x3 terrain area.
+        let mut touched: HashSet<(i32, i32)> = HashSet::new();
+        for &(tx, tz) in &todo {
+            let coords9: Vec<(i32, i32)> = (-1..=1)
+                .flat_map(|dz| (-1..=1).map(move |dx| (tx + dx, tz + dz)))
+                .collect();
+            if coords9
+                .iter()
+                .any(|c| !self.cache.get(c).map_or(false, |e| e.terrain))
+            {
+                continue;
+            }
+            // Remove the 9 chunks, decorate the centre, then put them back.
+            let mut taken: Vec<CachedChunk> = coords9
+                .iter()
+                .map(|c| self.cache.remove(c).unwrap())
+                .collect();
+            {
+                let mut refs: Vec<&mut ProtoChunk> =
+                    taken.iter_mut().map(|c| &mut c.proto).collect();
+                let area: [&mut ProtoChunk; 9] = refs
+                    .drain(..)
+                    .collect::<Vec<_>>()
+                    .try_into()
+                    .unwrap();
+                self.generator
+                    .generate_features(area, &ReferencedStarts::empty());
+            }
+            for (i, mut entry) in taken.into_iter().enumerate() {
+                if i == 4 {
+                    entry.decorated = true;
+                }
+                let c = coords9[i];
+                if existing.contains(&c) || targets.contains(&c) {
+                    touched.insert(c);
+                }
+                self.cache.insert(c, entry);
+            }
+        }
+
+        for c in touched {
+            if let Some(entry) = self.cache.get(&c) {
+                out.insert(c, extract_blocks(&entry.proto));
+            }
+        }
+        out
+    }
+}
+
+/// Bounding box (min_x, min_z, max_x, max_z) expanded by `margin`.
+fn expand_bbox(coords: &[(i32, i32)], margin: i32) -> (i32, i32, i32, i32) {
+    let mut min_x = i32::MAX;
+    let mut min_z = i32::MAX;
+    let mut max_x = i32::MIN;
+    let mut max_z = i32::MIN;
+    for &(x, z) in coords {
+        min_x = min_x.min(x);
+        min_z = min_z.min(z);
+        max_x = max_x.max(x);
+        max_z = max_z.max(z);
+    }
+    (
+        min_x - margin,
+        min_z - margin,
+        max_x + margin,
+        max_z + margin,
+    )
+}
+
+/// Convert a generated ProtoChunk into this game's block array layout.
+fn extract_blocks(chunk: &ProtoChunk) -> Vec<u8> {
+    let cs = CHUNK_SIZE as i32;
+    let mut data = vec![Block::Air as u8; CHUNK_SIZE * CHUNK_SIZE * WORLD_HEIGHT];
+    let pos = chunk.pos();
+    for lz in 0..cs {
+        for lx in 0..cs {
+            for ly in 0..WORLD_HEIGHT as i32 {
+                let wy = VANILLA_Y_OFFSET + ly;
+                let state = chunk.block(lx, wy, lz);
+                if state.is_air() {
+                    continue;
+                }
+                let block = map_block(state.block().name());
+                if block == Block::Air {
+                    continue;
+                }
+                let idx = (lx as usize)
+                    + (lz as usize) * CHUNK_SIZE
+                    + (ly as usize) * CHUNK_SIZE * CHUNK_SIZE;
+                data[idx] = block as u8;
+            }
+        }
+    }
+    let _ = pos;
+    data
+}
