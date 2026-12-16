@@ -270,10 +270,17 @@ pub fn build_atlas() -> Vec<u8> {
 }
 
 const TEX_WATER_NORMAL: &[u8] = include_bytes!("../assets/plume/water-normal.png");
+const TEX_CLOUD_NOISE: &[u8] = include_bytes!("../assets/plume/cloud-noise.png");
 
 /// Decode Plume's water normal map into RGBA8 bytes (256x256).
 pub fn decode_plume_normal() -> Vec<u8> {
     let (_w, _h, rgba) = decode_png(TEX_WATER_NORMAL);
+    rgba
+}
+
+/// Decode Plume's cloud noise texture into RGBA8 bytes (512x512).
+pub fn decode_plume_cloud_noise() -> Vec<u8> {
+    let (_w, _h, rgba) = decode_png(TEX_CLOUD_NOISE);
     rgba
 }
 

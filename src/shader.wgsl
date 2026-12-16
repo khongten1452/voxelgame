@@ -342,7 +342,7 @@ fn shade_surface(inp: ShadeInput, sun: vec3<f32>) -> vec3<f32> {
         0.86 + 0.14 * sky_normal.y, sky_normal.y >= 0.0);
     let foliage = inp.grass || inp.green_receiver;
     let sky_level_fill = select(0.48, 1.42, foliage) * (sky_level - sky);
-    let sky_energy_fill = select(0.15, 0.40, foliage) * sky;
+    let sky_energy_fill = select(0.15, 0.32, foliage) * sky;
     let crown_fill = leaf_exposure * sky * (0.30 + 0.16 * max(sky_normal.y, 0.0));
     let shade_access = open_sky * smoothstep(0.50, 0.90, sky_level) * (1.0 - visibility);
     let shaded_fill = select(0.06, 0.32, foliage || inp.leaves)
@@ -396,7 +396,7 @@ fn shade_surface(inp: ShadeInput, sun: vec3<f32>) -> vec3<f32> {
     let luma_weights = vec3<f32>(0.2126, 0.7152, 0.0722);
     if inp.green_receiver {
         let green_excess = (inp.albedo.g - max(inp.albedo.r, inp.albedo.b)) / max(inp.albedo.g, 0.001);
-        let boost = 0.20 * max(daytime_sun, 0.65 * sun_p) * open_sky * mix(0.55, 1.0, clear)
+        let boost = 0.13 * max(daytime_sun, 0.65 * sun_p) * open_sky * mix(0.55, 1.0, clear)
             * smoothstep(0.08, 0.33, green_excess) * (1.0 - smoothstep(0.54, 0.78, green_excess));
         let luma = dot(inp.albedo, luma_weights);
         let chroma = vec3<f32>(0.55 * inp.albedo.r, inp.albedo.g - luma, inp.albedo.b - luma);
@@ -541,9 +541,9 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     if (is_grass_top || is_tall_grass || is_leaves) {
         let luma = dot(tex.rgb, vec3<f32>(0.299, 0.587, 0.114));
         if (is_tall_grass) {
-            albedo = vec3<f32>(0.20, 0.42, 0.13) * (0.45 + luma * 1.35);
+            albedo = vec3<f32>(0.17, 0.35, 0.12) * (0.42 + luma * 1.15);
         } else if (is_leaves) {
-            albedo = vec3<f32>(0.22, 0.46, 0.14) * (0.45 + luma * 1.35);
+            albedo = vec3<f32>(0.18, 0.38, 0.13) * (0.42 + luma * 1.15);
         } else {
             let tinted = vec3<f32>(luma) * vec3<f32>(0.32, 0.50, 0.19) * 1.5;
             albedo = mix(tex.rgb, tinted, 0.8);

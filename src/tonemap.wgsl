@@ -37,10 +37,28 @@ fn vs_main(@builtin(vertex_index) vi: u32) -> VertexOutput {
     return out;
 }
 
+// Cheap Plume-style highlight bloom: bright-pass + 9-tap blur added back
+// before grading so the sun, glints and lit foliage glow softly.
+fn bloom(uv: vec2<f32>) -> vec3<f32> {
+    let radius = vec2<f32>(2.5 / 720.0, 2.5 / 405.0);
+    var sum = vec3<f32>(0.0);
+    for (var x = -1; x <= 1; x = x + 1) {
+        for (var y = -1; y <= 1; y = y + 1) {
+            let off = vec2<f32>(f32(x), f32(y)) * radius;
+            let s = textureSampleLevel(scene_tex, scene_sampler, uv + off, 0.0).rgb;
+            let luma = dot(s, vec3<f32>(0.2126, 0.7152, 0.0722));
+            sum += s * smoothstep(0.55, 1.0, luma);
+        }
+    }
+    return sum / 9.0;
+}
+
 @fragment
 fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
-    let src = textureSampleLevel(scene_tex, scene_sampler, input.uv, 0.0).rgb;
+    let base = textureSampleLevel(scene_tex, scene_sampler, input.uv, 0.0).rgb;
     let sun = sun_direction();
+    let bloomed = bloom(input.uv);
+    let src = base + bloomed * 0.55;
     let c = max(src * 1.0, vec3<f32>(0.0));
     let peak = max(1.0, 1.0);
 
