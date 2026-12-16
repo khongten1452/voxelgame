@@ -692,6 +692,12 @@ impl ApplicationHandler for VoxelApp {
                     self.cpu_ms_accum += cpu_ms;
                 }
             }
+            WindowEvent::Focused(false) => {
+                // Losing focus (alt-tab, overlay, ...) can swallow the key-up
+                // events; clear held keys so nothing stays stuck and the next
+                // fresh press still fires.
+                self.keys.clear();
+            }
             WindowEvent::CloseRequested => {
                 event_loop.exit();
             }
@@ -738,7 +744,7 @@ impl VoxelApp {
                 let now = std::time::Instant::now();
                 let double_tap = self
                     .last_space_press
-                    .map(|t| now.duration_since(t).as_millis() < 350)
+                    .map(|t| now.duration_since(t).as_millis() < 450)
                     .unwrap_or(false);
                 if double_tap {
                     self.flying = !self.flying;
