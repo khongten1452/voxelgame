@@ -30,6 +30,10 @@ pub enum Block {
     Leaves = 9,
     Planks = 10,
     Glass = 11,
+    TallGrass = 12,
+    Dandelion = 13,
+    Poppy = 14,
+    Cornflower = 15,
 }
 
 impl Block {
@@ -46,18 +50,49 @@ impl Block {
             9 => Block::Leaves,
             10 => Block::Planks,
             11 => Block::Glass,
+            12 => Block::TallGrass,
+            13 => Block::Dandelion,
+            14 => Block::Poppy,
+            15 => Block::Cornflower,
             _ => Block::Air,
         }
     }
 
     /// Solid blocks collide with the player and occlude neighbouring faces.
     pub fn is_solid(self) -> bool {
-        !matches!(self, Block::Air | Block::Water | Block::Glass)
+        !matches!(
+            self,
+            Block::Air
+                | Block::Water
+                | Block::Glass
+                | Block::TallGrass
+                | Block::Dandelion
+                | Block::Poppy
+                | Block::Cornflower
+        )
     }
 
     /// Blocks that let light/faces through (water, glass, air).
     pub fn is_transparent(self) -> bool {
-        matches!(self, Block::Air | Block::Water | Block::Glass | Block::Leaves)
+        matches!(
+            self,
+            Block::Air
+                | Block::Water
+                | Block::Glass
+                | Block::Leaves
+                | Block::TallGrass
+                | Block::Dandelion
+                | Block::Poppy
+                | Block::Cornflower
+        )
+    }
+
+    /// Plants are rendered as cross-shaped billboards, not cubes.
+    pub fn is_plant(self) -> bool {
+        matches!(
+            self,
+            Block::TallGrass | Block::Dandelion | Block::Poppy | Block::Cornflower
+        )
     }
 
     pub fn is_liquid(self) -> bool {
@@ -79,6 +114,10 @@ impl Block {
             Block::Leaves => "Leaves",
             Block::Planks => "Planks",
             Block::Glass => "Glass",
+            Block::TallGrass => "Tall Grass",
+            Block::Dandelion => "Dandelion",
+            Block::Poppy => "Poppy",
+            Block::Cornflower => "Cornflower",
         }
     }
 }
@@ -179,6 +218,44 @@ impl World {
         self.chunks.insert((cx, cz), data);
         // Trees are placed after the base terrain so they can span chunks.
         self.place_trees(cx, cz);
+        // Scatter tall grass and flowers on grass surfaces.
+        self.place_plants(cx, cz);
+    }
+
+    /// Scatter tall grass and occasional flowers on exposed grass columns. This
+    /// gives the lush, overgrown look of the reference SEUS scene.
+    fn place_plants(&mut self, cx: i32, cz: i32) {
+        for lx in 0..CHUNK_SIZE as i32 {
+            for lz in 0..CHUNK_SIZE as i32 {
+                let wx = cx * CHUNK_SIZE as i32 + lx;
+                let wz = cz * CHUNK_SIZE as i32 + lz;
+                let h = self.height_at(wx, wz);
+                if h <= SEA_LEVEL + 1 {
+                    continue; // no plants on beaches / underwater
+                }
+                // The surface must be grass with air above.
+                if self.get(wx, h, wz) != Block::Grass as u8 {
+                    continue;
+                }
+                if self.get(wx, h + 1, wz) != Block::Air as u8 {
+                    continue; // occupied by a tree trunk/leaves
+                }
+                let r = self.tree_hash(wx, wz);
+                // Tall grass: moderate density (roughly 1 in 6 grass columns) so
+                // it reads as scattered ground cover, not a solid green carpet.
+                if r % 6 == 0 {
+                    self.set_block_raw(wx, h + 1, wz, Block::TallGrass);
+                } else if r % 53 == 1 {
+                    // Sparse flowers.
+                    let flower = match (r / 53) % 3 {
+                        0 => Block::Dandelion,
+                        1 => Block::Poppy,
+                        _ => Block::Cornflower,
+                    };
+                    self.set_block_raw(wx, h + 1, wz, flower);
+                }
+            }
+        }
     }
 
     /// Scatter a few simple trees on grass columns of this chunk.

@@ -31,6 +31,10 @@ pub const TILE_WOOD_TOP: u32 = 8;
 pub const TILE_LEAVES: u32 = 9;
 pub const TILE_PLANKS: u32 = 10;
 pub const TILE_GLASS: u32 = 11;
+pub const TILE_TALL_GRASS: u32 = 12;
+pub const TILE_DANDELION: u32 = 13;
+pub const TILE_POPPY: u32 = 14;
+pub const TILE_CORNFLOWER: u32 = 15;
 
 const TEX_GRASS_TOP: &[u8] = include_bytes!("../assets/blocks/grass_block_top.png");
 const TEX_GRASS_OVERLAY: &[u8] = include_bytes!("../assets/blocks/grass_block_side_overlay.png");
@@ -44,6 +48,10 @@ const TEX_WOOD_TOP: &[u8] = include_bytes!("../assets/blocks/oak_log_top.png");
 const TEX_LEAVES: &[u8] = include_bytes!("../assets/blocks/oak_leaves.png");
 const TEX_PLANKS: &[u8] = include_bytes!("../assets/blocks/oak_planks.png");
 const TEX_GLASS: &[u8] = include_bytes!("../assets/blocks/glass.png");
+const TEX_TALL_GRASS: &[u8] = include_bytes!("../assets/blocks/grass.png");
+const TEX_DANDELION: &[u8] = include_bytes!("../assets/blocks/dandelion.png");
+const TEX_POPPY: &[u8] = include_bytes!("../assets/blocks/poppy.png");
+const TEX_CORNFLOWER: &[u8] = include_bytes!("../assets/blocks/cornflower.png");
 
 const TEX_GRASS_TOP_N: &[u8] = include_bytes!("../assets/blocks/grass_block_top_n.png");
 const TEX_DIRT_N: &[u8] = include_bytes!("../assets/blocks/dirt_n.png");
@@ -246,7 +254,27 @@ pub fn build_atlas() -> Vec<u8> {
     let (w, h, glass) = decode_png(TEX_GLASS);
     blit(&mut atlas, TILE_GLASS, &glass, w, h);
 
+    let (w, h, tall_grass) = decode_png(TEX_TALL_GRASS);
+    blit(&mut atlas, TILE_TALL_GRASS, &tall_grass, w, h);
+
+    let (w, h, dandelion) = decode_png(TEX_DANDELION);
+    blit(&mut atlas, TILE_DANDELION, &dandelion, w, h);
+
+    let (w, h, poppy) = decode_png(TEX_POPPY);
+    blit(&mut atlas, TILE_POPPY, &poppy, w, h);
+
+    let (w, h, cornflower) = decode_png(TEX_CORNFLOWER);
+    blit(&mut atlas, TILE_CORNFLOWER, &cornflower, w, h);
+
     atlas
+}
+
+const TEX_WATER_NORMAL: &[u8] = include_bytes!("../assets/plume/water-normal.png");
+
+/// Decode Plume's water normal map into RGBA8 bytes (256x256).
+pub fn decode_plume_normal() -> Vec<u8> {
+    let (_w, _h, rgba) = decode_png(TEX_WATER_NORMAL);
+    rgba
 }
 
 /// Build the normal-map atlas (RGB normals, alpha unused).
@@ -287,7 +315,27 @@ pub fn build_normal_atlas() -> Vec<u8> {
     let (w, h, glass) = decode_png(TEX_GLASS_N);
     blit(&mut atlas, TILE_GLASS, &glass, w, h);
 
+    // Plants are flat cutout billboards — give them a flat (0,0,1) normal so
+    // they don't pick up spurious normal-mapped shading.
+    let flat = flat_normal_tile();
+    blit(&mut atlas, TILE_TALL_GRASS, &flat, TILE, TILE);
+    blit(&mut atlas, TILE_DANDELION, &flat, TILE, TILE);
+    blit(&mut atlas, TILE_POPPY, &flat, TILE, TILE);
+    blit(&mut atlas, TILE_CORNFLOWER, &flat, TILE, TILE);
+
     atlas
+}
+
+/// A tile filled with the flat normal (128,128,255) = (0,0,1) in tangent space.
+fn flat_normal_tile() -> Vec<u8> {
+    let mut v = vec![0u8; (TILE * TILE * 4) as usize];
+    for px in v.chunks_exact_mut(4) {
+        px[0] = 128;
+        px[1] = 128;
+        px[2] = 255;
+        px[3] = 255;
+    }
+    v
 }
 
 /// UV rect (u0, v0, u1, v1) for a tile, with an inset to avoid mipmap

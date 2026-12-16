@@ -772,6 +772,10 @@ impl VoxelApp {
         let aspect = size.width as f32 / size.height as f32;
         let view_proj = camera_matrix(self.camera, self.yaw, self.pitch, aspect, 1.0, 500.0);
         let inv_view_proj = renderer::invert4(view_proj);
+        // Build the sun's orthographic view-projection for the shadow map. The
+        // shadow frustum is centred on the player and covers a generous area so
+        // nearby trees/terrain cast visible shadows.
+        let light_view_proj = light_matrix(self.camera, sun);
         let cam = renderer::CameraUniform {
             view_proj,
             inv_view_proj,
@@ -779,6 +783,7 @@ impl VoxelApp {
             // x=time, y=daylight, z=weather, w=sun angle
             time: [self.elapsed, daylight, self.weather, sun_angle],
             screen: [size.width as f32, size.height as f32, 1.0 / size.width as f32, 1.0 / size.height as f32],
+            light_view_proj,
         };
         queue.write_buffer(&res.camera_buffer, 0, bytemuck::cast_slice(&[cam]));
 
@@ -810,6 +815,35 @@ impl VoxelApp {
         // Sky colour depends on daylight.
         let sky = sky_color(daylight);
 
+        // Shadow pass: render opaque geometry from the sun's point of view into
+        // the shadow map. This must run before the scene pass so the scene can
+        // sample the finished shadow map.
+        if daylight > 0.05 {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("shadow_pass"),
+                color_attachments: &[],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &res.shadow_view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            pass.set_pipeline(&res.shadow_pipeline);
+            pass.set_bind_group(0, &res.shadow_bind_group, &[]);
+            for chunk in self.chunk_meshes.values() {
+                if let Some(m) = &chunk.opaque {
+                    pass.set_vertex_buffer(0, m.vertex_buffer.slice(..));
+                    pass.set_index_buffer(m.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+                    pass.draw_indexed(0..m.index_count, 0, 0..1);
+                }
+            }
+        }
+
         // Pass 1: opaque scene into offscreen texture.
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -833,6 +867,11 @@ impl VoxelApp {
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
+            // Plume directional sky behind the geometry.
+            pass.set_pipeline(&res.sky_pipeline);
+            pass.set_bind_group(0, &res.sky_bind_group, &[]);
+            pass.draw(0..3, 0..1);
+
             pass.set_pipeline(&res.scene_pipeline);
             pass.set_bind_group(0, &res.scene_bind_group, &[]);
             for chunk in self.chunk_meshes.values() {
@@ -1464,6 +1503,76 @@ fn camera_matrix(
         }
     }
 
+    let mut out = [[0.0f32; 4]; 4];
+    for i in 0..4 {
+        for j in 0..4 {
+            out[i][j] = vp[j][i];
+        }
+    }
+    out
+}
+
+/// Build the sun's view-projection matrix for the shadow map. The light looks
+/// from high above along `-sun` toward the player, with an orthographic
+/// projection covering a box around the player. Returns the matrix in the same
+/// transposed (column-major) form the shader expects.
+fn light_matrix(player: [f32; 3], sun: [f32; 3]) -> [[f32; 4]; 4] {
+    // Light direction (from sun toward scene) = -sun.
+    let l = {
+        let len = (sun[0] * sun[0] + sun[1] * sun[1] + sun[2] * sun[2]).sqrt().max(1e-6);
+        [-sun[0] / len, -sun[1] / len, -sun[2] / len]
+    };
+    // Place the light "eye" far back along the sun direction from the player.
+    let dist = 120.0;
+    let eye = [
+        player[0] - l[0] * dist,
+        player[1] - l[1] * dist,
+        player[2] - l[2] * dist,
+    ];
+    // Look-at basis (light looks along l).
+    let forward = l;
+    // Choose an up vector that isn't parallel to forward.
+    let world_up = if forward[1].abs() > 0.95 { [0.0, 0.0, 1.0] } else { [0.0, 1.0, 0.0] };
+    let right_raw = [
+        world_up[1] * forward[2] - world_up[2] * forward[1],
+        world_up[2] * forward[0] - world_up[0] * forward[2],
+        world_up[0] * forward[1] - world_up[1] * forward[0],
+    ];
+    let rlen = (right_raw[0] * right_raw[0] + right_raw[1] * right_raw[1] + right_raw[2] * right_raw[2]).sqrt().max(1e-6);
+    let right = [right_raw[0] / rlen, right_raw[1] / rlen, right_raw[2] / rlen];
+    let up = [
+        right[1] * forward[2] - right[2] * forward[1],
+        right[2] * forward[0] - right[0] * forward[2],
+        right[0] * forward[1] - right[1] * forward[0],
+    ];
+    let view = [
+        [right[0], right[1], right[2], -(right[0] * eye[0] + right[1] * eye[1] + right[2] * eye[2])],
+        [up[0], up[1], up[2], -(up[0] * eye[0] + up[1] * eye[1] + up[2] * eye[2])],
+        [-forward[0], -forward[1], -forward[2], forward[0] * eye[0] + forward[1] * eye[1] + forward[2] * eye[2]],
+        [0.0, 0.0, 0.0, 1.0],
+    ];
+    // Orthographic projection covering a box around the player. The shadow map
+    // spans ~90 blocks horizontally and a deep depth range.
+    let extent = 90.0;
+    let near = 1.0;
+    let far = 300.0;
+    let proj = [
+        [1.0 / extent, 0.0, 0.0, 0.0],
+        [0.0, 1.0 / extent, 0.0, 0.0],
+        [0.0, 0.0, 1.0 / (near - far), near / (near - far)],
+        [0.0, 0.0, 0.0, 1.0],
+    ];
+    let mut vp = [[0.0f32; 4]; 4];
+    for i in 0..4 {
+        for j in 0..4 {
+            let mut sum = 0.0;
+            for k in 0..4 {
+                sum += proj[i][k] * view[k][j];
+            }
+            vp[i][j] = sum;
+        }
+    }
+    // Transpose for WGSL column-major.
     let mut out = [[0.0f32; 4]; 4];
     for i in 0..4 {
         for j in 0..4 {

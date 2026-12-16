@@ -53,6 +53,10 @@ fn tile_for(block: u8, up: bool, down: bool) -> u32 {
         x if x == Block::Leaves as u8 => textures::TILE_LEAVES,
         x if x == Block::Planks as u8 => textures::TILE_PLANKS,
         x if x == Block::Glass as u8 => textures::TILE_GLASS,
+        x if x == Block::TallGrass as u8 => textures::TILE_TALL_GRASS,
+        x if x == Block::Dandelion as u8 => textures::TILE_DANDELION,
+        x if x == Block::Poppy as u8 => textures::TILE_POPPY,
+        x if x == Block::Cornflower as u8 => textures::TILE_CORNFLOWER,
         x if x == Block::Water as u8 => textures::TILE_STONE,
         _ => textures::TILE_STONE,
     }
@@ -170,6 +174,14 @@ pub fn build_chunk_mesh(world: &World, cx: i32, cz: i32) -> ChunkMesh {
                 let is_water = block_b == Block::Water;
                 let is_cutout = block_b == Block::Leaves || block_b == Block::Glass;
 
+                // Plants render as two crossed billboard quads (an X shape), not
+                // as a cube. They go in the transparent/cutout pass so their
+                // alpha-tested texture shows the grass/flower silhouette.
+                if block_b.is_plant() {
+                    emit_plant(&mut transparent, wx, y as i32, wz, block);
+                    continue;
+                }
+
                 for (offset, normal) in faces.iter() {
                     let nx = wx + offset[0];
                     let ny = y as i32 + offset[1];
@@ -238,6 +250,51 @@ pub fn build_chunk_mesh(world: &World, cx: i32, cz: i32) -> ChunkMesh {
     }
 
     ChunkMesh { opaque, water, transparent }
+}
+
+/// Emit a plant as two crossed billboard quads (an X shape) filling the block
+/// volume. The texture is alpha-tested in the shader so only the grass/flower
+/// silhouette shows. Plants are lit as if facing up (they're foliage), so they
+/// get the bright ambient/sun of a top surface.
+fn emit_plant(mesh: &mut MeshBuffers, wx: i32, y: i32, wz: i32, block: u8) {
+    let tile = tile_for(block, true, false);
+    let [u0, v0, u1, v1] = textures::tile_uv(tile);
+    let x = wx as f32;
+    let yy = y as f32;
+    let z = wz as f32;
+    // Two diagonal planes crossing through the block centre. Each plane spans
+    // the full block height so tall grass reads as tall.
+    let planes: [([f32; 3], [f32; 3]); 2] = [
+        // Plane along the (x,z) diagonal.
+        ([x, yy, z], [x + 1.0, yy, z + 1.0]),
+        // Plane along the anti-diagonal.
+        ([x + 1.0, yy, z], [x, yy, z + 1.0]),
+    ];
+    for (a, b) in planes.iter() {
+        let vi = mesh.vertices.len() as u32;
+        // Height: grass/flower billboards are slightly shorter than a full block
+        // so they read as ground cover, not walls of spikes.
+        let hgt = 0.9;
+        // Quad: bottom-left, bottom-right, top-right, top-left of the plane.
+        let corners = [
+            ([a[0], a[1], a[2]], [u0, v1]),
+            ([b[0], b[1], b[2]], [u1, v1]),
+            ([b[0], b[1] + hgt, b[2]], [u1, v0]),
+            ([a[0], a[1] + hgt, a[2]], [u0, v0]),
+        ];
+        for (pos, uv) in corners.iter() {
+            mesh.vertices.push(Vertex {
+                pos: *pos,
+                // Foliage is lit as an up-facing surface so it catches the sun
+                // and sky ambient like the reference's bright grass.
+                normal: [0.0, 1.0, 0.0],
+                uv: *uv,
+                block_type: block as f32,
+                ao: 1.0,
+            });
+        }
+        mesh.indices.extend_from_slice(&[vi, vi + 1, vi + 2, vi, vi + 2, vi + 3]);
+    }
 }
 
 /// Emit a subdivided grid for the top face of a water block.

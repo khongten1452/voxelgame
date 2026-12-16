@@ -11,6 +11,9 @@ pub struct RenderResources {
     pub cutout_pipeline: wgpu::RenderPipeline,
     pub water_pipeline: wgpu::RenderPipeline,
     pub post_pipeline: wgpu::RenderPipeline,
+    /// Plume directional sky pass.
+    pub sky_pipeline: wgpu::RenderPipeline,
+    pub sky_bind_group: wgpu::BindGroup,
     /// Screen-space HUD (crosshair + hotbar) pipeline.
     pub hud_pipeline: wgpu::RenderPipeline,
     pub hud_bind_group: wgpu::BindGroup,
@@ -48,6 +51,14 @@ pub struct RenderResources {
     /// its own target to write into).
     pub post_texture: wgpu::Texture,
     pub post_view: wgpu::TextureView,
+    /// Directional shadow map (depth-only) and the pipeline that renders the
+    /// scene depth from the sun's point of view.
+    pub shadow_texture: wgpu::Texture,
+    pub shadow_view: wgpu::TextureView,
+    pub shadow_pipeline: wgpu::RenderPipeline,
+    pub shadow_sampler: wgpu::Sampler,
+    /// Bind group for the shadow pass (camera/light matrix only).
+    pub shadow_bind_group: wgpu::BindGroup,
 }
 
 pub async fn create_device(window: &Arc<Window>) -> (wgpu::Device, wgpu::Queue, wgpu::Surface<'static>, wgpu::TextureFormat, wgpu::Adapter, wgpu::SurfaceConfiguration) {
@@ -318,6 +329,33 @@ pub fn create_resources(
     let (depth_view, depth_texture) = create_depth_texture(device, rw, rh);
     let (depth_sample_view, depth_sample_texture) = create_depth_sample_texture(device, rw, rh);
 
+    // --- Directional sun shadow map ---
+    // A depth-only texture rendered from the sun's point of view. The scene
+    // shader samples it to darken surfaces occluded from the sun, giving real
+    // cast shadows (trees, terrain, blocks) rather than only baked AO.
+    const SHADOW_SIZE: u32 = 2048;
+    let shadow_texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("shadow_map"),
+        size: wgpu::Extent3d { width: SHADOW_SIZE, height: SHADOW_SIZE, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Depth32Float,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+    });
+    let shadow_view = shadow_texture.create_view(&wgpu::TextureViewDescriptor::default());
+    let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("shadow_sampler"),
+        address_mode_u: wgpu::AddressMode::ClampToEdge,
+        address_mode_v: wgpu::AddressMode::ClampToEdge,
+        address_mode_w: wgpu::AddressMode::ClampToEdge,
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        compare: Some(wgpu::CompareFunction::LessEqual),
+        ..Default::default()
+    });
+
     let (atlas_view, normal_view, atlas_sampler) = create_atlas(device, queue);
 
     // --- Scene pipeline ---
@@ -365,6 +403,22 @@ pub fn create_resources(
                 },
                 count: None,
             },
+            wgpu::BindGroupLayoutEntry {
+                binding: 4,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Depth,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 5,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                count: None,
+            },
         ],
     });
 
@@ -374,6 +428,7 @@ pub fn create_resources(
         cam_pos: [0.0, 0.0, 0.0, 0.0],
         time: [0.0, 0.0, 0.0, 0.0],
         screen: [width as f32, height as f32, 1.0 / width as f32, 1.0 / height as f32],
+        light_view_proj: identity4(),
     };
     let camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("camera_uniform"),
@@ -389,6 +444,8 @@ pub fn create_resources(
             wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&atlas_view) },
             wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(&atlas_sampler) },
             wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&normal_view) },
+            wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(&shadow_view) },
+            wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::Sampler(&shadow_sampler) },
         ],
     });
 
@@ -538,14 +595,30 @@ pub fn create_resources(
                 ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                 count: None,
             },
+            wgpu::BindGroupLayoutEntry {
+                binding: 6,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Depth,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 7,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                count: None,
+            },
         ],
     });
 
-    // Noise texture for organic water waves (like SEUS's noisetex).
-    let noise_data = crate::textures::build_noise_texture();
-    let noise_tex = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("water_noise"),
-        size: wgpu::Extent3d { width: 64, height: 64, depth_or_array_layers: 1 },
+    // Plume's water normal map (assets/plume/water-normal.png, linear + repeat).
+    let water_normal_data = crate::textures::decode_plume_normal();
+    let water_normal_tex = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("water_normal_map"),
+        size: wgpu::Extent3d { width: 256, height: 256, depth_or_array_layers: 1 },
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
@@ -555,22 +628,22 @@ pub fn create_resources(
     });
     queue.write_texture(
         wgpu::ImageCopyTexture {
-            texture: &noise_tex,
+            texture: &water_normal_tex,
             mip_level: 0,
             origin: wgpu::Origin3d::ZERO,
             aspect: wgpu::TextureAspect::All,
         },
-        &noise_data,
+        &water_normal_data,
         wgpu::ImageDataLayout {
             offset: 0,
-            bytes_per_row: Some(64 * 4),
-            rows_per_image: Some(64),
+            bytes_per_row: Some(256 * 4),
+            rows_per_image: Some(256),
         },
-        wgpu::Extent3d { width: 64, height: 64, depth_or_array_layers: 1 },
+        wgpu::Extent3d { width: 256, height: 256, depth_or_array_layers: 1 },
     );
-    let noise_view = noise_tex.create_view(&wgpu::TextureViewDescriptor::default());
-    let noise_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-        label: Some("water_noise_sampler"),
+    let water_normal_view = water_normal_tex.create_view(&wgpu::TextureViewDescriptor::default());
+    let water_normal_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("water_normal_sampler"),
         address_mode_u: wgpu::AddressMode::Repeat,
         address_mode_v: wgpu::AddressMode::Repeat,
         mag_filter: wgpu::FilterMode::Linear,
@@ -586,8 +659,10 @@ pub fn create_resources(
             wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&scene_view) },
             wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&depth_sample_view) },
             wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(&sampler) },
-            wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(&noise_view) },
-            wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::Sampler(&noise_sampler) },
+            wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(&water_normal_view) },
+            wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::Sampler(&water_normal_sampler) },
+            wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(&shadow_view) },
+            wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::Sampler(&shadow_sampler) },
         ],
     });
 
@@ -633,22 +708,10 @@ pub fn create_resources(
         multiview: None,
     });
 
-    // --- Post-process pipeline (SEUS-derived GLSL via naga) ---
-    let post_vert_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("seus_post_process_vert"),
-        source: wgpu::ShaderSource::Glsl {
-            shader: std::borrow::Cow::Borrowed(include_str!("../shaders/post_process.vert")),
-            stage: wgpu::naga::ShaderStage::Vertex,
-            defines: Default::default(),
-        },
-    });
-    let post_frag_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("seus_post_process_frag"),
-        source: wgpu::ShaderSource::Glsl {
-            shader: std::borrow::Cow::Borrowed(include_str!("../shaders/post_process.fsh")),
-            stage: wgpu::naga::ShaderStage::Fragment,
-            defines: Default::default(),
-        },
+    // --- Post-process pipeline (Plume-derived grade) ---
+    let post_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("plume_tonemap"),
+        source: wgpu::ShaderSource::Wgsl(include_str!("tonemap.wgsl").into()),
     });
 
     let post_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -683,20 +746,13 @@ pub fn create_resources(
         ],
     });
 
-    let post_uniforms = PostUniforms { exposure: 1.05, gamma: 2.2, saturation: 1.12 };
-    let post_uniform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("post_uniforms"),
-        contents: bytemuck::cast_slice(&[post_uniforms]),
-        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-    });
-
     let post_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("post_bind_group"),
         layout: &post_bgl,
         entries: &[
             wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&water_view) },
             wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&sampler) },
-            wgpu::BindGroupEntry { binding: 2, resource: post_uniform_buffer.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 2, resource: camera_buffer.as_entire_binding() },
         ],
     });
 
@@ -710,14 +766,14 @@ pub fn create_resources(
         label: Some("post_pipeline"),
         layout: Some(&post_layout),
         vertex: wgpu::VertexState {
-            module: &post_vert_shader,
-            entry_point: "main",
+            module: &post_shader,
+            entry_point: "vs_main",
             buffers: &[],
             compilation_options: wgpu::PipelineCompilationOptions::default(),
         },
         fragment: Some(wgpu::FragmentState {
-            module: &post_frag_shader,
-            entry_point: "main",
+            module: &post_shader,
+            entry_point: "fs_main",
             targets: &[Some(wgpu::ColorTargetState {
                 format: offscreen_format,
                 blend: Some(wgpu::BlendState::REPLACE),
@@ -727,6 +783,68 @@ pub fn create_resources(
         }),
         primitive: wgpu::PrimitiveState::default(),
         depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        multiview: None,
+    });
+
+    // --- Sky pipeline (Plume directional sky) ---
+    let sky_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("plume_sky"),
+        source: wgpu::ShaderSource::Wgsl(include_str!("sky.wgsl").into()),
+    });
+    let sky_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("sky_bgl"),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        }],
+    });
+    let sky_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("sky_bind_group"),
+        layout: &sky_bgl,
+        entries: &[wgpu::BindGroupEntry { binding: 0, resource: camera_buffer.as_entire_binding() }],
+    });
+    let sky_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("sky_pl"),
+        bind_group_layouts: &[&sky_bgl],
+        push_constant_ranges: &[],
+    });
+    let sky_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("sky_pipeline"),
+        layout: Some(&sky_layout),
+        vertex: wgpu::VertexState {
+            module: &sky_shader,
+            entry_point: "vs_main",
+            buffers: &[],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &sky_shader,
+            entry_point: "fs_main",
+            targets: &[Some(wgpu::ColorTargetState {
+                format: offscreen_format,
+                blend: Some(wgpu::BlendState::REPLACE),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        }),
+        primitive: wgpu::PrimitiveState {
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: false,
+            depth_compare: wgpu::CompareFunction::Always,
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
         multisample: wgpu::MultisampleState::default(),
         multiview: None,
     });
@@ -931,11 +1049,75 @@ pub fn create_resources(
         ],
     });
 
+    // --- Directional sun shadow map ---
+    // (texture + sampler created earlier, before the scene bind group)
+    // Shadow pass pipeline: depth-only, renders opaque geometry from the sun.
+    // It only needs the camera/light uniform (binding 0), so it uses its own
+    // minimal bind-group layout — binding the shadow map as a resource while
+    // also rendering into it would be a usage conflict.
+    let shadow_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("shadow_bgl"),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::VERTEX,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        }],
+    });
+    let shadow_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("shadow_pl"),
+        bind_group_layouts: &[&shadow_bgl],
+        push_constant_ranges: &[],
+    });
+    let shadow_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("shadow_pipeline"),
+        layout: Some(&shadow_layout),
+        vertex: wgpu::VertexState {
+            module: &scene_shader,
+            entry_point: "vs_shadow",
+            buffers: &[mesh_vertex_buffer_layout()],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        },
+        fragment: None,
+        primitive: wgpu::PrimitiveState {
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: wgpu::TextureFormat::Depth32Float,
+            depth_write_enabled: true,
+            depth_compare: wgpu::CompareFunction::Less,
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState {
+                constant: 2,
+                slope_scale: 2.0,
+                clamp: 0.0,
+            },
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        multiview: None,
+    });
+    // The shadow pass reuses the scene bind group (it only needs the light
+    // matrix from the camera uniform, which is the same buffer).
+    let shadow_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("shadow_bind_group"),
+        layout: &shadow_bgl,
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: camera_buffer.as_entire_binding() },
+        ],
+    });
+
     RenderResources {
         scene_pipeline,
         cutout_pipeline,
         water_pipeline,
         post_pipeline,
+        sky_pipeline,
+        sky_bind_group,
         hud_pipeline,
         hud_bind_group,
         hud_instance_buffer,
@@ -964,6 +1146,11 @@ pub fn create_resources(
         blit_bind_group_post,
         post_texture,
         post_view,
+        shadow_texture,
+        shadow_view,
+        shadow_pipeline,
+        shadow_sampler,
+        shadow_bind_group,
     }
 }
 
@@ -989,6 +1176,8 @@ pub struct CameraUniform {
     pub cam_pos: [f32; 4],
     pub time: [f32; 4],
     pub screen: [f32; 4],
+    /// World -> sun light-space matrix used to sample the shadow map.
+    pub light_view_proj: [[f32; 4]; 4],
 }
 
 #[repr(C)]
@@ -1118,6 +1307,42 @@ pub fn perspective(fov_radians: f32, near: f32, far: f32) -> [[f32; 4]; 4] {
     m[2][3] = (far * near) / (near - far);
     m[3][2] = -1.0;
     m
+}
+
+/// Orthographic projection for the directional sun shadow map. Maps a box of
+/// half-extent `extent` around the origin to clip space (wgpu 0..1 depth).
+pub fn orthographic(extent: f32, near: f32, far: f32) -> [[f32; 4]; 4] {
+    let mut m = [[0.0f32; 4]; 4];
+    m[0][0] = 1.0 / extent;
+    m[1][1] = 1.0 / extent;
+    m[2][2] = 1.0 / (near - far);
+    m[2][3] = near / (near - far);
+    m[3][3] = 1.0;
+    m
+}
+
+pub fn identity4() -> [[f32; 4]; 4] {
+    let mut m = [[0.0f32; 4]; 4];
+    m[0][0] = 1.0;
+    m[1][1] = 1.0;
+    m[2][2] = 1.0;
+    m[3][3] = 1.0;
+    m
+}
+
+/// Multiply two row-major 4x4 matrices (a * b).
+pub fn mul4(a: [[f32; 4]; 4], b: [[f32; 4]; 4]) -> [[f32; 4]; 4] {
+    let mut r = [[0.0f32; 4]; 4];
+    for i in 0..4 {
+        for j in 0..4 {
+            let mut s = 0.0;
+            for k in 0..4 {
+                s += a[i][k] * b[k][j];
+            }
+            r[i][j] = s;
+        }
+    }
+    r
 }
 
 /// Invert a 4x4 matrix (row-major). Returns identity if singular.
