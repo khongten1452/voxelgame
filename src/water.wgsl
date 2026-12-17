@@ -276,8 +276,8 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let absorption = max(1.0 / WATER_CLARITY - 0.25, 0.0);
     let optical_depth = thickness * absorption;
     var colour = background * exp(-WATER_ABSORPTION * optical_depth);
-    if (optical_depth > 0.0 && sky_access > 0.0) {
-        let scatter_amount = (1.0 - exp(-0.22 * optical_depth)) * sky_access;
+    if (sky_access > 0.0) {
+        let scatter_amount = mix(0.78, 1.0, 1.0 - exp(-0.22 * optical_depth)) * sky_access;
         let water_shadow = shadow_visible(p, sun);
         let sun_shade = mix(0.45, 1.0, water_shadow);
         // Neutral light: the body colour is a constant milky turquoise, not
