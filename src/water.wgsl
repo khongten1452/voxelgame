@@ -298,9 +298,12 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let reflected_visibility = sky_access * above_horizon;
     colour = mix(colour, reflection, fresnel * reflected_visibility);
 
-    // Sun / moon glint.
+    // Sun / moon glint. Faded with distance like the ripple normals: far away
+    // the surface is effectively a mirror, so an un-faded glint blows the whole
+    // plane out to white and hides the blue absorption tint.
     let alignment = max(dot(reflected_direction, select(moon_direction(), sun, sun.y >= 0.0)), 0.0);
-    let glint = 0.28 * pow(alignment, 48.0) + 0.95 * pow(alignment, 256.0);
+    let glint = (0.28 * pow(alignment, 48.0) + 0.95 * pow(alignment, 256.0))
+        * dist_fade * dist_fade;
     let moonlight = MOONLIGHT * (0.82 * NIGHT_BRIGHTNESS * moonlight_presence_amt(sun, moon_direction()));
     let light_colour = mix(moonlight, sun_colour(sun), sun_presence_amt(sun));
     colour += light_colour * glint * clear * sky_access * max(dot(normal, select(moon_direction(), sun, sun.y >= 0.0)), 0.0)

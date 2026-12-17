@@ -534,6 +534,18 @@ impl ApplicationHandler for VoxelApp {
             self.pitch = -0.35;
             eprintln!("[spawn] UNDER override -> {:?} depth {}", self.camera, best.2);
         }
+        // Debug: VOXEL_CAM="x,y,z,yaw,pitch" places the camera anywhere for
+        // screenshots (radians for yaw/pitch).
+        if let Ok(v) = std::env::var("VOXEL_CAM") {
+            let parts: Vec<f32> = v.split(',').filter_map(|s| s.trim().parse().ok()).collect();
+            if parts.len() == 5 {
+                self.camera = [parts[0], parts[1], parts[2]];
+                self.yaw = parts[3];
+                self.pitch = parts[4];
+                self.flying = true;
+                eprintln!("[spawn] CAM override -> {:?}", self.camera);
+            }
+        }
         // Debug: VOXEL_TOPDOWN=<height> flies the camera over the deepest water
         // looking straight down, to inspect the water surface from high altitude.
         if let Ok(v) = std::env::var("VOXEL_TOPDOWN") {

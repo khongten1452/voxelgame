@@ -347,3 +347,22 @@ shaders multiply it by `2*pi` again, so the shader-side day/night ran ~6x too
 fast and could be dark when the CPU called it noon. main.rs now uploads the
 fraction `time_of_day - 0.25`. Added `VOXEL_DAY=1` which pins the clock at
 noon (disables the night cycle) for bright inspection; see shot_day2_view.png.
+
+## Water loses its blue at high altitude (2026-12-18) - FIXED
+
+Symptom: from high altitude (or when tilted off straight-down) the water
+plane lost its blue tint - a big white/hollow-looking patch appeared in the
+middle of the surface while the rest stayed blue ("losing the blue, not the
+whole water surface").
+
+Root cause: the sun glint term in `src/water.wgsl`
+(`0.28*pow(alignment,48) + 0.95*pow(alignment,256)`) is added on top of the
+depth-absorption colour. Near the surface the ripple normals break the
+alignment up into sparkle, but far away the surface is a near-perfect mirror
+so the glint saturates over a wide region and blows the blue out to white.
+
+Fix: fade the glint with the same distance fade used for the ripple normals
+(`* dist_fade * dist_fade`), so at altitude the surface keeps its blue
+absorption tint and only a subtle glint remains near the viewer. Verified
+with shot_g1 (high + tilted: blue), shot_g2 (tilted: blue), shot_g3
+(straight down close: sparkle preserved).
