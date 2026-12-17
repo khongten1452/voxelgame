@@ -39,7 +39,9 @@ struct VertexOutput {
 
 // ---- Plume constants --------------------------------------------------------
 const WATER_ABSORPTION: vec3<f32> = vec3<f32>(0.34, 0.095, 0.036);
-const AQUATIC_WATER_SCATTER: vec3<f32> = vec3<f32>(0.016, 0.165, 0.33);
+// Milky glacial-turquoise body colour (target ~#A7D2D8 on screen), solved
+// back through the tonemap chain: scatter * sun tint * 0.82 mix.
+const AQUATIC_WATER_SCATTER: vec3<f32> = vec3<f32>(0.48, 0.85, 1.01);
 const WATER_AIR_IOR_RATIO: f32 = 1.0 / 1.333;
 const WATER_RIPPLES: f32 = 1.0;
 const WATER_SPEED: f32 = 2.0;
@@ -278,8 +280,10 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         let scatter_amount = (1.0 - exp(-0.22 * optical_depth)) * sky_access;
         let water_shadow = shadow_visible(p, sun);
         let sun_shade = mix(0.45, 1.0, water_shadow);
+        // Neutral light: the body colour is a constant milky turquoise, not
+        // tinted by the sun hue, so it stays turquoise under morning light.
         let aquatic_day = (0.32 + 0.68 * sun_shade * clear)
-            * sun_colour(sun) * twilight_daylight_amt(sun) * day;
+            * vec3<f32>(1.0) * twilight_daylight_amt(sun) * day;
         let aquatic_night = vec3<f32>(0.18, 0.28, 0.42) * max(NIGHT_BRIGHTNESS, 0.10);
         let aquatic_light = mix(aquatic_night, aquatic_day, day);
         let volume_colour = AQUATIC_WATER_SCATTER * aquatic_light;

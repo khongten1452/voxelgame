@@ -683,10 +683,12 @@ impl ApplicationHandler for VoxelApp {
                 }
                 // Advance time of day: a full day cycle in ~10 minutes.
                 self.time_of_day = (self.time_of_day + dt / 600.0) % 1.0;
-                // Debug: VOXEL_DAY=1 pins the clock at noon, disabling the
-                // night cycle so the scene stays bright for inspecting water.
-                if std::env::var("VOXEL_DAY").is_ok() {
-                    self.time_of_day = 0.5;
+                // Debug: VOXEL_DAY pins the clock, disabling the night cycle so
+                // the scene stays bright for inspecting water. Bare VOXEL_DAY=1
+                // pins morning (0.3); VOXEL_DAY=<0..1> pins that time of day.
+                if let Ok(v) = std::env::var("VOXEL_DAY") {
+                    let t: f32 = v.trim().parse().unwrap_or(1.0);
+                    self.time_of_day = if t > 0.0 && t < 1.0 { t } else { 0.3 };
                 }
                 // Weather drifts slowly; VOXEL_RAIN forces rain on.
                 if std::env::var("VOXEL_RAIN").is_ok() {

@@ -366,3 +366,34 @@ Fix: fade the glint with the same distance fade used for the ripple normals
 absorption tint and only a subtle glint remains near the viewer. Verified
 with shot_g1 (high + tilted: blue), shot_g2 (tilted: blue), shot_g3
 (straight down close: sparkle preserved).
+
+## Water recoloured to milky glacial turquoise (2026-12-18) - DONE
+
+User asked to match the water colour to a reference photo (glacial river,
+~#A7D2D8). The body colour of the water is the `AQUATIC_WATER_SCATTER`
+constant in `src/water.wgsl`; the old value (0.016, 0.165, 0.33) was a deep
+ocean blue. The constant was solved backwards through the shader chain
+(volume scatter -> 0.82 mix -> tonemap grade -> highlight roll-off -> sRGB)
+and calibrated against rendered pixels, landing on (0.48, 0.85, 1.01),
+which renders ~#A5D8DC on screen (target #A7D2D8). Verified with
+view_shot_f1.png; the shallower/transmissive water still tints via
+WATER_ABSORPTION and picks up the turquoise body colour with depth.
+
+## Fixed light pinned at morning (2026-12-18)
+
+User asked to keep the inspection light at morning time. The `VOXEL_DAY=1`
+debug pin in `src/main.rs` now sets `time_of_day = 0.3` (morning, matching
+the default spawn time)instead of noon (0.5), so screenshots inspect the
+water under warm morning light. The normal day/night cycle still starts at
+0.3 and advances as before.
+
+## Water body colour decoupled from sun hue (2026-12-18)
+
+With the light pinned at morning (VOXEL_DAY), the warm sun tint was also
+multiplying the water body colour and turning the turquoise olive. The
+volume-scatter light in `src/water.wgsl` now uses a neutral `vec3(1.0)`
+instead of `sun_colour(sun)`, so the water stays milky turquoise at any
+time of day while the terrain/sky still get the morning light. Also,
+`VOXEL_DAY` now accepts an optional time-of-day value (`VOXEL_DAY=0.42`);
+bare `VOXEL_DAY=1` still pins the default morning (0.3). Verified with
+view_shot_m4.png (morning light + turquoise water).
