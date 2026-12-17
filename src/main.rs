@@ -534,6 +534,18 @@ impl ApplicationHandler for VoxelApp {
             self.pitch = -0.35;
             eprintln!("[spawn] UNDER override -> {:?} depth {}", self.camera, best.2);
         }
+        // Debug: VOXEL_TOPDOWN=<height> flies the camera over the deepest water
+        // looking straight down, to inspect the water surface from high altitude.
+        if let Ok(v) = std::env::var("VOXEL_TOPDOWN") {
+            let height: f32 = v.trim().parse().unwrap_or(40.0);
+            if let Some((x, z, depth)) = deepest_water_column(&world) {
+                self.camera = [x as f32 + 0.5, world::SEA_LEVEL as f32 + height, z as f32 + 0.5];
+                self.pitch = -1.5707964;
+                self.yaw = 0.0;
+                self.flying = true;
+                eprintln!("[spawn] TOPDOWN override -> {:?} depth {}", self.camera, depth);
+            }
+        }
 
         self.device = Some(device);
         self.queue = Some(queue);
@@ -659,6 +671,11 @@ impl ApplicationHandler for VoxelApp {
                 }
                 // Advance time of day: a full day cycle in ~10 minutes.
                 self.time_of_day = (self.time_of_day + dt / 600.0) % 1.0;
+                // Debug: VOXEL_DAY=1 pins the clock at noon, disabling the
+                // night cycle so the scene stays bright for inspecting water.
+                if std::env::var("VOXEL_DAY").is_ok() {
+                    self.time_of_day = 0.5;
+                }
                 // Weather drifts slowly; VOXEL_RAIN forces rain on.
                 if std::env::var("VOXEL_RAIN").is_ok() {
                     self.weather = 1.0;
@@ -783,7 +800,9 @@ impl VoxelApp {
         let sun = sun_dir(self.time_of_day);
         let daylight = (sun[1] * 1.5 + 0.2).clamp(0.0, 1.0);
         // Sun angle for the shader (same formula as sun_dir).
-        let sun_angle = (self.time_of_day - 0.25) * std::f32::consts::TAU;
+        // The shader's sun_direction() multiplies this by 2*pi itself, so upload
+        // the fraction (time_of_day - 0.25), not the pre-scaled radians.
+        let sun_angle = self.time_of_day - 0.25;
 
         let aspect = size.width as f32 / size.height as f32;
         let view_proj = camera_matrix(self.camera, self.yaw, self.pitch, aspect, 1.0, 500.0);
@@ -1345,6 +1364,29 @@ fn column_top(world: &world::World, x: i32, z: i32) -> i32 {
     y
 }
 
+/// Find the (x, z) column with the deepest water in the searched area.
+fn deepest_water_column(world: &world::World) -> Option<(i32, i32, i32)> {
+    let mut best = (0i32, 0i32, 0i32);
+    for x in -100..100 {
+        for z in -100..100 {
+            let mut d = 0;
+            for y in 1..world::SEA_LEVEL {
+                if world.get(x, y, z) == world::Block::Water as u8 {
+                    d += 1;
+                }
+            }
+            if d > best.2 {
+                best = (x, z, d);
+            }
+        }
+    }
+    if best.2 == 0 {
+        None
+    } else {
+        Some(best)
+    }
+}
+
 /// True if this column is open water at the surface.
 fn is_water_column(world: &world::World, x: i32, z: i32) -> bool {
     let top = column_top(world, x, z);
@@ -1503,9 +1545,18 @@ fn camera_matrix(
 
     let forward = [cos_pitch * sin_yaw, sin_pitch, cos_pitch * cos_yaw];
 
-    let right_raw = [-forward[2], 0.0, forward[0]];
-    let rlen = (right_raw[0] * right_raw[0] + right_raw[2] * right_raw[2]).sqrt().max(1e-6);
-    let right = [right_raw[0] / rlen, 0.0, right_raw[2] / rlen];
+    // right = forward x world_up. When looking straight up/down the forward
+    // axis is parallel to world_up and that cross product collapses to zero
+    // (the whole view basis degenerates and the scene renders as slivers), so
+    // pick a horizontal up vector in that case, like light_matrix does.
+    let world_up = if forward[1].abs() > 0.95 { [0.0, 0.0, 1.0] } else { [0.0, 1.0, 0.0] };
+    let right_raw = [
+        forward[1] * world_up[2] - forward[2] * world_up[1],
+        forward[2] * world_up[0] - forward[0] * world_up[2],
+        forward[0] * world_up[1] - forward[1] * world_up[0],
+    ];
+    let rlen = (right_raw[0] * right_raw[0] + right_raw[1] * right_raw[1] + right_raw[2] * right_raw[2]).sqrt().max(1e-6);
+    let right = [right_raw[0] / rlen, right_raw[1] / rlen, right_raw[2] / rlen];
 
     let up = [
         right[1] * forward[2] - right[2] * forward[1],

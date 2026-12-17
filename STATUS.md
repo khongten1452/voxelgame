@@ -321,3 +321,29 @@ reg add "HKLM\SOFTWARE\NVIDIA Corporation\Global\NGXCore" /v LogPath /t REG_SZ /
 NGX writes `nvngx.log` / `nvngx_01.log` to the app data path (the exe directory).
 
 Also fixed earlier: NGX parameter vtable slot order (Set: P=0, D12=1, D11=2, I=3, U32=4, D=5, F=6, U64=7), short parameter names (Width/Height/OutWidth/OutHeight/PerfQualityValue/Color/Depth/MotionVectors/Output), correct PerfQualityValue enum (Performance=0, Balanced=1, Quality=2, UltraPerformance=3), and lazy feature creation with a real command buffer.
+
+## Water disappears when looking straight down (2026-12-18) — FIXED
+
+Symptom: flying high and looking straight down showed no water (the surface
+collapsed into slivers / looked hollow).
+
+Root cause: `camera_matrix()` in `src/main.rs` built the view basis with
+`right = forward x [0,1,0]`. When the pitch reaches +/-90 degrees (looking
+straight down/up) forward is parallel to world-up, so the cross product is zero
+and the whole view basis degenerates — the terrain/water project to slivers.
+`light_matrix()` already had a fallback for vertical forward; `camera_matrix`
+did not.
+
+Fix: pick a horizontal up vector (`[0,0,1]`) when `|forward.y| > 0.95` so the
+basis stays orthonormal, exactly like `light_matrix`. Also added a
+`VOXEL_TOPDOWN=<height>` debug spawn flag (camera over the deepest water
+looking straight down) plus a `deepest_water_column()` helper for reproving
+the fix. Verified with `shot_topdown_before.png` (broken) and
+`shot_topdown_fixed.png` (water fills the view from high altitude).
+
+Follow-up (same session): the sun angle was converted twice — main.rs uploaded
+`(time_of_day - 0.25) * TAU` (radians) into `camera.time.w` while both
+shaders multiply it by `2*pi` again, so the shader-side day/night ran ~6x too
+fast and could be dark when the CPU called it noon. main.rs now uploads the
+fraction `time_of_day - 0.25`. Added `VOXEL_DAY=1` which pins the clock at
+noon (disables the night cycle) for bright inspection; see shot_day2_view.png.
