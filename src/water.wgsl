@@ -45,7 +45,7 @@ const WATER_ABSORPTION: vec3<f32> = vec3<f32>(0.34, 0.095, 0.036);
 
 // Milky glacial-turquoise body colour (target ~#A7D2D8 on screen), solved
 // back through the tonemap chain: scatter * sun tint * 0.82 mix.
-const AQUATIC_WATER_SCATTER: vec3<f32> = vec3<f32>(0.48, 0.85, 1.01);
+const AQUATIC_WATER_SCATTER: vec3<f32> = vec3<f32>(0.24, 0.62, 0.78);
 
 
 // Muted glacial-lake teal body colour (target ~#AEC3C4 on screen), solved
@@ -194,7 +194,7 @@ fn water_ripple_slope(position: vec2<f32>, seconds: f32, footprint: f32) -> vec2
             -0.8 * cross_sample.x + 0.6 * cross_sample.y);
         combined += backward * (0.56 * w_cross);
     }
-    return combined * (0.64 * WATER_RIPPLES);
+    return combined * (0.95 * WATER_RIPPLES);
 }
 
 @vertex
@@ -349,7 +349,7 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let optical_depth = thickness * absorption;
     var colour = background * exp(-WATER_ABSORPTION * optical_depth);
     if (sky_access > 0.0) {
-        let scatter_amount = mix(0.78, 1.0, 1.0 - exp(-0.22 * optical_depth)) * sky_access;
+        let scatter_amount = mix(0.55, 1.0, 1.0 - exp(-0.22 * optical_depth)) * sky_access;
         let water_shadow = shadow_visible(p, sun);
         let sun_shade = mix(0.45, 1.0, water_shadow);
         // Neutral light: the body colour is a constant milky turquoise, not
@@ -370,7 +370,7 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     // Soft SSR of the real terrain/sky at grazing angles.
     var reflection = trace_ssr(p, reflected_direction, sky, sun);
     reflection *= 0.85;
-    let fresnel = 0.0204 + 0.9796 * pow(1.0 - clamp(dot(view, normal), 0.0, 1.0), 5.0);
+    let fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(view, normal), 0.0, 1.0), 5.0);
     let reflected_visibility = sky_access * above_horizon;
     colour = mix(colour, reflection, fresnel * reflected_visibility);
 

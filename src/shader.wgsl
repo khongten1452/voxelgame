@@ -638,13 +638,15 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         if (day_caustic > 0.01) {
             let depth = clamp(SEA_LEVEL - input.world_pos.y, 0.0, 64.0);
             let refract_offset = sun.xz / max(sun.y, 0.12) * depth;
-            let cuv = (input.world_pos.xz + refract_offset) * 0.10;
-            let caustic = caustic_web(cuv, camera.time.x * 0.55);
-            // Deeper water absorbs the focused light faster.
-            let atten = exp(-depth * 0.028) * (0.35 + 0.65 * sun_p);
-            let caustic_tint = vec3<f32>(0.62, 0.95, 1.0);
+            let cuv = (input.world_pos.xz + refract_offset) * 0.24;
+            let raw_caustic = caustic_web(cuv, camera.time.x * 0.65);
+            let caustic = pow(raw_caustic, 1.8);
+            // Deeper water absorbs the focused light faster; attenuate on steep faces.
+            let facing_sun = max(dot(input.normal, sun), 0.15);
+            let atten = exp(-depth * 0.032) * (0.35 + 0.65 * sun_p) * facing_sun;
+            let caustic_tint = vec3<f32>(0.68, 0.96, 1.0);
             color += (albedo * 0.85 + vec3<f32>(0.16, 0.26, 0.26))
-                * caustic * atten * day_caustic * caustic_tint * 2.4;
+                * caustic * atten * day_caustic * caustic_tint * 3.0;
         }
     }
 
