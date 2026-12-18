@@ -179,7 +179,8 @@ fn solar_radiance(sun: vec3<f32>) -> vec3<f32> {
 
 fn underwater_haze_amt(sun: vec3<f32>) -> vec3<f32> {
     let sky = smoothstep(0.12, 0.82, 1.0) * daylight_amt(sun) * mix(0.65, 1.0, clear_weather_amt());
-    return mix(vec3<f32>(0.002, 0.003, 0.003), vec3<f32>(0.074, 0.095, 0.105), sky);
+    // Neutral grey-teal haze: don't drown the white caustic filaments in blue.
+    return mix(vec3<f32>(0.002, 0.003, 0.003), vec3<f32>(0.088, 0.096, 0.098), sky);
 }
 
 // Tileable water caustic network (after David Hoskins' "Tileable Water
@@ -640,13 +641,17 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
             let refract_offset = sun.xz / max(sun.y, 0.12) * depth;
             let cuv = (input.world_pos.xz + refract_offset) * 0.24;
             let raw_caustic = caustic_web(cuv, camera.time.x * 0.65);
-            let caustic = pow(raw_caustic, 1.8);
+            // Sharpen the focused filaments but keep a little of the soft
+            // halo around them so the web reads as refracted light, not dots.
+            let caustic = raw_caustic * raw_caustic * 0.35 + pow(raw_caustic, 2.6) * 1.15;
             // Deeper water absorbs the focused light faster; attenuate on steep faces.
             let facing_sun = max(dot(input.normal, sun), 0.15);
             let atten = exp(-depth * 0.032) * (0.35 + 0.65 * sun_p) * facing_sun;
-            let caustic_tint = vec3<f32>(0.68, 0.96, 1.0);
-            color += (albedo * 0.85 + vec3<f32>(0.16, 0.26, 0.26))
-                * caustic * atten * day_caustic * caustic_tint * 3.0;
+            // Sunlight focused through the surface is white: keep the caustic
+            // filaments pure white, independent of the sun hue and the block colour.
+            let caustic_tint = vec3<f32>(1.0, 0.99, 0.96);
+            color += (vec3<f32>(0.72) + albedo * 0.45)
+                * caustic * atten * day_caustic * caustic_tint * 4.6;
         }
     }
 

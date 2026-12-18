@@ -553,3 +553,19 @@ Branch: working tree is **uncommitted** in `C:\Users\khong\Documents\Qwen\voxelg
   `view_caustic_deep3.png` (surface refraction filaments),
   `view_caustic_under3.png` (underwater seabed caustics), `view_hud3.png`
   (on-screen report).
+
+## 2026-12-18 (night, follow-up) - White caustics
+
+- User feedback: underwater caustic colour should be whiter, not blue.
+- src/shader.wgsl: caustic tint changed to near-neutral warm white
+  (1.0, 0.99, 0.96), caustic light mix (0.72) + albedo * 0.45 with a
+  soft halo term (aw*raw*0.35 + pow(raw,2.6)*1.15) and stronger gain (4.6);
+  underwater haze desaturated from (0.074, 0.095, 0.105) to
+  (0.088, 0.096, 0.098) so white filaments aren't drowned in blue.
+- src/water.wgsl: seabed caustic projection matched to white (0.52, 0.52, 0.50)
+  and brighter (1.35), background contribution reduced (0.45), scatter mix
+  0.82 -> 0.70 so the turquoise body doesn't hide the caustics, surface caustic
+  light mix shifted to (0.92, 0.95, 0.98), underwater haze desaturated.
+- Verified iew_caustic_under5.png (white caustic filaments on the seabed and
+  submerged terrain) and iew_caustic_deep5.png (white surface caustic streaks
+  on turquoise water). Build: cargo build --release OK.

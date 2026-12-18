@@ -340,8 +340,10 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         let cuv = (p.xz + refract_offset) * 0.10;
         let bed_caustic = caustic_web(cuv, camera.time.x * 0.55);
         let bed_atten = exp(-depth_b * 0.026);
-        background += background * bed_caustic * bed_atten * day_caustic * 0.85
-            + vec3<f32>(0.10, 0.20, 0.19) * bed_caustic * bed_atten * day_caustic * 0.55;
+        // White focused sunlight on the seabed (also carried through the
+        // water column, so it washes out the turquoise body colour).
+        background += background * bed_caustic * bed_atten * day_caustic * 0.45
+            + vec3<f32>(0.52, 0.52, 0.50) * bed_caustic * bed_atten * day_caustic * 1.35;
     }
 
     // --- Plume depth absorption + aquatic scatter ---
@@ -359,7 +361,7 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         let aquatic_night = vec3<f32>(0.18, 0.28, 0.42) * max(NIGHT_BRIGHTNESS, 0.10);
         let aquatic_light = mix(aquatic_night, aquatic_day, day);
         let volume_colour = AQUATIC_WATER_SCATTER * aquatic_light;
-        colour = mix(colour, volume_colour, scatter_amount * 0.82);
+        colour = mix(colour, volume_colour, scatter_amount * 0.70);
     }
 
     // --- Reflection + glint ---
@@ -390,14 +392,14 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     // angles and far distances so it reads as sparkling refraction, not noise).
     let caustic_vis = sky_access * clear * dist_fade
         * smoothstep(0.02, 0.30, facing) * (0.35 + 0.65 * sun_presence_amt(sun));
-    let caustic_light = mix(vec3<f32>(0.68, 0.88, 1.0), sun_colour(sun), 0.45);
+    let caustic_light = mix(vec3<f32>(0.92, 0.95, 0.98), sun_colour(sun), 0.45);
     colour += caustic_light * surface_caustic * caustic_vis * water_shadow * 0.62
         * (0.35 + 0.65 * day);
 
-    // Underwater camera: muted blue haze.
+    // Underwater camera: neutral grey-teal haze (keeps white caustics white).
     if (camera.cam_pos.y < SEA_LEVEL + 0.9) {
         let transmission = exp(-0.032 * length(rel));
-        let haze = mix(vec3<f32>(0.002, 0.003, 0.003), vec3<f32>(0.074, 0.095, 0.105), day * mix(0.65, 1.0, clear));
+        let haze = mix(vec3<f32>(0.002, 0.003, 0.003), vec3<f32>(0.088, 0.096, 0.098), day * mix(0.65, 1.0, clear));
         colour = mix(haze, colour, transmission);
     }
 
