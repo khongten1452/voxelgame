@@ -206,18 +206,16 @@ fn caustic_pattern(uv: vec2<f32>, time: f32) -> f32 {
     return clamp(pow(abs(c), 8.0), 0.0, 1.0);
 }
 
-// Break up the repeat of the tileable pattern: blend three rotated,
-// incommensurately scaled layers with different time phases so the caustic
-// web never shows an obvious grid.
+// Break up the repeat of the tileable pattern with one rotated,
+// incommensurately scaled layer at a different time phase and reduced
+// weight. Kept to two layers (max, not sum) so the web stays sparse and
+// readable instead of collapsing into a dense mesh.
 fn caustic_web(uv: vec2<f32>, time: f32) -> f32 {
     let a = caustic_pattern(uv, time);
     let uvb = vec2<f32>(uv.x * 0.80 - uv.y * 0.60, uv.x * 0.60 + uv.y * 0.80) * 1.37
         + vec2<f32>(11.3, 7.7);
     let b = caustic_pattern(uvb, time * 0.83 + 0.37);
-    let uvc = vec2<f32>(uv.x * 0.60 + uv.y * 0.80, -uv.x * 0.80 + uv.y * 0.60) * 0.71
-        + vec2<f32>(3.1, 19.4);
-    let c = caustic_pattern(uvc, time * 1.17 + 0.61);
-    return clamp(a * 0.62 + b * 0.52 + c * 0.44, 0.0, 1.0);
+    return max(a, b * 0.78);
 }
 
 // ---------------------------------------------------------------------------
@@ -639,19 +637,21 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         if (day_caustic > 0.01) {
             let depth = clamp(SEA_LEVEL - input.world_pos.y, 0.0, 64.0);
             let refract_offset = sun.xz / max(sun.y, 0.12) * depth;
-            let cuv = (input.world_pos.xz + refract_offset) * 0.24;
+            // Larger cells (one tile spans ~9 blocks) so the filaments read as a
+            // pattern rather than fine noise.
+            let cuv = (input.world_pos.xz + refract_offset) * 0.11;
             let raw_caustic = caustic_web(cuv, camera.time.x * 0.65);
-            // Sharpen the focused filaments but keep a little of the soft
-            // halo around them so the web reads as refracted light, not dots.
-            let caustic = raw_caustic * raw_caustic * 0.35 + pow(raw_caustic, 2.6) * 1.15;
+            // Mild sharpening keeps distinct filaments without turning the
+            // whole web into a dense mesh.
+            let caustic = pow(raw_caustic, 1.35);
             // Deeper water absorbs the focused light faster; attenuate on steep faces.
             let facing_sun = max(dot(input.normal, sun), 0.15);
             let atten = exp(-depth * 0.032) * (0.35 + 0.65 * sun_p) * facing_sun;
             // Sunlight focused through the surface is white: keep the caustic
-            // filaments pure white, independent of the sun hue and the block colour.
+            // filaments near-neutral, independent of the sun hue and block colour.
             let caustic_tint = vec3<f32>(1.0, 0.99, 0.96);
-            color += (vec3<f32>(0.72) + albedo * 0.45)
-                * caustic * atten * day_caustic * caustic_tint * 4.6;
+            color += (vec3<f32>(0.55) + albedo * 0.45)
+                * caustic * atten * day_caustic * caustic_tint * 3.2;
         }
     }
 

@@ -569,3 +569,15 @@ Branch: working tree is **uncommitted** in `C:\Users\khong\Documents\Qwen\voxelg
 - Verified iew_caustic_under5.png (white caustic filaments on the seabed and
   submerged terrain) and iew_caustic_deep5.png (white surface caustic streaks
   on turquoise water). Build: cargo build --release OK.
+
+### Caustic density follow-up
+- User feedback: surface and underwater caustics were too dense/messy.
+- src/shader.wgsl / src/water.wgsl: caustic_web reduced from three summed
+  layers to two layers combined with max(a, b * 0.78), so the web is sparse
+  and readable; underwater cell scale widened 0.24 -> 0.11 (surface 0.11 -> 0.075,
+  seabed 0.10 -> 0.055); underwater gain softened (sharpening pow 1.35, gain
+  3.2); surface gain cut 0.62 -> 0.30; seabed projection gains cut
+  (background 0.45 -> 0.22, light 1.35 -> 0.70).
+- Verified iew_caustic_under7.png (sparse white caustic filaments on the
+  seabed) and iew_caustic_deep7.png (subtle sparse surface filaments on a
+  clean turquoise surface).
