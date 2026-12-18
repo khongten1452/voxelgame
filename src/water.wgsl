@@ -315,9 +315,9 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     // Focused sunlight refracted through the waves: a caustic web that both
     // catches the surface highlights and, projected down onto the seabed,
     // creates the moving light network of shallow clear water.
-    let surf_c1 = caustic_pattern(p.xz * 0.085, camera.time.x * 0.55);
-    let surf_c2 = caustic_pattern(p.xz * 0.16 + vec2<f32>(0.31, 0.67), camera.time.x * 0.47);
-    let surface_caustic = clamp(surf_c1 * 0.8 + surf_c2 * 0.42, 0.0, 1.0);
+    let surf_c1 = caustic_pattern(p.xz * 0.14, camera.time.x * 0.55);
+    let surf_c2 = caustic_pattern(p.xz * 0.27 + vec2<f32>(0.31, 0.67), camera.time.x * 0.47);
+    let surface_caustic = clamp(surf_c1 * 0.85 + surf_c2 * 0.45, 0.0, 1.0);
     // Project the same pattern onto the submerged bed along the sun ray and
     // tint the refracted background where the focused filaments land.
     if (thickness > 0.05 && depth > 0.0 && depth < 1.0) {
@@ -325,13 +325,13 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         let day_caustic = day * clear * (0.25 + 0.75 * sun_p);
         let depth_b = clamp(thickness, 0.0, 64.0);
         let refract_offset = sun.xz / max(sun.y, 0.12) * depth_b;
-        let cuv = (p.xz + refract_offset) * 0.085;
+        let cuv = (p.xz + refract_offset) * 0.13;
         let bed_c1 = caustic_pattern(cuv, camera.time.x * 0.55);
-        let bed_c2 = caustic_pattern(cuv * 1.9 + vec2<f32>(0.37, 0.71), camera.time.x * 0.41);
-        let bed_caustic = clamp(bed_c1 * 0.72 + bed_c2 * 0.42, 0.0, 1.0);
-        let bed_atten = exp(-depth_b * 0.04);
-        background += background * bed_caustic * bed_atten * day_caustic * 0.9
-            + vec3<f32>(0.10, 0.20, 0.19) * bed_caustic * bed_atten * day_caustic * 0.6;
+        let bed_c2 = caustic_pattern(cuv * 1.7 + vec2<f32>(0.37, 0.71), camera.time.x * 0.41);
+        let bed_caustic = clamp(bed_c1 * 0.78 + bed_c2 * 0.42, 0.0, 1.0);
+        let bed_atten = exp(-depth_b * 0.026);
+        background += background * bed_caustic * bed_atten * day_caustic * 1.15
+            + vec3<f32>(0.10, 0.20, 0.19) * bed_caustic * bed_atten * day_caustic * 0.75;
     }
 
     // --- Plume depth absorption + aquatic scatter ---
@@ -379,9 +379,9 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     // as bright, animated filaments on the water surface (faded at grazing
     // angles and far distances so it reads as sparkling refraction, not noise).
     let caustic_vis = sky_access * clear * dist_fade
-        * smoothstep(0.04, 0.35, facing) * (0.35 + 0.65 * sun_presence_amt(sun));
+        * smoothstep(0.02, 0.26, facing) * (0.35 + 0.65 * sun_presence_amt(sun));
     let caustic_light = mix(vec3<f32>(0.80, 0.92, 1.0), sun_colour(sun), 0.55);
-    colour += caustic_light * surface_caustic * caustic_vis * water_shadow * 0.9
+    colour += caustic_light * surface_caustic * caustic_vis * water_shadow * 1.05
         * (0.35 + 0.65 * day);
 
     // Underwater camera: muted blue haze.

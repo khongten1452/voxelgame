@@ -11,3 +11,11 @@
 [dlss] init_vulkan => true
 [dlss] NGX runtime loaded from C:\Windows\System32\DriverStore\FileRepository\nv_dispsi.inf_amd64_671c0a23616db704\_nvngx.dll
 [vanilla] Soulshale terrain generator ready (seed 12345, sea level 63)
+[1797599533.216] [boot] initial worldgen: 289 chunks ready in 5857 ms
+[spawn] land candidate [44.5, 129.62, -100.5] yaw 0 score 145 (land 253, flat 23)
+[1797599533.309] [spawn] pos [44.5, 129.62, -100.5] pitch -0.18 yaw 0
+[spawn] DEEP override -> [-9.5, 129.0, 41.5] depth 50
+[herd] spawned 0 animals
+[1797599535.898] [boot] initial meshing done in 2561 ms (289 chunks)
+[dlss] DLSS feature created (853x480 -> 1280x720)
+screenshot written to shot.png
