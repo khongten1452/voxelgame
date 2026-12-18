@@ -39,9 +39,18 @@ struct VertexOutput {
 
 // ---- Plume constants --------------------------------------------------------
 const WATER_ABSORPTION: vec3<f32> = vec3<f32>(0.34, 0.095, 0.036);
+
+
 // Milky glacial-turquoise body colour (target ~#A7D2D8 on screen), solved
 // back through the tonemap chain: scatter * sun tint * 0.82 mix.
 const AQUATIC_WATER_SCATTER: vec3<f32> = vec3<f32>(0.48, 0.85, 1.01);
+
+
+// Muted glacial-lake teal body colour (target ~#AEC3C4 on screen), solved
+// back through the tonemap chain (neutral light, 0.82 scatter mix).
+//const AQUATIC_WATER_SCATTER: vec3<f32> = vec3<f32>(0.45, 0.63, 0.80);
+
+
 const WATER_AIR_IOR_RATIO: f32 = 1.0 / 1.333;
 const WATER_RIPPLES: f32 = 1.0;
 const WATER_SPEED: f32 = 2.0;
