@@ -427,7 +427,7 @@ pub fn create_resources(
         inv_view_proj: perspective(1.0, 0.1, 1000.0),
         cam_pos: [0.0, 0.0, 0.0, 0.0],
         time: [0.0, 0.0, 0.0, 0.0],
-        screen: [width as f32, height as f32, 1.0 / width as f32, 1.0 / height as f32],
+        screen: [rw as f32, rh as f32, 1.0 / rw as f32, 1.0 / rh as f32],
         light_view_proj: identity4(),
     };
     let camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {

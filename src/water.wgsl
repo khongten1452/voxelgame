@@ -158,12 +158,10 @@ fn vs_main(input: VertexInput) -> VertexOutput {
     return out;
 }
 
-// Reconstruct world position from screen UV and depth (matches the engine's
-// negated-Y projection).
+// Reconstruct world position from screen UV and depth.
+// Input uv has v=0 at the top of the frame (ndc.y=+1 is up).
 fn world_from_depth(uv: vec2<f32>, depth: f32) -> vec3<f32> {
-    // The projection has a negated Y (proj[1][1] = -f) so that the image
-    // renders upright; the inverse therefore maps uv.y=0 (top) to ndc.y=-1.
-    let ndc = vec2<f32>(uv.x * 2.0 - 1.0, uv.y * 2.0 - 1.0);
+    let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
     let clip = vec4<f32>(ndc, depth, 1.0);
     let world = camera.inv_view_proj * clip;
     return world.xyz / world.w;
@@ -192,12 +190,19 @@ fn trace_ssr(origin: vec3<f32>, dir: vec3<f32>, sky: vec3<f32>, sun: vec3<f32>) 
         if (clip.w <= 0.0) { break; }
         let ndc = clip.xyz / clip.w;
         if (ndc.z < 0.0 || ndc.z > 1.0) { break; }
-        let uv = vec2<f32>(ndc.x * 0.5 + 0.5, ndc.y * 0.5 + 0.5);
+        let uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
         if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { break; }
-        let coord = vec2<i32>(uv * screen);
+        let coord = vec2<i32>(clamp(uv * screen, vec2<f32>(0.0), screen - 1.0));
         let scene_d = textureLoad(scene_depth, coord, 0);
-        if (ndc.z > scene_d + 0.001) {
-            return textureSampleLevel(scene_color, scene_sampler, uv, 0.0).rgb;
+        if (scene_d < 0.9999) {
+            let dz = ndc.z - scene_d;
+            if (dz > 0.001 && dz < 0.05) {
+                let edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
+                let edge_fade = smoothstep(0.0, 0.12, edge);
+                let step_fade = 1.0 - smoothstep(16.0, 24.0, f32(i));
+                let hit = textureSampleLevel(scene_color, scene_sampler, uv, 0.0).rgb;
+                return mix(sky, hit, edge_fade * step_fade);
+            }
         }
     }
     return sky;
@@ -251,7 +256,7 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let original_texel = vec2<i32>(clamp(original_uv * camera.screen.xy, vec2<f32>(0.0), camera.screen.xy - 1.0));
     let depth = textureLoad(scene_depth, original_texel, 0);
     var refracted_uv = original_uv;
-    var thickness = 0.0;
+    var thickness = 32.0;
     if (depth > 0.0 && depth < 1.0) {
         let behind_rel = world_from_depth(original_uv, depth) - camera.cam_pos.xyz;
         thickness = water_column(behind_rel, rel, geometric);

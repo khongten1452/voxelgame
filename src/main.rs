@@ -825,13 +825,15 @@ impl VoxelApp {
         // shadow frustum is centred on the player and covers a generous area so
         // nearby trees/terrain cast visible shadows.
         let light_view_proj = light_matrix(self.camera, sun);
+        let sw = res.scene_size.0 as f32;
+        let sh = res.scene_size.1 as f32;
         let cam = renderer::CameraUniform {
             view_proj,
             inv_view_proj,
             cam_pos: [self.camera[0], self.camera[1], self.camera[2], 1.0],
             // x=time, y=daylight, z=weather, w=sun angle
             time: [self.elapsed, daylight, self.weather, sun_angle],
-            screen: [size.width as f32, size.height as f32, 1.0 / size.width as f32, 1.0 / size.height as f32],
+            screen: [sw, sh, 1.0 / sw, 1.0 / sh],
             light_view_proj,
         };
         queue.write_buffer(&res.camera_buffer, 0, bytemuck::cast_slice(&[cam]));
