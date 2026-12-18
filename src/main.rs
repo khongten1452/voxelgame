@@ -8,6 +8,68 @@ mod animals;
 
 use std::collections::HashSet;
 use std::sync::Arc;
+
+/// Simple timestamped logger. Writes to stderr and appends to `voxelgame.log`
+/// in the working directory so a hang can be diagnosed after the fact.
+/// Set `VOXEL_LOG=1` to enable verbose per-chunk timing messages.
+mod log {
+    use std::io::Write;
+    use std::sync::OnceLock;
+    use std::sync::Mutex;
+
+    static FILE: OnceLock<Mutex<std::fs::File>> = OnceLock::new();
+    static VERBOSE: OnceLock<bool> = OnceLock::new();
+
+    fn file() -> &'static Mutex<std::fs::File> {
+        FILE.get_or_init(|| {
+            let f = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open("voxelgame.log")
+                .unwrap_or_else(|_| {
+                    std::fs::OpenOptions::new()
+                        .create(true)
+                        .append(true)
+                        .open(std::env::temp_dir().join("voxelgame.log"))
+                        .expect("open log")
+                });
+            Mutex::new(f)
+        })
+    }
+
+    pub fn verbose() -> bool {
+        *VERBOSE.get_or_init(|| std::env::var("VOXEL_LOG").is_ok())
+    }
+
+    pub fn line(msg: &str) {
+        use std::time::{SystemTime, UNIX_EPOCH};
+        let secs = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs_f64())
+            .unwrap_or(0.0);
+        let line = format!("[{:10.3}] {}\n", secs, msg);
+        let _ = std::io::stderr().write_all(line.as_bytes());
+        if let Ok(mut f) = file().lock() {
+            let _ = f.write_all(line.as_bytes());
+        }
+    }
+}
+
+/// Log only when `VOXEL_LOG` is set.
+macro_rules! vlog {
+    ($($arg:tt)*) => {
+        if log::verbose() {
+            log::line(&format!($($arg)*));
+        }
+    };
+}
+
+/// Always-on diagnostic log line.
+macro_rules! logline {
+    ($($arg:tt)*) => {
+        log::line(&format!($($arg)*));
+    };
+}
 use winit::{
     application::ApplicationHandler,
     event::{DeviceEvent, ElementState, MouseButton, WindowEvent},
@@ -135,6 +197,57 @@ struct VoxelApp {
     animal_vertex_capacity: usize,
     animal_index_capacity: usize,
     animal_index_count: u32,
+    /// Last time a periodic `[status]` diagnostic line was written.
+    last_status_log: std::time::Instant,
+    /// Frames rendered since the last `[status]` line.
+    status_frame_count: u32,
+}
+
+/// Current process resident memory in MB (0 if unavailable).
+fn current_rss_mb() -> u64 {
+    #[cfg(windows)]
+    {
+        // K32GetProcessMemoryInfo via psapi, no extra crate.
+        #[repr(C)]
+        struct ProcessMemoryCounters {
+            cb: u32,
+            page_fault_count: u32,
+            peak_working_set_size: usize,
+            working_set_size: usize,
+            quota_peak_paged_pool_usage: usize,
+            quota_paged_pool_usage: usize,
+            quota_peak_non_paged_pool_usage: usize,
+            quota_non_paged_pool_usage: usize,
+            pagefile_usage: usize,
+            peak_pagefile_usage: usize,
+        }
+        #[link(name = "psapi")]
+        extern "system" {
+            fn K32GetProcessMemoryInfo(
+                process: *mut std::ffi::c_void,
+                counters: *mut ProcessMemoryCounters,
+                cb: u32,
+            ) -> i32;
+            fn GetCurrentProcess() -> *mut std::ffi::c_void;
+        }
+        unsafe {
+            let mut c: ProcessMemoryCounters = std::mem::zeroed();
+            c.cb = std::mem::size_of::<ProcessMemoryCounters>() as u32;
+            if K32GetProcessMemoryInfo(
+                GetCurrentProcess(),
+                &mut c,
+                c.cb,
+            ) != 0
+            {
+                return (c.working_set_size / (1024 * 1024)) as u64;
+            }
+        }
+        0
+    }
+    #[cfg(not(windows))]
+    {
+        0
+    }
 }
 
 struct ChunkGpu {
@@ -161,7 +274,7 @@ impl VoxelApp {
             world: None,
             chunk_meshes: std::collections::HashMap::new(),
             keys: HashSet::new(),
-            camera: [8.0, 46.0, 8.0],
+            camera: [8.0, world::SEA_LEVEL as f32 + 10.0, 8.0],
             velocity: [0.0; 3],
             yaw: 0.0,
             pitch: -0.35,
@@ -191,6 +304,8 @@ impl VoxelApp {
             animal_vertex_capacity: 0,
             animal_index_capacity: 0,
             animal_index_count: 0,
+            last_status_log: std::time::Instant::now(),
+            status_frame_count: 0,
         }
     }
 
@@ -443,42 +558,93 @@ impl VoxelApp {
         let pcx = (self.camera[0] / world::CHUNK_SIZE as f32).floor() as i32;
         let pcz = (self.camera[2] / world::CHUNK_SIZE as f32).floor() as i32;
         if (pcx, pcz) == self.last_player_chunk {
-            // Still handle dirty edits.
+            // Still handle dirty edits and any chunks delivered by the worker.
+            let drained = world.poll_worker();
+            for c in drained {
+                self.dirty_chunks.insert(c);
+            }
             self.remesh_dirty();
             return;
         }
+        let prev_chunk = self.last_player_chunk;
         self.last_player_chunk = (pcx, pcz);
+        vlog!("[stream] entering chunk ({},{}) from ({},{})", pcx, pcz, prev_chunk.0, prev_chunk.1);
 
+        let t0 = std::time::Instant::now();
         let generated = world.stream_around(self.camera[0], self.camera[2]);
+        let stream_ms = t0.elapsed().as_secs_f32() * 1000.0;
         for c in generated {
             self.dirty_chunks.insert(c);
         }
         // Drop GPU meshes for chunks that were unloaded.
         let live: HashSet<(i32, i32)> = world.chunks.keys().copied().collect();
         self.chunk_meshes.retain(|k, _| live.contains(k));
+        if stream_ms > 5.0 || log::verbose() {
+            vlog!(
+                "[stream] chunk ({},{}) stream {:.1} ms, chunks={} meshes={}",
+                pcx, pcz, stream_ms, world.chunks.len(), self.chunk_meshes.len()
+            );
+        }
 
         self.remesh_dirty();
     }
 
     fn remesh_dirty(&mut self) {
+        const REMESH_BUDGET: std::time::Duration = std::time::Duration::from_millis(6);
+        self.remesh_dirty_budgeted(REMESH_BUDGET);
+    }
+
+    /// Rebuild dirty chunk meshes, stopping once `budget` has elapsed (at least
+    /// one chunk is always rebuilt if any are pending). Remaining chunks stay in
+    /// `dirty_chunks` for later frames.
+    fn remesh_dirty_budgeted(&mut self, budget: std::time::Duration) {
         if self.dirty_chunks.is_empty() {
             return;
         }
-        let dirty: Vec<(i32, i32)> = self.dirty_chunks.drain().collect();
+        let t0 = std::time::Instant::now();
+        let dirty_count = self.dirty_chunks.len();
+        let pcx = (self.camera[0] / world::CHUNK_SIZE as f32).floor() as i32;
+        let pcz = (self.camera[2] / world::CHUNK_SIZE as f32).floor() as i32;
+        // Work through dirty chunks nearest-first, and cap the time spent per
+        // frame so a burst of newly streamed chunks doesn't stall the frame.
+        let mut dirty: Vec<(i32, i32)> = self.dirty_chunks.drain().collect();
+        dirty.sort_by_key(|&(cx, cz)| (cx - pcx).pow(2) + (cz - pcz).pow(2));
+        let mut deferred: Vec<(i32, i32)> = Vec::new();
         let Some(device) = &self.device else { return };
         let Some(queue) = &self.queue else { return };
         let Some(world) = &self.world else { return };
 
-        for (cx, cz) in dirty {
+        let mut done = 0usize;
+        for (idx, (cx, cz)) in dirty.iter().copied().enumerate() {
+            if done > 0 && t0.elapsed() >= budget {
+                deferred.extend(dirty[idx..].iter().copied());
+                break;
+            }
+            done += 1;
             if !world.chunks.contains_key(&(cx, cz)) {
                 self.chunk_meshes.remove(&(cx, cz));
                 continue;
             }
+            let t1 = std::time::Instant::now();
             let chunk_mesh = mesh::build_chunk_mesh(world, cx, cz);
             let opaque = build_gpu_mesh(device, queue, &chunk_mesh.opaque);
             let water = build_gpu_mesh(device, queue, &chunk_mesh.water);
             let transparent = build_gpu_mesh(device, queue, &chunk_mesh.transparent);
             self.chunk_meshes.insert((cx, cz), ChunkGpu { opaque, water, transparent });
+            let ms = t1.elapsed().as_secs_f32() * 1000.0;
+            if ms > 30.0 {
+                vlog!("[mesh] chunk ({},{}) took {:.1} ms", cx, cz, ms);
+            }
+        }
+        for c in deferred {
+            self.dirty_chunks.insert(c);
+        }
+        let total_ms = t0.elapsed().as_secs_f32() * 1000.0;
+        if total_ms > 25.0 || log::verbose() {
+            vlog!(
+                "[mesh] remeshed {}/{} chunks in {:.1} ms",
+                done, dirty_count, total_ms
+            );
         }
     }
 }
@@ -585,13 +751,24 @@ impl ApplicationHandler for VoxelApp {
         // The DLSS feature is created lazily on the first frame that has a real
         // Vulkan command buffer (NGX rejects a null one).
 
+        let startup_t0 = std::time::Instant::now();
         let mut world = world::World::new();
-        // Generate the initial area around the spawn.
+        // Generate the initial area around the spawn: hand the request to the
+        // worldgen worker, then wait until the local chunk window is filled so
+        // spawn selection has terrain to inspect.
         world.stream_around(0.0, 0.0);
+        let want_initial = ((world::VIEW_RADIUS_CHUNKS * 2 + 1) * (world::VIEW_RADIUS_CHUNKS * 2 + 1)) as usize;
+        let got = world.wait_for_initial_chunks(want_initial, std::time::Duration::from_secs(90));
+        logline!(
+            "[boot] initial worldgen: {} chunks ready in {:.0} ms",
+            world.chunks.len(),
+            startup_t0.elapsed().as_secs_f32() * 1000.0
+        );
+        let _ = got;
 
         // Spawn on land, standing on the surface.
         let (spawn_pos, spawn_pitch, spawn_yaw) = find_land_spawn(&world);
-        eprintln!("[spawn] pos {:?} pitch {} yaw {}", spawn_pos, spawn_pitch, spawn_yaw);
+        logline!("[spawn] pos {:?} pitch {} yaw {}", spawn_pos, spawn_pitch, spawn_yaw);
         self.camera = spawn_pos;
         self.pitch = spawn_pitch;
         self.yaw = spawn_yaw;
@@ -735,9 +912,17 @@ impl ApplicationHandler for VoxelApp {
                 self.dirty_chunks.insert(k);
             }
         }
-        self.remesh_dirty();
-        self.remesh_dirty();
+        let mesh_t0 = std::time::Instant::now();
+        // Mesh the whole initial window before the first frame is drawn so the
+        // player never sees half-built terrain at spawn.
+        self.remesh_dirty_budgeted(std::time::Duration::from_secs(30));
+        logline!(
+            "[boot] initial meshing done in {:.0} ms ({} chunks)",
+            mesh_t0.elapsed().as_secs_f32() * 1000.0,
+            self.chunk_meshes.len()
+        );
         self.last_frame = std::time::Instant::now();
+        self.last_status_log = std::time::Instant::now();
     }
 
     fn window_event(&mut self, event_loop: &winit::event_loop::ActiveEventLoop, _id: winit::window::WindowId, event: WindowEvent) {
@@ -797,6 +982,8 @@ impl ApplicationHandler for VoxelApp {
             }
             WindowEvent::Resized(size) => {
                 if size.width > 0 && size.height > 0 {
+                    vlog!("[resize] to {}x{}", size.width, size.height);
+                    let t0 = std::time::Instant::now();
                     if let (Some(surface), Some(device), Some(config), Some(queue)) =
                         (&self.surface, &self.device, &mut self.surface_config, &self.queue)
                     {
@@ -819,6 +1006,7 @@ impl ApplicationHandler for VoxelApp {
                         );
                         self.dlss.output_size = (size.width, size.height);
                     }
+                    vlog!("[resize] done in {:.1} ms", t0.elapsed().as_secs_f32() * 1000.0);
                 }
             }
             WindowEvent::RedrawRequested => {
@@ -843,6 +1031,26 @@ impl ApplicationHandler for VoxelApp {
                         self.cpu_ms_accum = 0.0;
                     }
                 }
+                // Periodic status line every 10 s (always on, to diagnose hangs).
+                if now.duration_since(self.last_status_log).as_secs_f32() >= 10.0 {
+                    let secs = now.duration_since(self.last_status_log).as_secs_f32().max(0.001);
+                    let fps = (self.status_frame_count + 1) as f32 / secs;
+                    self.last_status_log = now;
+                    self.status_frame_count = 0;
+                    let chunks = self.world.as_ref().map_or(0, |w| w.chunks.len());
+                    let mem_mb = current_rss_mb();
+                    logline!(
+                        "[status] fps~{:.0} pos={:.0},{:.0} chunks={} meshes={} animals={} mem={}MB",
+                        fps,
+                        self.camera[0].floor() as i32,
+                        self.camera[2].floor() as i32,
+                        chunks,
+                        self.chunk_meshes.len(),
+                        self.herd.animals.len(),
+                        mem_mb,
+                    );
+                }
+                self.status_frame_count += 1;
                 // Advance time of day: a full day cycle in ~10 minutes.
                 self.time_of_day = (self.time_of_day + dt / 600.0) % 1.0;
                 // Debug: VOXEL_DAY pins the clock, disabling the night cycle so
@@ -965,6 +1173,7 @@ impl VoxelApp {
         let Some(queue) = &self.queue else { return };
         let Some(surface) = &self.surface else { return };
         let Some(res) = &self.resources else { return };
+        let frame_t0 = std::time::Instant::now();
 
         let size = window.inner_size();
         if size.width == 0 || size.height == 0 {
@@ -1010,6 +1219,7 @@ impl VoxelApp {
 
         // Rebuild/upload the animal herd mesh before any pass borrows `self`
         // through `res`.
+        let t_herd_mesh = std::time::Instant::now();
         upload_animal_mesh(
             &self.herd,
             &mut self.animal_vertex_buffer,
@@ -1020,6 +1230,7 @@ impl VoxelApp {
             device,
             queue,
         );
+        let herd_mesh_ms = t_herd_mesh.elapsed().as_secs_f32() * 1000.0;
 
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("frame_encoder"),
@@ -1299,10 +1510,17 @@ impl VoxelApp {
 
         queue.submit(std::iter::once(encoder.finish()));
         surface_texture.present();
+        vlog!(
+            "[frame] animal_mesh {:.2} ms total {:.2} ms",
+            herd_mesh_ms,
+            frame_t0.elapsed().as_secs_f32() * 1000.0,
+        );
 
         if let Some(path) = self.screenshot_path.clone() {
             self.frame_count += 1;
-            if self.frame_count == 30 {
+            // Wait until the initial meshing backlog has drained so screenshots
+            // show fully built terrain rather than floating plants on the fog.
+            if self.frame_count >= 30 && self.dirty_chunks.is_empty() {
                 self.capture_screenshot(&path, size.width, size.height);
                 self.screenshot_path = None;
             }
@@ -1642,7 +1860,7 @@ fn find_land_spawn(world: &world::World) -> ([f32; 3], f32, f32) {
         max_z = max_z.max(bz + world::CHUNK_SIZE as i32 - 1);
     }
     if min_x > max_x {
-        return ([8.0, 40.0, 8.0], -0.35, 0.0);
+        return ([8.0, world::SEA_LEVEL as f32 + 10.0, 8.0], -0.35, 0.0);
     }
     // Keep a small margin so the candidate's neighbourhood is inside loaded chunks.
     let margin = 20;
@@ -1757,7 +1975,7 @@ fn find_land_spawn(world: &world::World) -> ([f32; 3], f32, f32) {
                 return (pos, -0.18, 0.5);
             }
             eprintln!("[spawn] no land candidate found; using fallback (land {}, flat {})", land_count, flat_count);
-            ([8.0, 40.0, 8.0], -0.35, 0.0)
+            ([8.0, world::SEA_LEVEL as f32 + 10.0, 8.0], -0.35, 0.0)
         }
     }
 }

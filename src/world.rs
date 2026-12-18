@@ -6,13 +6,19 @@
 //! producing new terrain (the old fixed-radius world stopped at the edge).
 
 pub const CHUNK_SIZE: usize = 16;
-pub const WORLD_HEIGHT: usize = 128;
-pub const SEA_LEVEL: i32 = 22;
+/// World height in blocks. This covers the whole Vanilla overworld dimension
+/// (-64..320) so ocean floors and caves below sea level are never cut off.
+/// (The old 128-block slice started at Vanilla y=40, which truncated the deep
+/// ocean floor, making the sea look shallow and letting you see through the
+/// seabed at deep spots.)
+pub const WORLD_HEIGHT: usize = 384;
+/// Vanilla sea level (top water block at y=62) mapped to game y=126.
+pub const SEA_LEVEL: i32 = 126;
 
-/// Vanilla (Soulshale-generated) terrain is translated down by this many blocks
-/// so Vanilla sea level (63, top water block at 62) lines up with the game's
-/// `SEA_LEVEL` (22). Game y=0 is Vanilla y=40; Vanilla y=167 is game y=127.
-pub const VANILLA_Y_OFFSET: i32 = 40;
+/// Vanilla (Soulshale-generated) terrain is translated up by 64 blocks so
+/// Vanilla sea level (63, top water block at 62) lines up with the game's
+/// `SEA_LEVEL` (126). Game y=0 is Vanilla y=-64; Vanilla y=319 is game y=383.
+pub const VANILLA_Y_OFFSET: i32 = -64;
 
 /// How many chunks around the player are kept loaded.
 pub const VIEW_RADIUS_CHUNKS: i32 = 8;
@@ -311,12 +317,38 @@ impl Block {
     }
 }
 
+/// Messages from the worldgen worker thread to the main thread.
+pub struct GenMsg {
+    /// The generated chunk's block array (new, or an existing chunk touched by
+    /// a neighbour's cross-chunk features).
+    pub coord: (i32, i32),
+    pub data: Vec<u8>,
+}
+
+/// Request sent to the worldgen worker: the player's current chunk and the
+/// radius to keep filled. The worker derives its own target list and streams
+/// chunks back nearest-first.
+pub struct GenJob {
+    pub center: (i32, i32),
+    pub radius: i32,
+}
+
+/// Handle to the background worldgen worker. Generation runs on its own
+/// thread so the render loop never stalls while huge Vanilla chunks are
+/// generated and decorated.
+struct GenWorker {
+    tx: std::sync::mpsc::Sender<GenJob>,
+    rx: std::sync::mpsc::Receiver<GenMsg>,
+}
+
 pub struct World {
     pub chunks: std::collections::HashMap<(i32, i32), Vec<u8>>,
     pub seed: u64,
-    /// Real Vanilla world generation via the vendored Soulshale crates.
-    /// `None` falls back to the built-in procedural heightmap.
-    vanilla: Option<crate::vanilla::VanillaWorld>,
+    /// Real Vanilla world generation via the vendored Soulshale crates (runs
+    /// on the worldgen worker thread). `false` falls back to the built-in
+    /// procedural heightmap.
+    vanilla_enabled: bool,
+    worker: Option<GenWorker>,
 }
 
 impl World {
@@ -326,10 +358,91 @@ impl World {
         // Seed for the Vanilla generator.
         let vanilla_seed = 12345i64;
         let vanilla = crate::vanilla::VanillaWorld::new(vanilla_seed);
+        let vanilla_enabled = vanilla.is_some();
+        let worker = if let Some(mut gen) = vanilla {
+            let log = std::env::var("VOXEL_LOG").is_ok();
+            let (tx_job, rx_job) = std::sync::mpsc::channel::<GenJob>();
+            let (tx_msg, rx_msg) = std::sync::mpsc::channel::<GenMsg>();
+            std::thread::Builder::new()
+                .name("worldgen".into())
+                .spawn(move || {
+                    // The worker keeps its own copy of the target list, which it
+                    // rebuilds whenever the main thread sends a new center.
+                    let mut delivered: std::collections::HashSet<(i32, i32)> =
+                        std::collections::HashSet::new();
+                    let mut pending: Option<GenJob> = None;
+                    loop {
+                        let job = match pending.take() {
+                            Some(j) => j,
+                            None => match rx_job.recv() {
+                                Ok(j) => j,
+                                Err(_) => break,
+                            },
+                        };
+                        let mut center = job.center;
+                        let mut radius = job.radius;
+                        loop {
+                            // Forget chunks the game has unloaded (mirrors its
+                            // UNLOAD_RADIUS) so they get resent if revisited.
+                            delivered.retain(|&(cx, cz)| {
+                                (cx - center.0).abs() <= crate::world::UNLOAD_RADIUS_CHUNKS
+                                    && (cz - center.1).abs() <= crate::world::UNLOAD_RADIUS_CHUNKS
+                            });
+                            // Pick the nearest missing targets, in small batches,
+                            // so chunks reach the game quickly.
+                            let mut missing: Vec<(i32, i32, i32)> = Vec::new();
+                            for cx in (center.0 - radius)..=(center.0 + radius) {
+                                for cz in (center.1 - radius)..=(center.1 + radius) {
+                                    if !delivered.contains(&(cx, cz)) {
+                                        let d = (cx - center.0).pow(2) + (cz - center.1).pow(2);
+                                        missing.push((d, cx, cz));
+                                    }
+                                }
+                            }
+                            if missing.is_empty() {
+                                break;
+                            }
+                            missing.sort_unstable();
+                            let batch: Vec<(i32, i32)> = missing
+                                .into_iter()
+                                .take(8)
+                                .map(|(_, cx, cz)| (cx, cz))
+                                .collect();
+                            let gen_start = std::time::Instant::now();
+                            let gens = gen.generate_chunks(&batch, &delivered);
+                            if log {
+                                let elapsed_ms = gen_start.elapsed().as_secs_f32() * 1000.0;
+                                eprintln!(
+                                    "[gen] {} targets -> {} chunks in {:.0} ms ({:.1} ms/chunk) cache={}",
+                                    batch.len(),
+                                    gens.len(),
+                                    elapsed_ms,
+                                    elapsed_ms / batch.len().max(1) as f32,
+                                    gen.cache_len()
+                                );
+                            }
+                            for (coord, data) in gens {
+                                delivered.insert(coord);
+                                let _ = tx_msg.send(GenMsg { coord, data });
+                            }
+                            // Stop early if the main thread moved the view.
+                            if let Ok(job) = rx_job.try_recv() {
+                                pending = Some(job);
+                                break;
+                            }
+                        }
+                    }
+                })
+                .expect("spawn worldgen thread");
+            Some(GenWorker { tx: tx_job, rx: rx_msg })
+        } else {
+            None
+        };
         Self {
             chunks: std::collections::HashMap::new(),
             seed,
-            vanilla,
+            vanilla_enabled,
+            worker,
         }
     }
 
@@ -504,12 +617,12 @@ impl World {
         if y < 0 || y >= WORLD_HEIGHT as i32 {
             return;
         }
-        let cx = (x as f64 / CHUNK_SIZE as f64).floor() as i32;
-        let cz = (z as f64 / CHUNK_SIZE as f64).floor() as i32;
-        let lx = x - cx * CHUNK_SIZE as i32;
-        let lz = z - cz * CHUNK_SIZE as i32;
+        let cx = x >> 4;
+        let cz = z >> 4;
+        let lx = (x & 15) as usize;
+        let lz = (z & 15) as usize;
         if let Some(chunk) = self.chunks.get_mut(&(cx, cz)) {
-            let idx = (lx as usize) + (lz as usize) * CHUNK_SIZE + (y as usize) * CHUNK_SIZE * CHUNK_SIZE;
+            let idx = lx + lz * CHUNK_SIZE + (y as usize) * CHUNK_SIZE * CHUNK_SIZE;
             chunk[idx] = block as u8;
         }
     }
@@ -527,19 +640,59 @@ impl World {
         true
     }
 
+    /// Read-only access to one chunk's block array (None if not loaded).
+    /// Layout: `lx + lz * CHUNK_SIZE + y * CHUNK_SIZE * CHUNK_SIZE`.
+    #[inline]
+    pub fn chunk_data(&self, cx: i32, cz: i32) -> Option<&[u8]> {
+        self.chunks.get(&(cx, cz)).map(|v| v.as_slice())
+    }
+
+    #[inline]
     pub fn get(&self, x: i32, y: i32, z: i32) -> u8 {
         if y < 0 || y >= WORLD_HEIGHT as i32 {
             return 0;
         }
-        let cx = (x as f64 / CHUNK_SIZE as f64).floor() as i32;
-        let cz = (z as f64 / CHUNK_SIZE as f64).floor() as i32;
-        let lx = x - cx * CHUNK_SIZE as i32;
-        let lz = z - cz * CHUNK_SIZE as i32;
-        let idx = (lx as usize) + (lz as usize) * CHUNK_SIZE + (y as usize) * CHUNK_SIZE * CHUNK_SIZE;
+        let cx = x >> 4;
+        let cz = z >> 4;
+        let lx = (x & 15) as usize;
+        let lz = (z & 15) as usize;
+        let idx = lx + lz * CHUNK_SIZE + (y as usize) * CHUNK_SIZE * CHUNK_SIZE;
         self.chunks
             .get(&(cx, cz))
             .and_then(|c| c.get(idx).copied())
             .unwrap_or(0)
+    }
+
+    /// Block until at least `min_chunks` chunks are loaded (or `timeout` elapses),
+/// used at startup so spawn selection has real terrain to inspect. Returns the
+/// list of chunks received, while draining the worker.
+    pub fn wait_for_initial_chunks(
+        &mut self,
+        min_chunks: usize,
+        timeout: std::time::Duration,
+    ) -> Vec<(i32, i32)> {
+        let deadline = std::time::Instant::now() + timeout;
+        let mut out = Vec::new();
+        loop {
+            out.extend(self.poll_worker());
+            if self.chunks.len() >= min_chunks || std::time::Instant::now() >= deadline {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        out
+    }
+
+    /// Drain any chunks finished by the worldgen worker without blocking.
+    pub fn poll_worker(&mut self) -> Vec<(i32, i32)> {
+        let mut out = Vec::new();
+        if let Some(worker) = &self.worker {
+            while let Ok(msg) = worker.rx.try_recv() {
+                self.chunks.insert(msg.coord, msg.data);
+                out.push(msg.coord);
+            }
+        }
+        out
     }
 
     /// Generate any missing chunks within `radius` of the player's chunk, and
@@ -550,38 +703,16 @@ impl World {
         let pcz = (player_z / CHUNK_SIZE as f32).floor() as i32;
 
         let mut generated = Vec::new();
-        if self.vanilla.is_some() {
-            // Collect every missing chunk in the view radius and generate them
-            // together with Vanilla terrain + features.
-            let existing: std::collections::HashSet<(i32, i32)> =
-                self.chunks.keys().copied().collect();
-            let mut missing = Vec::new();
-            for cx in (pcx - VIEW_RADIUS_CHUNKS)..=(pcx + VIEW_RADIUS_CHUNKS) {
-                for cz in (pcz - VIEW_RADIUS_CHUNKS)..=(pcz + VIEW_RADIUS_CHUNKS) {
-                    if !self.chunks.contains_key(&(cx, cz)) {
-                        missing.push((cx, cz));
-                    }
-                }
+        if self.vanilla_enabled {
+            // Tell the background worldgen worker where the player is; it
+            // streams needed chunks back nearest-first (never blocking here).
+            if let Some(worker) = &self.worker {
+                let _ = worker.tx.send(GenJob {
+                    center: (pcx, pcz),
+                    radius: VIEW_RADIUS_CHUNKS,
+                });
             }
-            if !missing.is_empty() {
-                let gens = self
-                    .vanilla
-                    .as_mut()
-                    .unwrap()
-                    .generate_chunks(&missing, &existing);
-                for (coord, data) in gens {
-                    let is_new = !self.chunks.contains_key(&coord);
-                    self.chunks.insert(coord, data);
-                    if is_new {
-                        generated.push(coord);
-                    } else {
-                        // An existing chunk was modified by a neighbour's
-                        // features (tree/grass spilling over a border); it needs
-                        // a remesh too.
-                        generated.push(coord);
-                    }
-                }
-            }
+            generated.extend(self.poll_worker());
         } else {
             for cx in (pcx - VIEW_RADIUS_CHUNKS)..=(pcx + VIEW_RADIUS_CHUNKS) {
                 for cz in (pcz - VIEW_RADIUS_CHUNKS)..=(pcz + VIEW_RADIUS_CHUNKS) {
@@ -701,7 +832,7 @@ impl World {
                 }
             }
         }
-        best.unwrap_or(([8.0, 40.0, 8.0], -0.35))
+        best.unwrap_or(([8.0, SEA_LEVEL as f32 + 10.0, 8.0], -0.35))
     }
 }
 

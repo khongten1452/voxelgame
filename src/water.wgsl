@@ -38,6 +38,8 @@ struct VertexOutput {
 };
 
 // ---- Plume constants --------------------------------------------------------
+// Must match world::SEA_LEVEL on the CPU side.
+const SEA_LEVEL: f32 = 126.0;
 const WATER_ABSORPTION: vec3<f32> = vec3<f32>(0.34, 0.095, 0.036);
 
 
@@ -328,7 +330,7 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         * water_shadow;
 
     // Underwater camera: muted blue haze.
-    if (camera.cam_pos.y < 22.0 + 0.9) {
+    if (camera.cam_pos.y < SEA_LEVEL + 0.9) {
         let transmission = exp(-0.032 * length(rel));
         let haze = mix(vec3<f32>(0.002, 0.003, 0.003), vec3<f32>(0.074, 0.095, 0.105), day * mix(0.65, 1.0, clear));
         colour = mix(haze, colour, transmission);

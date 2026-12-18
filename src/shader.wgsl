@@ -42,7 +42,7 @@ struct CameraUniform {
 @group(0) @binding(5) var shadow_sampler: sampler_comparison;
 
 // Must match world::SEA_LEVEL on the CPU side.
-const SEA_LEVEL: f32 = 22.0;
+const SEA_LEVEL: f32 = 126.0;
 
 // ---------------------------------------------------------------------------
 // Plume palette / atmosphere constants
@@ -57,8 +57,8 @@ const SUNRISE_SUN: vec3<f32> = vec3<f32>(1.0, 0.60, 0.17);
 const SUNSET_SUN: vec3<f32> = vec3<f32>(1.0, 0.44, 0.09);
 const NEUTRAL_SUN: vec3<f32> = vec3<f32>(1.0, 0.98, 0.94);
 const MOONLIGHT: vec3<f32> = vec3<f32>(0.80, 0.88, 1.0);
-const AIR_LAYER_BASE: f32 = 22.0;
-const AIR_LAYER_HEIGHT: f32 = 96.0;
+const AIR_LAYER_BASE: f32 = 126.0;
+const AIR_LAYER_HEIGHT: f32 = 160.0;
 
 fn saturate(x: f32) -> f32 { return clamp(x, 0.0, 1.0); }
 fn safe_direction(p: vec3<f32>) -> vec3<f32> { return p / max(length(p), 0.0001); }

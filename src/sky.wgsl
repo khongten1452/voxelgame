@@ -106,7 +106,8 @@ fn solar_disk_and_glare(direction: vec3<f32>, sun: vec3<f32>) -> vec3<f32> {
 // ---------------------------------------------------------------------------
 // Plume cloud layer (common.wgsl, single-plane fallback used by Lite preset)
 // ---------------------------------------------------------------------------
-const CLOUD_SEA_LEVEL: f32 = 22.0;
+// Must match world::SEA_LEVEL on the CPU side.
+const CLOUD_SEA_LEVEL: f32 = 126.0;
 const CLOUD_PLANET_RADIUS: f32 = 28000.0;
 const CLOUD_L1_BASE: f32 = 150.0;
 const CLOUD_L1_THICKNESS: f32 = 70.0;

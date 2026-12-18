@@ -470,3 +470,56 @@ Branch: working tree is **uncommitted** in `C:\Users\khong\Documents\Qwen\voxelg
   mountains render cleanly at the 8×8 atlas.
 - `VOXEL_ANIMALS=1` now picks an animal under open sky (no canopy/cliff above)
   and hovers above it (with a `[herd] survey` heightmap printout).
+
+## 2026-12-18 (evening) — Deep sea/ground fix, background worldgen, hang logging
+
+### Shallow sea / see-through water
+- Root cause: the previous world slice covered only 128 blocks (Vanilla
+  y=40..167), so ocean floors below Vanilla y=40 were cut off and the water
+  appeared to float over the void.
+- `src/world.rs`: world is now the full Vanilla overworld:
+  `WORLD_HEIGHT=384`, `SEA_LEVEL=126`, `VANILLA_Y_OFFSET=-64` (game y=0 =
+  Vanilla y=-64, Vanilla y=319 = game y=383, Vanilla sea level 62 = game
+  y=126). Procedural fallback `height_at` uses `SEA_LEVEL+6`; block indexing
+  in `get`/`set_block_raw` uses integer bit ops (`x >> 4`, `x & 15`).
+- Shader constants updated: `src/shader.wgsl` SEA_LEVEL=126, AIR_LAYER_BASE=126,
+  AIR_LAYER_HEIGHT=160; `src/sky.wgsl` CLOUD_SEA_LEVEL=126; `src/water.wgsl`
+  SEA_LEVEL=126 (underwater camera check); `src/main.rs` fallback camera height
+  uses `world::SEA_LEVEL + 10.0`.
+- `src/vanilla.rs`: `extract_blocks` uses `VANILLA_Y_OFFSET`; cache entries
+  track `sent`/`dirty`/`delivered_hash` so feature-spill touches only resend
+  chunks whose blocks actually changed (fixes an endless remesh/resend loop).
+
+### Hang mitigation + logging
+- `src/world.rs`: Vanilla generation moved off the render thread to a
+  background `worldgen` worker (`GenJob`/`GenMsg`/`GenWorker`); `stream_around`
+  requests chunks around the player and `poll_worker` drains them; startup uses
+  `wait_for_initial_chunks` to fill the local window before spawn selection.
+- `src/main.rs`: timed logging (`mod log`, stderr + `voxelgame.log`), verbosity
+  via `VOXEL_LOG=1` (`[gen]`, `[stream]`, `[mesh]`, `[resize]`, `[frame]`
+  timings); always-on periodic `[status]` line every 10 s (fps, pos, chunks,
+  meshes, animals, RSS) and `[boot]` initial worldgen/meshing timings.
+- `remesh_dirty` now works nearest-first under a ~6 ms per-frame budget so a
+  burst of streamed chunks doesn't hitch the frame; the initial boot meshes the
+  whole initial window (289 chunks) before the first frame (logged `[boot]
+  initial meshing done`).
+- `src/mesh.rs`: chunk meshing reads the chunk's block slice directly and skips
+  empty air layers above the terrain top.
+- Screenshot capture now waits until the initial meshing backlog is drained.
+
+### Verification
+- GPU confirmed via log: `[gpu] backend=Vulkan name="NVIDIA GeForce RTX 3090"
+  device_type=DiscreteGpu driver="NVIDIA"`; DLSS `EvaluateDltss` active
+  (853x480 -> 1280x720).
+- 2-minute auto-walk stress (`VOXEL_WALK=1`, 1280x720): stable ~330 FPS,
+  chunks=meshes=340-366, RSS flat 466 -> 479 MB, no hang, no stalls.
+- `view_depth1_conv.png`, `view_deep3.png`: deep ocean reads as solid turquoise
+  at depth ~50; no see-through sea. `view_under3.png`: solid seabed/terrain
+  underwater. `view_animals7.png`: cow renders on dry land with sea behind.
+- `view_top1_conv.png`: top-down deep water uniformly turquoise.
+
+### Commands
+- `cargo build --release` (4.5-5 min). Kill `voxelgame.exe` first.
+- Debug env: `VOXEL_DAY=1`, `VOXEL_SCREENSHOT=<file>`, `VOXEL_W`/`VOXEL_H`,
+  `VOXEL_CAM`, `VOXEL_TOPDOWN=<h>`, `VOXEL_DEEP=1`, `VOXEL_UNDER=1`,
+  `VOXEL_ANIMALS=1`, `VOXEL_WALK=1`, `VOXEL_FPS=1`, `VOXEL_LOG=1`.

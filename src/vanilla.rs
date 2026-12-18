@@ -158,6 +158,26 @@ struct CachedChunk {
     proto: ProtoChunk,
     terrain: bool,
     decorated: bool,
+    /// The chunk has been returned to the game at least once.
+    sent: bool,
+    /// Modified by a neighbour's feature spill since it was last returned.
+    dirty: bool,
+    /// Hash of the block array last delivered to the game (to skip resending
+    /// unchanged chunks after a neighbour's decoration pass).
+    delivered_hash: u64,
+}
+
+/// Fast non-cryptographic hash of a block array (FNV-1a style mixing).
+fn hash_blocks(data: &[u8]) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for chunk in data.chunks(8) {
+        let mut buf = [0u8; 8];
+        buf[..chunk.len()].copy_from_slice(chunk);
+        h ^= u64::from_le_bytes(buf);
+        h = h.wrapping_mul(0x100_0000_01b3);
+        h ^= h >> 29;
+    }
+    h
 }
 
 pub struct VanillaWorld {
@@ -196,10 +216,16 @@ impl VanillaWorld {
         })
     }
 
+    /// Number of chunks currently held in the generator cache.
+    pub fn cache_len(&self) -> usize {
+        self.cache.len()
+    }
+
     /// Generate terrain and features for `targets` (chunks the game wants now).
     ///
-    /// Returns block arrays for the requested chunks plus any neighbours that
-    /// were modified by cross-chunk feature writes (listed in `existing`).
+    /// Returns block arrays for the requested chunks plus any neighbours in
+    /// `existing` that were modified by cross-chunk feature writes (so the
+    /// game can remesh them).
     pub fn generate_chunks(
         &mut self,
         targets: &[(i32, i32)],
@@ -213,8 +239,9 @@ impl VanillaWorld {
         // Evict cached chunks far from the area being generated.
         let anchor = targets[0];
         let keep = crate::world::UNLOAD_RADIUS_CHUNKS + 3;
-        self.cache.retain(|&(cx, cz), _| {
-            (cx - anchor.0).abs() <= keep && (cz - anchor.1).abs() <= keep
+        self.cache.retain(|&(cx, cz), e| {
+            // Never evict a chunk that has not been delivered to the game yet.
+            !e.sent || ((cx - anchor.0).abs() <= keep && (cz - anchor.1).abs() <= keep)
         });
 
         let todo: Vec<(i32, i32)> = targets
@@ -224,8 +251,32 @@ impl VanillaWorld {
             .collect();
         if todo.is_empty() {
             for &c in targets {
-                if let Some(entry) = self.cache.get(&c) {
-                    out.insert(c, extract_blocks(&entry.proto));
+                if let Some(entry) = self.cache.get_mut(&c) {
+                    entry.sent = true;
+                    entry.dirty = false;
+                    let data = extract_blocks(&entry.proto);
+                    entry.delivered_hash = hash_blocks(&data);
+                    out.insert(c, data);
+                }
+            }
+            // Existing chunks dirtied by an earlier spill (e.g. queued before
+            // the spill arrived) also need refreshing — but only resend if the
+            // extracted blocks actually changed.
+            let dirty: Vec<(i32, i32)> = self
+                .cache
+                .iter()
+                .filter(|(c, e)| e.sent && e.dirty && existing.contains(c))
+                .map(|(c, _)| *c)
+                .collect();
+            for c in dirty {
+                if let Some(entry) = self.cache.get_mut(&c) {
+                    entry.dirty = false;
+                    let data = extract_blocks(&entry.proto);
+                    let h = hash_blocks(&data);
+                    if h != entry.delivered_hash {
+                        entry.delivered_hash = h;
+                        out.insert(c, data);
+                    }
                 }
             }
             return out;
@@ -289,6 +340,9 @@ impl VanillaWorld {
                         proto: job.chunk,
                         terrain: true,
                         decorated: false,
+                        sent: false,
+                        dirty: false,
+                        delivered_hash: 0,
                     },
                 );
             }
@@ -325,6 +379,10 @@ impl VanillaWorld {
             for (i, mut entry) in taken.into_iter().enumerate() {
                 if i == 4 {
                     entry.decorated = true;
+                } else if existing.contains(&coords9[i]) && entry.sent {
+                    // A neighbour's features may have written into this chunk
+                    // (trees/grass spilling over the border); refresh it.
+                    entry.dirty = true;
                 }
                 let c = coords9[i];
                 if existing.contains(&c) || targets.contains(&c) {
@@ -335,8 +393,18 @@ impl VanillaWorld {
         }
 
         for c in touched {
-            if let Some(entry) = self.cache.get(&c) {
-                out.insert(c, extract_blocks(&entry.proto));
+            if let Some(entry) = self.cache.get_mut(&c) {
+                let was_sent = entry.sent;
+                entry.sent = true;
+                entry.dirty = false;
+                let data = extract_blocks(&entry.proto);
+                let h = hash_blocks(&data);
+                // A previously delivered chunk only needs resending when the
+                // decoration pass actually altered its blocks.
+                if !was_sent || h != entry.delivered_hash {
+                    entry.delivered_hash = h;
+                    out.insert(c, data);
+                }
             }
         }
         out

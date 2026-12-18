@@ -211,12 +211,36 @@ pub fn build_chunk_mesh(world: &World, cx: i32, cz: i32) -> ChunkMesh {
     let base_x = cx * CHUNK_SIZE as i32;
     let base_z = cz * CHUNK_SIZE as i32;
 
-    for lx in 0..CHUNK_SIZE {
-        for y in 0..WORLD_HEIGHT {
-            for lz in 0..CHUNK_SIZE {
+    // Fast path for the chunk's own blocks: read the chunk slice directly
+    // (values outside the chunk fall back to `world.get`). Also find the
+    // highest non-air layer so the empty sky above the terrain is skipped.
+    let own = world.chunk_data(cx, cz);
+    let layer = CHUNK_SIZE * CHUNK_SIZE;
+    let mut max_y = 0usize;
+    if let Some(data) = own {
+        'scan: for y in (0..WORLD_HEIGHT).rev() {
+            let start = y * layer;
+            for &b in &data[start..start + layer] {
+                if b != Block::Air as u8 {
+                    max_y = y;
+                    break 'scan;
+                }
+            }
+        }
+    }
+    let get_own = |lx: usize, y: usize, lz: usize| -> u8 {
+        match own {
+            Some(data) => data[lx + lz * CHUNK_SIZE + y * layer],
+            None => world.get(base_x + lx as i32, y as i32, base_z + lz as i32),
+        }
+    };
+
+    for y in 0..=max_y {
+        for lz in 0..CHUNK_SIZE {
+            for lx in 0..CHUNK_SIZE {
                 let wx = base_x + lx as i32;
                 let wz = base_z + lz as i32;
-                let block = world.get(wx, y as i32, wz);
+                let block = get_own(lx, y, lz);
                 if block == Block::Air as u8 { continue; }
 
                 let block_b = Block::from_u8(block);
