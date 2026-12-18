@@ -976,8 +976,9 @@ pub fn create_resources(
         multisample: wgpu::MultisampleState::default(),
         multiview: None,
     });
-    // Instance buffer sized for a generous HUD (crosshair + 9 slots + borders).
-    let hud_instance_capacity = 256u32;
+    // Instance buffer sized for the HUD: crosshair + hotbar + the bitmap-font
+    // FPS/system-info overlay (each glyph pixel is a small quad, ~2000+ quads).
+    let hud_instance_capacity = 8192u32;
     let hud_instance_buffer = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("hud_instances"),
         size: (hud_instance_capacity as usize * std::mem::size_of::<[f32; 8]>()) as u64,

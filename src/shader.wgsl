@@ -182,6 +182,29 @@ fn underwater_haze_amt(sun: vec3<f32>) -> vec3<f32> {
     return mix(vec3<f32>(0.002, 0.003, 0.003), vec3<f32>(0.074, 0.095, 0.105), sky);
 }
 
+// Tileable water caustic network (after David Hoskins' "Tileable Water
+// Caustic", MIT). Warps an iterated lattice into bright focused filaments —
+// the light-refraction web sunlight leaves on water and underwater surfaces.
+fn caustic_pattern(uv: vec2<f32>, time: f32) -> f32 {
+    let TAU = 6.2831853;
+    let p = fract(uv) * TAU - vec2<f32>(250.0);
+    var i = p;
+    var c = 1.0;
+    let inten = 0.005;
+    for (var n = 0; n < 5; n = n + 1) {
+        let t = time * (1.0 - (3.5 / f32(n + 1)));
+        i = p + vec2<f32>(cos(t - i.x) + sin(t + i.y), sin(t - i.y) + cos(t + i.x));
+        let d = vec2<f32>(
+            p.x / (sin(i.x + t) / inten),
+            p.y / (cos(i.y + t) / inten),
+        );
+        c += 1.0 / max(length(d), 0.00001);
+    }
+    c /= 5.0;
+    c = 1.17 - pow(c, 1.4);
+    return clamp(pow(abs(c), 8.0), 0.0, 1.0);
+}
+
 // ---------------------------------------------------------------------------
 // Aerial perspective (Plume fog.wgsl)
 // ---------------------------------------------------------------------------
@@ -591,7 +614,29 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         color = mix(color, aerial_radiance(rel, sun), ap);
     }
 
-    // Underwater: tint and caustics (kept from the SEUS-style water path).
+    // Underwater sun caustics: focused light filaments refracted through the
+    // rippling sea surface onto submerged terrain, plants and the seabed.
+    // The pattern is offset along the sun direction by the receiver depth, so
+    // it slides across the bottom as the waves move.
+    if (input.world_pos.y < SEA_LEVEL + 0.35) {
+        let sun_p = sun_presence_amt(sun);
+        let day_caustic = daylight_amt(sun) * clear_weather_amt();
+        if (day_caustic > 0.01) {
+            let depth = clamp(SEA_LEVEL - input.world_pos.y, 0.0, 64.0);
+            let refract_offset = sun.xz / max(sun.y, 0.12) * depth;
+            let cuv = (input.world_pos.xz + refract_offset) * 0.085;
+            let ca = caustic_pattern(cuv, camera.time.x * 0.55);
+            let ca2 = caustic_pattern(cuv * 1.9 + vec2<f32>(0.37, 0.71), camera.time.x * 0.41);
+            let caustic = clamp(ca * 0.72 + ca2 * 0.42, 0.0, 1.0);
+            // Deeper water absorbs the focused light faster.
+            let atten = exp(-depth * 0.045) * (0.35 + 0.65 * sun_p);
+            let caustic_tint = vec3<f32>(0.62, 0.95, 1.0);
+            color += (albedo * 0.75 + vec3<f32>(0.12, 0.20, 0.20))
+                * caustic * atten * day_caustic * caustic_tint * 1.9;
+        }
+    }
+
+    // Underwater: tint and haze when the camera is submerged.
     let cam_below_sea = camera.cam_pos.y < SEA_LEVEL + 0.9;
     if (cam_below_sea) {
         let dist = length(rel);

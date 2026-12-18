@@ -1,0 +1,13 @@
+[dlss] trying C:\Users\khong\Documents\Qwen\voxelgame\target\release\_nvngx.dll
+[dlss] loaded library, resolving symbols
+[dlss] loaded NGX runtime from C:\Users\khong\Documents\Qwen\voxelgame\target\release\_nvngx.dll
+[gpu] backend=Vulkan name="NVIDIA GeForce RTX 3090" device_type=DiscreteGpu driver="NVIDIA"
+[dlss] init args: inst=0x1eeacaf4850 phys=0x1eeacd560d0 dev=0x1eeb26f71b0 gipa=0x7ff84cbdebf0 gdpa=0x7ff84cbda140
+[dlss] required device extensions (4): ["VK_NVX_binary_import", "VK_NVX_image_view_handle", "VK_EXT_buffer_device_address", "VK_KHR_push_descriptor"]
+[dlss] calling NVSDK_NGX_VULKAN_Init (core=true)...
+[dlss] using NVSDK_NGX_VULKAN_Init_ProjectID (custom engine)
+[dlss] NVSDK_NGX_VULKAN_Init returned 0x00000001
+[dlss] NGX initialised on Vulkan device
+[dlss] init_vulkan => true
+[dlss] NGX runtime loaded from C:\Windows\System32\DriverStore\FileRepository\nv_dispsi.inf_amd64_671c0a23616db704\_nvngx.dll
+[vanilla] Soulshale terrain generator ready (seed 12345, sea level 63)

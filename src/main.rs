@@ -201,6 +201,20 @@ struct VoxelApp {
     last_status_log: std::time::Instant,
     /// Frames rendered since the last `[status]` line.
     status_frame_count: u32,
+    /// Toggle for the on-screen FPS / system-info report (F3).
+    show_hud_info: bool,
+    /// Prebuilt text lines for the on-screen info report.
+    hud_info_lines: Vec<String>,
+    /// FPS value shown in the on-screen report (updated every ~0.5 s).
+    hud_fps: f32,
+    /// Average frame time in ms shown in the on-screen report.
+    hud_frame_ms: f32,
+    /// Frame counter/timer for the on-screen FPS readout.
+    hud_frames: u32,
+    hud_time: f32,
+    /// Adapter/system details gathered at startup for the info report.
+    gpu_name: String,
+    gpu_backend: String,
 }
 
 /// Current process resident memory in MB (0 if unavailable).
@@ -306,7 +320,70 @@ impl VoxelApp {
             animal_index_count: 0,
             last_status_log: std::time::Instant::now(),
             status_frame_count: 0,
+            show_hud_info: std::env::var("VOXEL_HUD")
+                .map(|v| v != "0")
+                .unwrap_or(true),
+            hud_info_lines: Vec::new(),
+            hud_fps: 0.0,
+            hud_frame_ms: 0.0,
+            hud_frames: 0,
+            hud_time: 0.0,
+            gpu_name: String::new(),
+            gpu_backend: String::new(),
         }
+    }
+
+    /// Build the text lines for the on-screen FPS / system-info report.
+    fn build_hud_info_lines(&mut self) -> Vec<String> {
+        let size = self
+            .window
+            .as_ref()
+            .map(|w| w.inner_size())
+            .unwrap_or(winit::dpi::PhysicalSize::new(0, 0));
+        let chunks = self.world.as_ref().map_or(0, |w| w.chunks.len());
+        let mem_mb = current_rss_mb();
+        let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(0);
+        let gpu = if self.gpu_name.is_empty() {
+            "UNKNOWN".to_string()
+        } else {
+            self.gpu_name.to_uppercase()
+        };
+        let backend = if self.gpu_backend.is_empty() {
+            String::new()
+        } else {
+            format!(" [{}]", self.gpu_backend.to_uppercase())
+        };
+        let dlss_line = if self.dlss.active() {
+            let (rw, rh) = self.dlss.input_size;
+            let (ow, oh) = self.dlss.output_size;
+            format!(
+                "DLSS: {} {}X{} -> {}X{}",
+                format!("{:?}", self.dlss.mode).to_uppercase(),
+                rw, rh, ow, oh
+            )
+        } else {
+            "DLSS: OFF (PLAIN UPSCALE)".to_string()
+        };
+        let os = std::env::consts::OS.to_uppercase();
+        vec![
+            format!(
+                "FPS {}  FRAME {:.1} MS  RES {}X{}",
+                self.hud_fps.round() as i32,
+                self.hud_frame_ms,
+                size.width,
+                size.height
+            ),
+            format!("GPU: {}{}", gpu, backend),
+            dlss_line,
+            format!(
+                "CPU: {} THREADS  MEM: {} MB  OS: {}",
+                threads, mem_mb, os
+            ),
+            format!(
+                "POS: {:.0} {:.0} {:.0}  CHUNKS: {}",
+                self.camera[0], self.camera[1], self.camera[2], chunks
+            ),
+        ]
     }
 
     /// Forward look direction from yaw/pitch.
@@ -741,6 +818,12 @@ impl ApplicationHandler for VoxelApp {
 
         let (device, queue, surface, format, adapter, surface_config) =
             pollster::block_on(renderer::create_device(&window));
+        // Remember the adapter details for the on-screen system-info report.
+        {
+            let info = adapter.get_info();
+            self.gpu_name = info.name.clone();
+            self.gpu_backend = format!("{:?}", info.backend);
+        }
 
         let size = window.inner_size();
         let resources = renderer::create_resources(&device, &queue, format, size.width, size.height);
@@ -1014,6 +1097,19 @@ impl ApplicationHandler for VoxelApp {
                 let dt = (now - self.last_frame).as_secs_f32().min(0.1);
                 self.last_frame = now;
                 self.elapsed += dt;
+                // On-screen FPS / frame-time readout (averaged over ~0.5 s) and
+                // periodic rebuild of the text lines for the info report.
+                self.hud_frames += 1;
+                self.hud_time += dt;
+                if self.hud_time >= 0.5 {
+                    self.hud_fps = self.hud_frames as f32 / self.hud_time.max(0.001);
+                    self.hud_frame_ms = self.hud_time * 1000.0 / self.hud_frames.max(1) as f32;
+                    self.hud_frames = 0;
+                    self.hud_time = 0.0;
+                    if self.show_hud_info {
+                        self.hud_info_lines = self.build_hud_info_lines();
+                    }
+                }
                 // FPS report (VOXEL_FPS=1).
                 if std::env::var("VOXEL_FPS").is_ok() {
                     self.frame_count += 1;
@@ -1147,6 +1243,10 @@ impl VoxelApp {
             KeyCode::Tab => {
                 // Cycle the hotbar page to reach the extended block palette.
                 self.hotbar_page = (self.hotbar_page + 1) % HOTBAR_PAGES.len();
+            }
+            KeyCode::F3 => {
+                // Toggle the on-screen FPS / system-info report.
+                self.show_hud_info = !self.show_hud_info;
             }
             KeyCode::Space => {
                 // Double-tap space toggles flight mode.
@@ -1477,9 +1577,21 @@ impl VoxelApp {
             pass.draw(0..3, 0..1);
         }
 
-        // Pass 3: HUD overlay (crosshair + hotbar) on top of the post output.
+        // Pass 3: HUD overlay (crosshair + hotbar + FPS/system info) on top of the
+        // post output.
         {
-            let instances = build_hud_instances(self.hotbar_index, aspect);
+            let info_lines = if self.show_hud_info {
+                self.hud_info_lines.clone()
+            } else {
+                Vec::new()
+            };
+            let instances = build_hud_instances(
+                self.hotbar_index,
+                aspect,
+                size.width,
+                size.height,
+                &info_lines,
+            );
             let count = instances.len().min(res.hud_instance_capacity as usize) as u32;
             if count > 0 {
                 queue.write_buffer(
@@ -1595,7 +1707,18 @@ impl VoxelApp {
         // Draw the HUD into the screenshot too, so it matches the live window.
         if let Some(res) = &self.resources {
             let aspect = width as f32 / height as f32;
-            let instances = build_hud_instances(self.hotbar_index, aspect);
+            let info_lines = if self.show_hud_info {
+                self.hud_info_lines.clone()
+            } else {
+                Vec::new()
+            };
+            let instances = build_hud_instances(
+                self.hotbar_index,
+                aspect,
+                width,
+                height,
+                &info_lines,
+            );
             let count = instances.len().min(res.hud_instance_capacity as usize) as u32;
             if count > 0 {
                 queue.write_buffer(
@@ -1676,10 +1799,112 @@ impl VoxelApp {
     }
 }
 
-/// Build HUD quad instances: a crosshair at the centre and a hotbar at the
-/// bottom with the selected slot highlighted. Each instance is
+/// 5x7 bitmap font glyphs for the on-screen HUD report (rows of '#'/'/').
+fn glyph_rows(c: char) -> Option<[&'static str; 7]> {
+    let rows: [&'static str; 7] = match c {
+        'A' => [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+        'B' => ["####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."],
+        'C' => [".###.", "#...#", "#....", "#....", "#....", "#...#", ".###."],
+        'D' => ["####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."],
+        'E' => ["#####", "#....", "#....", "####.", "#....", "#....", "#####"],
+        'F' => ["#####", "#....", "#....", "####.", "#....", "#....", "#...."],
+        'G' => [".###.", "#...#", "#....", "#.###", "#...#", "#...#", ".###."],
+        'H' => ["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+        'I' => ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "#####"],
+        'J' => ["..###", "...#.", "...#.", "...#.", "...#.", "#..#.", ".##.."],
+        'K' => ["#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"],
+        'L' => ["#....", "#....", "#....", "#....", "#....", "#....", "#####"],
+        'M' => ["#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"],
+        'N' => ["#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"],
+        'O' => [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+        'P' => ["####.", "#...#", "#...#", "####.", "#....", "#....", "#...."],
+        'Q' => [".###.", "#...#", "#...#", "#...#", "#.#.#", "#..#.", ".##.#"],
+        'R' => ["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"],
+        'S' => [".####", "#....", "#....", ".###.", "....#", "....#", "####."],
+        'T' => ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."],
+        'U' => ["#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+        'V' => ["#...#", "#...#", "#...#", "#...#", "#...#", ".#.#.", "..#.."],
+        'W' => ["#...#", "#...#", "#...#", "#.#.#", "#.#.#", "##.##", "#...#"],
+        'X' => ["#...#", "#...#", ".#.#.", "..#..", ".#.#.", "#...#", "#...#"],
+        'Y' => ["#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."],
+        'Z' => ["#####", "....#", "...#.", "..#..", ".#...", "#....", "#####"],
+        '0' => [".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."],
+        '1' => ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
+        '2' => [".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"],
+        '3' => ["####.", "....#", "....#", ".###.", "....#", "....#", "####."],
+        '4' => ["...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."],
+        '5' => ["#####", "#....", "####.", "....#", "....#", "#...#", ".###."],
+        '6' => [".###.", "#....", "#....", "####.", "#...#", "#...#", ".###."],
+        '7' => ["#####", "....#", "...#.", "..#..", ".#...", ".#...", ".#..."],
+        '8' => [".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."],
+        '9' => [".###.", "#...#", "#...#", ".####", "....#", "....#", ".###."],
+        '.' => [".....", ".....", ".....", ".....", ".....", "..##.", "..##."],
+        ':' => [".....", "..##.", "..##.", ".....", "..##.", "..##.", "....."],
+        '/' => ["....#", "....#", "...#.", "..#..", ".#...", "#....", "#...."],
+        '-' => [".....", ".....", ".....", "#####", ".....", ".....", "....."],
+        '_' => [".....", ".....", ".....", ".....", ".....", ".....", "#####"],
+        '(' => ["...#.", "..#..", ".#...", ".#...", ".#...", "..#..", "...#."],
+        ')' => [".#...", "..#..", "...#.", "...#.", "...#.", "..#..", ".#..."],
+        '[' => [".###.", ".#...", ".#...", ".#...", ".#...", ".#...", ".###."],
+        ']' => [".###.", "...#.", "...#.", "...#.", "...#.", "...#.", ".###."],
+        '+' => [".....", "..#..", "..#..", "#####", "..#..", "..#..", "....."],
+        '%' => ["##..#", "##.#.", "..#..", ".#...", "#..##", "#..##", "....."],
+        '>' => [".#...", "..#..", "...#.", "....#", "...#.", "..#..", ".#..."],
+        '<' => ["...#.", "..#..", ".#...", "#....", ".#...", "..#..", "...#."],
+        '!' => ["..#..", "..#..", "..#..", "..#..", "..#..", ".....", "..#.."],
+        '?' => [".###.", "#...#", "....#", "...#.", "..#..", ".....", "..#.."],
+        ',' => [".....", ".....", ".....", ".....", "..##.", "..##.", ".#..."],
+        '*' => [".....", "#.#.#", ".###.", "#####", ".###.", "#.#.#", "....."],
+        ' ' => [".....", ".....", ".....", ".....", ".....", ".....", "....."],
+        _ => [".....", ".....", ".....", ".....", ".....", ".....", "....."],
+    };
+    Some(rows)
+}
+
+/// Append bitmap-font text quads to a HUD instance list. `x`/`y` are the
+/// top-left corner of the first glyph in NDC (-1..1); `px` is the width of one
+/// glyph pixel in NDC x units (glyph pixels are kept square on screen using
+/// `aspect`). Returns the advance width in NDC x units.
+fn push_hud_text(
+    v: &mut Vec<[f32; 8]>,
+    text: &str,
+    x: f32,
+    y: f32,
+    px: f32,
+    aspect: f32,
+    rgba: [f32; 4],
+) -> f32 {
+    let glyph_w = px * 6.0;
+    let glyph_py = px * aspect;
+    let mut cursor = x;
+    for ch in text.chars() {
+        if let Some(rows) = glyph_rows(ch) {
+            for (r, row) in rows.iter().enumerate() {
+                for (c, cell) in row.bytes().enumerate() {
+                    if cell == b'#' {
+                        let cx = cursor + (c as f32 + 0.5) * px;
+                        let cy = y - (r as f32 + 0.5) * glyph_py;
+                        v.push([cx, cy, px * 0.5, glyph_py * 0.5, rgba[0], rgba[1], rgba[2], rgba[3]]);
+                    }
+                }
+            }
+        }
+        cursor += glyph_w;
+    }
+    cursor - x
+}
+
+/// Build HUD quad instances: a crosshair at the centre, a hotbar at the bottom
+/// with the selected slot highlighted, and (optionally) the on-screen FPS /
+/// system-info report in the top-left corner. Each instance is
 /// [center_x, center_y, half_x, half_y, r, g, b, a] in NDC (-1..1).
-fn build_hud_instances(selected: usize, aspect: f32) -> Vec<[f32; 8]> {
+fn build_hud_instances(
+    selected: usize,
+    aspect: f32,
+    width: u32,
+    height: u32,
+    info_lines: &[String],
+) -> Vec<[f32; 8]> {
     let mut v = Vec::new();
 
     // Crosshair: two thin bars at the centre.
@@ -1707,6 +1932,54 @@ fn build_hud_instances(selected: usize, aspect: f32) -> Vec<[f32; 8]> {
         v.push([cx, y - slot_h, slot_w, bw, bc[0], bc[1], bc[2], bc[3]]);
         v.push([cx - slot_w, y, bw, slot_h, bc[0], bc[1], bc[2], bc[3]]);
         v.push([cx + slot_w, y, bw, slot_h, bc[0], bc[1], bc[2], bc[3]]);
+    }
+
+    // On-screen FPS / system-info report (top-left), with a dark translucent
+    // backdrop panel so it stays readable over bright sky and water.
+    if !info_lines.is_empty() && width > 0 && height > 0 {
+        // Scale the glyph pixels with resolution (2 screen px per glyph pixel at
+        // 720p) so the text stays legible at any window size.
+        let scale = (height as f32 / 360.0).clamp(1.0, 4.0);
+        let px = 2.0 * scale / width as f32;
+        let glyph_py = px * aspect;
+        let line_h = glyph_py * 9.5;
+        let max_cols = info_lines.iter().map(|s| s.chars().count()).max().unwrap_or(0) as f32;
+        let pad = px * 5.0;
+        let left = -1.0 + px * 8.0;
+        let top = 1.0 - glyph_py * 8.0;
+        let panel_w = max_cols * px * 6.0 + pad * 2.0;
+        let panel_h = line_h * info_lines.len() as f32 + pad * 2.0;
+        // Backdrop.
+        v.push([
+            left - pad + panel_w * 0.5,
+            top + pad - panel_h * 0.5,
+            panel_w * 0.5,
+            panel_h * 0.5,
+            0.0,
+            0.0,
+            0.0,
+            0.42,
+        ]);
+        // Accent bar on the left edge.
+        v.push([
+            left - pad + px * 2.0,
+            top + pad - panel_h * 0.5,
+            px * 1.5,
+            panel_h * 0.5,
+            0.35,
+            0.85,
+            1.0,
+            0.85,
+        ]);
+        for (i, line) in info_lines.iter().enumerate() {
+            let y = top - i as f32 * line_h;
+            let rgba = if i == 0 {
+                [0.55, 0.95, 1.0, 0.98]
+            } else {
+                [0.95, 0.97, 1.0, 0.95]
+            };
+            push_hud_text(&mut v, line, left, y, px, aspect, rgba);
+        }
     }
 
     v

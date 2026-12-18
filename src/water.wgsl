@@ -112,6 +112,30 @@ fn overworld_sky_dome(direction: vec3<f32>, halo: f32, sun: vec3<f32>) -> vec3<f
     return mix(mix(night, overcast_night, storm), day * twilight_daylight_amt(sun), daylight_amt(sun));
 }
 
+// Tileable water caustic network (after David Hoskins' "Tileable Water
+// Caustic", MIT). Warped iterated lattice producing sharp focused light
+// filaments — the bright refraction web visible on a rippling sunlit surface
+// and cast onto the sea floor.
+fn caustic_pattern(uv: vec2<f32>, time: f32) -> f32 {
+    let TAU = 6.2831853;
+    let p = fract(uv) * TAU - vec2<f32>(250.0);
+    var i = p;
+    var c = 1.0;
+    let inten = 0.005;
+    for (var n = 0; n < 5; n = n + 1) {
+        let t = time * (1.0 - (3.5 / f32(n + 1)));
+        i = p + vec2<f32>(cos(t - i.x) + sin(t + i.y), sin(t - i.y) + cos(t + i.x));
+        let d = vec2<f32>(
+            p.x / (sin(i.x + t) / inten),
+            p.y / (cos(i.y + t) / inten),
+        );
+        c += 1.0 / max(length(d), 0.00001);
+    }
+    c /= 5.0;
+    c = 1.17 - pow(c, 1.4);
+    return clamp(pow(abs(c), 8.0), 0.0, 1.0);
+}
+
 // ---- Plume wave normal (water-normal.png) -----------------------------------
 fn water_normal_slope(uv: vec2<f32>) -> vec2<f32> {
     let normal = textureSampleLevel(water_normal, water_normal_sampler, uv, 0.0).xyz * 2.0 - 1.0;
@@ -273,7 +297,7 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         thickness = water_column(behind_rel, rel, geometric);
         let flat_ray = refract(-view, geometric, WATER_AIR_IOR_RATIO);
         let wave_ray = refract(-view, normal, WATER_AIR_IOR_RATIO);
-        let refracted_uv_guess = original_uv + vec2<f32>(wave_ray.x - flat_ray.x, -(wave_ray.y - flat_ray.y)) * 0.07
+        let refracted_uv_guess = original_uv + vec2<f32>(wave_ray.x - flat_ray.x, -(wave_ray.y - flat_ray.y)) * 0.11
             * smoothstep(0.0, 3.0, thickness) * screen_fade;
         let candidate = vec2<i32>(clamp(refracted_uv_guess * camera.screen.xy, vec2<f32>(0.0), camera.screen.xy - 1.0));
         let refracted_depth = textureLoad(scene_depth, candidate, 0);
@@ -286,7 +310,29 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         }
     }
     let refr_texel = vec2<i32>(clamp(refracted_uv * camera.screen.xy, vec2<f32>(0.0), camera.screen.xy - 1.0));
-    let background = textureLoad(scene_color, refr_texel, 0).rgb;
+    var background = textureLoad(scene_color, refr_texel, 0).rgb;
+
+    // Focused sunlight refracted through the waves: a caustic web that both
+    // catches the surface highlights and, projected down onto the seabed,
+    // creates the moving light network of shallow clear water.
+    let surf_c1 = caustic_pattern(p.xz * 0.085, camera.time.x * 0.55);
+    let surf_c2 = caustic_pattern(p.xz * 0.16 + vec2<f32>(0.31, 0.67), camera.time.x * 0.47);
+    let surface_caustic = clamp(surf_c1 * 0.8 + surf_c2 * 0.42, 0.0, 1.0);
+    // Project the same pattern onto the submerged bed along the sun ray and
+    // tint the refracted background where the focused filaments land.
+    if (thickness > 0.05 && depth > 0.0 && depth < 1.0) {
+        let sun_p = sun_presence_amt(sun);
+        let day_caustic = day * clear * (0.25 + 0.75 * sun_p);
+        let depth_b = clamp(thickness, 0.0, 64.0);
+        let refract_offset = sun.xz / max(sun.y, 0.12) * depth_b;
+        let cuv = (p.xz + refract_offset) * 0.085;
+        let bed_c1 = caustic_pattern(cuv, camera.time.x * 0.55);
+        let bed_c2 = caustic_pattern(cuv * 1.9 + vec2<f32>(0.37, 0.71), camera.time.x * 0.41);
+        let bed_caustic = clamp(bed_c1 * 0.72 + bed_c2 * 0.42, 0.0, 1.0);
+        let bed_atten = exp(-depth_b * 0.04);
+        background += background * bed_caustic * bed_atten * day_caustic * 0.9
+            + vec3<f32>(0.10, 0.20, 0.19) * bed_caustic * bed_atten * day_caustic * 0.6;
+    }
 
     // --- Plume depth absorption + aquatic scatter ---
     let absorption = max(1.0 / WATER_CLARITY - 0.25, 0.0);
@@ -328,6 +374,15 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let light_colour = mix(moonlight, sun_colour(sun), sun_presence_amt(sun));
     colour += light_colour * glint * clear * sky_access * max(dot(normal, select(moon_direction(), sun, sun.y >= 0.0)), 0.0)
         * water_shadow;
+
+    // Caustic surface light web: the focused refraction cells catch direct sun
+    // as bright, animated filaments on the water surface (faded at grazing
+    // angles and far distances so it reads as sparkling refraction, not noise).
+    let caustic_vis = sky_access * clear * dist_fade
+        * smoothstep(0.04, 0.35, facing) * (0.35 + 0.65 * sun_presence_amt(sun));
+    let caustic_light = mix(vec3<f32>(0.80, 0.92, 1.0), sun_colour(sun), 0.55);
+    colour += caustic_light * surface_caustic * caustic_vis * water_shadow * 0.9
+        * (0.35 + 0.65 * day);
 
     // Underwater camera: muted blue haze.
     if (camera.cam_pos.y < SEA_LEVEL + 0.9) {
