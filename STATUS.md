@@ -523,3 +523,33 @@ Branch: working tree is **uncommitted** in `C:\Users\khong\Documents\Qwen\voxelg
 - Debug env: `VOXEL_DAY=1`, `VOXEL_SCREENSHOT=<file>`, `VOXEL_W`/`VOXEL_H`,
   `VOXEL_CAM`, `VOXEL_TOPDOWN=<h>`, `VOXEL_DEEP=1`, `VOXEL_UNDER=1`,
   `VOXEL_ANIMALS=1`, `VOXEL_WALK=1`, `VOXEL_FPS=1`, `VOXEL_LOG=1`.
+
+## 2026-12-18 (night) — On-screen FPS/system report + water caustics
+
+### On-screen FPS / system-info report
+- `src/main.rs`: bitmap-font (5x7 glyph) text overlay drawn through the HUD
+  pipeline in the top-left corner, toggled with **F3** (default on;
+  `VOXEL_HUD=0` disables at launch). Shows FPS, frame time in ms, resolution,
+  GPU name + backend (from the wgpu adapter), DLSS state (`QUALITY
+  853x480 -> 1280x720` or off), CPU thread count, process RSS, OS, and player
+  position / loaded chunk count.
+- `src/main.rs`: FPS/frame-time averaged over 0.5 s and refreshed every 0.5 s;
+  info lines rebuilt from live state (adapter, `current_rss_mb()`, chunks).
+- `src/renderer.rs`: HUD instance buffer capacity raised 256 -> 8192 to fit the
+  text glyph quads.
+- Rendered in both the live HUD pass and the screenshot HUD pass.
+
+### Water caustics (surface + underwater)
+- `src/shader.wgsl`: David Hoskins-style tileable caustic network
+  (`caustic_pattern`) blended through a rotated 3-layer `caustic_web` to remove
+  tiling repeat. Applied to submerged geometry (`world_pos.y < SEA_LEVEL+0.35`),
+  offset along the sun direction by depth so the caustic filaments slide across
+  the seabed; attenuated with depth and scaled by daylight/sun presence.
+- `src/water.wgsl`: caustic web on the water surface (sparkling refraction
+  filaments, faded at grazing angles/distance) and projected onto the refracted
+  seabed behind the surface (tinted background where the focused filaments
+  land). Refraction offset increased 0.07 -> 0.11 for stronger light bending.
+- Verified `view_caustic_top3.png` (top-down caustic web, no tiling),
+  `view_caustic_deep3.png` (surface refraction filaments),
+  `view_caustic_under3.png` (underwater seabed caustics), `view_hud3.png`
+  (on-screen report).

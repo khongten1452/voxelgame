@@ -205,6 +205,20 @@ fn caustic_pattern(uv: vec2<f32>, time: f32) -> f32 {
     return clamp(pow(abs(c), 8.0), 0.0, 1.0);
 }
 
+// Break up the repeat of the tileable pattern: blend three rotated,
+// incommensurately scaled layers with different time phases so the caustic
+// web never shows an obvious grid.
+fn caustic_web(uv: vec2<f32>, time: f32) -> f32 {
+    let a = caustic_pattern(uv, time);
+    let uvb = vec2<f32>(uv.x * 0.80 - uv.y * 0.60, uv.x * 0.60 + uv.y * 0.80) * 1.37
+        + vec2<f32>(11.3, 7.7);
+    let b = caustic_pattern(uvb, time * 0.83 + 0.37);
+    let uvc = vec2<f32>(uv.x * 0.60 + uv.y * 0.80, -uv.x * 0.80 + uv.y * 0.60) * 0.71
+        + vec2<f32>(3.1, 19.4);
+    let c = caustic_pattern(uvc, time * 1.17 + 0.61);
+    return clamp(a * 0.62 + b * 0.52 + c * 0.44, 0.0, 1.0);
+}
+
 // ---------------------------------------------------------------------------
 // Aerial perspective (Plume fog.wgsl)
 // ---------------------------------------------------------------------------
@@ -624,15 +638,13 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         if (day_caustic > 0.01) {
             let depth = clamp(SEA_LEVEL - input.world_pos.y, 0.0, 64.0);
             let refract_offset = sun.xz / max(sun.y, 0.12) * depth;
-            let cuv = (input.world_pos.xz + refract_offset) * 0.13;
-            let ca = caustic_pattern(cuv, camera.time.x * 0.55);
-            let ca2 = caustic_pattern(cuv * 1.7 + vec2<f32>(0.37, 0.71), camera.time.x * 0.41);
-            let caustic = clamp(ca * 0.78 + ca2 * 0.42, 0.0, 1.0);
+            let cuv = (input.world_pos.xz + refract_offset) * 0.10;
+            let caustic = caustic_web(cuv, camera.time.x * 0.55);
             // Deeper water absorbs the focused light faster.
             let atten = exp(-depth * 0.028) * (0.35 + 0.65 * sun_p);
             let caustic_tint = vec3<f32>(0.62, 0.95, 1.0);
             color += (albedo * 0.85 + vec3<f32>(0.16, 0.26, 0.26))
-                * caustic * atten * day_caustic * caustic_tint * 2.6;
+                * caustic * atten * day_caustic * caustic_tint * 2.4;
         }
     }
 
