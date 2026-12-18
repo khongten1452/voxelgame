@@ -2,7 +2,7 @@
 [dlss] loaded library, resolving symbols
 [dlss] loaded NGX runtime from C:\Users\khong\Documents\Qwen\voxelgame\target\release\_nvngx.dll
 [gpu] backend=Vulkan name="NVIDIA GeForce RTX 3090" device_type=DiscreteGpu driver="NVIDIA"
-[dlss] init args: inst=0x1ee3713b7a0 phys=0x1ee37320ca0 dev=0x1ee3e0d6070 gipa=0x7ff84cbdebf0 gdpa=0x7ff84cbda140
+[dlss] init args: inst=0x1bfaa9a6aa0 phys=0x1bfaab92e50 dev=0x1bfb17db6a0 gipa=0x7ff84cbdebf0 gdpa=0x7ff84cbda140
 [dlss] required device extensions (4): ["VK_NVX_binary_import", "VK_NVX_image_view_handle", "VK_EXT_buffer_device_address", "VK_KHR_push_descriptor"]
 [dlss] calling NVSDK_NGX_VULKAN_Init (core=true)...
 [dlss] using NVSDK_NGX_VULKAN_Init_ProjectID (custom engine)
@@ -11,11 +11,11 @@
 [dlss] init_vulkan => true
 [dlss] NGX runtime loaded from C:\Windows\System32\DriverStore\FileRepository\nv_dispsi.inf_amd64_671c0a23616db704\_nvngx.dll
 [vanilla] Soulshale terrain generator ready (seed 12345, sea level 63)
-[1797609177.713] [boot] initial worldgen: 289 chunks ready in 5667 ms
+[1797610441.910] [boot] initial worldgen: 289 chunks ready in 5471 ms
 [spawn] land candidate [44.5, 129.62, -100.5] yaw 0 score 145 (land 253, flat 23)
-[1797609177.807] [spawn] pos [44.5, 129.62, -100.5] pitch -0.18 yaw 0
-[spawn] DEEP override -> [-9.5, 129.0, 41.5] depth 50
+[1797610442.008] [spawn] pos [44.5, 129.62, -100.5] pitch -0.18 yaw 0
+[spawn] TOPDOWN override -> [-9.5, 166.0, 41.5] depth 50
 [herd] spawned 0 animals
-[1797609180.087] [boot] initial meshing done in 2251 ms (289 chunks)
+[1797610444.506] [boot] initial meshing done in 2466 ms (289 chunks)
 [dlss] DLSS feature created (853x480 -> 1280x720)
 screenshot written to shot.png

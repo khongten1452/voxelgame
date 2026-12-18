@@ -581,3 +581,17 @@ Branch: working tree is **uncommitted** in `C:\Users\khong\Documents\Qwen\voxelg
 - Verified iew_caustic_under7.png (sparse white caustic filaments on the
   seabed) and iew_caustic_deep7.png (subtle sparse surface filaments on a
   clean turquoise surface).
+
+### Caustic sun-facing suppression
+- User feedback: under mountain shadow the caustics look decent, but where
+  direct sun hits water surface or seabed they are still too strong/messy.
+- src/shader.wgsl / src/water.wgsl: caustic_web now thins filaments
+  (pow(max(a, b * 0.62), 1.35)) so two layers no longer form a double mesh;
+  submerged caustics scale by receiver sun visibility (sun_scale =
+  mix(1.0, 0.30, sunlit)); seabed projection scales by shadow_visible(p, sun)
+  (mix(1.0, 0.30, ...)); surface caustic sparkle scales by water shadow
+  (mix(1.0, 0.28, water_shadow)). Full strength is retained in shadow where
+  it read well before, sharply reduced on directly sunlit water.
+- Verified iew_caustic_under9.png, iew_caustic_deep9.png,
+  iew_caustic_top9.png: clean turquoise surface with faint sparkle in direct
+  sun, readable filaments in shadow.

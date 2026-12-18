@@ -215,7 +215,9 @@ fn caustic_web(uv: vec2<f32>, time: f32) -> f32 {
     let uvb = vec2<f32>(uv.x * 0.80 - uv.y * 0.60, uv.x * 0.60 + uv.y * 0.80) * 1.37
         + vec2<f32>(11.3, 7.7);
     let b = caustic_pattern(uvb, time * 0.83 + 0.37);
-    return max(a, b * 0.78);
+    // Thin the filaments out (pow > 1) and let the second layer only fill in
+    // gaps, so directly sunlit water stays clean instead of a double mesh.
+    return clamp(pow(max(a, b * 0.62), 1.35), 0.0, 1.0);
 }
 
 // ---------------------------------------------------------------------------
@@ -650,8 +652,14 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
             // Sunlight focused through the surface is white: keep the caustic
             // filaments near-neutral, independent of the sun hue and block colour.
             let caustic_tint = vec3<f32>(1.0, 0.99, 0.96);
-            color += (vec3<f32>(0.55) + albedo * 0.45)
-                * caustic * atten * day_caustic * caustic_tint * 3.2;
+            // Direct sunlight already lifts the terrain bright, so the additive
+            // caustic quickly reads as white noise. In the mountain shadow there
+            // is little competing light, so keep the full (decent) strength there
+            // and back off sharply where the sun hits the receiver directly.
+            let sunlit = shadow_visibility(input.world_pos, input.normal, sun);
+            let sun_scale = mix(1.0, 0.30, sunlit);
+            color += (vec3<f32>(0.50) + albedo * 0.35)
+                * caustic * atten * day_caustic * caustic_tint * 3.2 * sun_scale;
         }
     }
 

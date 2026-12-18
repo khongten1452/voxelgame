@@ -145,7 +145,9 @@ fn caustic_web(uv: vec2<f32>, time: f32) -> f32 {
     let uvb = vec2<f32>(uv.x * 0.80 - uv.y * 0.60, uv.x * 0.60 + uv.y * 0.80) * 1.37
         + vec2<f32>(11.3, 7.7);
     let b = caustic_pattern(uvb, time * 0.83 + 0.37);
-    return max(a, b * 0.78);
+    // Thin the filaments out (pow > 1) and let the second layer only fill in
+    // gaps, so directly sunlit water stays clean instead of a double mesh.
+    return clamp(pow(max(a, b * 0.62), 1.35), 0.0, 1.0);
 }
 
 // ---- Plume wave normal (water-normal.png) -----------------------------------
@@ -338,10 +340,13 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         let cuv = (p.xz + refract_offset) * 0.055;
         let bed_caustic = caustic_web(cuv, camera.time.x * 0.55);
         let bed_atten = exp(-depth_b * 0.026);
-        // White focused sunlight on the seabed, kept restrained so the
-        // turquoise water body stays clean.
-        background += background * bed_caustic * bed_atten * day_caustic * 0.22
-            + vec3<f32>(0.46, 0.46, 0.44) * bed_caustic * bed_atten * day_caustic * 0.70;
+        // White focused sunlight on the seabed. Direct sun already brightens the
+        // water body, so back the projection off there and keep the full
+        // strength under the mountain shadow.
+        let bed_shadow = shadow_visible(p, sun);
+        let bed_sun_scale = mix(1.0, 0.30, bed_shadow);
+        background += background * bed_caustic * bed_atten * day_caustic * 0.22 * bed_sun_scale
+            + vec3<f32>(0.46, 0.46, 0.44) * bed_caustic * bed_atten * day_caustic * 0.70 * bed_sun_scale;
     }
 
     // --- Plume depth absorption + aquatic scatter ---
@@ -391,8 +396,11 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let caustic_vis = sky_access * clear * dist_fade
         * smoothstep(0.02, 0.30, facing) * (0.35 + 0.65 * sun_presence_amt(sun));
     let caustic_light = mix(vec3<f32>(0.92, 0.95, 0.98), sun_colour(sun), 0.45);
-    colour += caustic_light * surface_caustic * caustic_vis * water_shadow * 0.30
-        * (0.35 + 0.65 * day);
+    // Direct sun already washes the surface bright; keep the full sparkle in
+    // the mountain shadow and back it off on directly sunlit water.
+    let surf_sun_scale = mix(1.0, 0.28, water_shadow);
+    colour += caustic_light * surface_caustic * caustic_vis * water_shadow * 0.18
+        * (0.35 + 0.65 * day) * surf_sun_scale;
 
     // Underwater camera: neutral grey-teal haze (keeps white caustics white).
     if (camera.cam_pos.y < SEA_LEVEL + 0.9) {
