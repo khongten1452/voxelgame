@@ -58,6 +58,55 @@ fn tile_for(block: u8, up: bool, down: bool) -> u32 {
         x if x == Block::Poppy as u8 => textures::TILE_POPPY,
         x if x == Block::Cornflower as u8 => textures::TILE_CORNFLOWER,
         x if x == Block::Water as u8 => textures::TILE_STONE,
+        // Extended palette.
+        x if x == Block::Snow as u8 => textures::TILE_SNOW,
+        x if x == Block::Ice as u8 => textures::TILE_ICE,
+        x if x == Block::Sandstone as u8 => {
+            if up || down { textures::TILE_SANDSTONE_TOP } else { textures::TILE_SANDSTONE }
+        }
+        x if x == Block::Gravel as u8 => textures::TILE_GRAVEL,
+        x if x == Block::Clay as u8 => textures::TILE_CLAY,
+        x if x == Block::MossBlock as u8 => textures::TILE_MOSS_BLOCK,
+        x if x == Block::MossyCobblestone as u8 => textures::TILE_MOSSY_COBBLESTONE,
+        x if x == Block::StoneBricks as u8 => textures::TILE_STONE_BRICKS,
+        x if x == Block::Obsidian as u8 => textures::TILE_OBSIDIAN,
+        x if x == Block::Deepslate as u8 => textures::TILE_DEEPSLATE,
+        x if x == Block::Bricks as u8 => textures::TILE_BRICKS,
+        x if x == Block::BirchWood as u8 => {
+            if up || down { textures::TILE_BIRCH_WOOD_TOP } else { textures::TILE_BIRCH_WOOD_SIDE }
+        }
+        x if x == Block::BirchLeaves as u8 => textures::TILE_BIRCH_LEAVES,
+        x if x == Block::SpruceWood as u8 => {
+            if up || down { textures::TILE_SPRUCE_WOOD_TOP } else { textures::TILE_SPRUCE_WOOD_SIDE }
+        }
+        x if x == Block::SpruceLeaves as u8 => textures::TILE_SPRUCE_LEAVES,
+        x if x == Block::Pumpkin as u8 => {
+            if up || down { textures::TILE_PUMPKIN_TOP } else { textures::TILE_PUMPKIN_SIDE }
+        }
+        x if x == Block::Hay as u8 => {
+            if up || down { textures::TILE_HAY_TOP } else { textures::TILE_HAY_SIDE }
+        }
+        x if x == Block::Bookshelf as u8 => {
+            if up || down { textures::TILE_PLANKS } else { textures::TILE_BOOKSHELF }
+        }
+        // Plants.
+        x if x == Block::Seagrass as u8 => textures::TILE_SEAGRASS,
+        x if x == Block::Kelp as u8 => textures::TILE_KELP,
+        x if x == Block::LilyPad as u8 => textures::TILE_LILY_PAD,
+        x if x == Block::Fern as u8 => textures::TILE_FERN,
+        x if x == Block::DeadBush as u8 => textures::TILE_DEAD_BUSH,
+        x if x == Block::OxeyeDaisy as u8 => textures::TILE_OXEYE_DAISY,
+        x if x == Block::Allium as u8 => textures::TILE_ALLIUM,
+        x if x == Block::AzureBluet as u8 => textures::TILE_AZURE_BLUET,
+        x if x == Block::LilyOfTheValley as u8 => textures::TILE_LILY_OF_THE_VALLEY,
+        x if x == Block::RedTulip as u8 => textures::TILE_RED_TULIP,
+        x if x == Block::OrangeTulip as u8 => textures::TILE_ORANGE_TULIP,
+        x if x == Block::WhiteTulip as u8 => textures::TILE_WHITE_TULIP,
+        x if x == Block::PinkTulip as u8 => textures::TILE_PINK_TULIP,
+        x if x == Block::BlueOrchid as u8 => textures::TILE_BLUE_ORCHID,
+        x if x == Block::RedMushroom as u8 => textures::TILE_RED_MUSHROOM,
+        x if x == Block::BrownMushroom as u8 => textures::TILE_BROWN_MUSHROOM,
+        x if x == Block::SugarCane as u8 => textures::TILE_SUGAR_CANE,
         _ => textures::TILE_STONE,
     }
 }
@@ -172,13 +221,17 @@ pub fn build_chunk_mesh(world: &World, cx: i32, cz: i32) -> ChunkMesh {
 
                 let block_b = Block::from_u8(block);
                 let is_water = block_b == Block::Water;
-                let is_cutout = block_b == Block::Leaves || block_b == Block::Glass;
+                let is_cutout = block_b.is_leaves() || block_b == Block::Glass;
 
                 // Plants render as two crossed billboard quads (an X shape), not
                 // as a cube. They go in the transparent/cutout pass so their
                 // alpha-tested texture shows the grass/flower silhouette.
                 if block_b.is_plant() {
                     emit_plant(&mut transparent, wx, y as i32, wz, block);
+                    continue;
+                }
+                if block_b.is_water_plant() {
+                    emit_lily_pad(&mut transparent, wx, y as i32, wz, block);
                     continue;
                 }
 
@@ -252,35 +305,59 @@ pub fn build_chunk_mesh(world: &World, cx: i32, cz: i32) -> ChunkMesh {
     ChunkMesh { opaque, water, transparent }
 }
 
-/// Emit a plant as two crossed billboard quads (an X shape) filling the block
-/// volume. The texture is alpha-tested in the shader so only the grass/flower
-/// silhouette shows. Plants are lit as if facing up (they're foliage), so they
-/// get the bright ambient/sun of a top surface.
+/// Deterministic per-position hash used to vary plant placement/rotation.
+fn plant_hash(x: i32, y: i32, z: i32) -> u32 {
+    let mut h = (x as u32).wrapping_mul(0x9E37_79B9)
+        ^ (z as u32).wrapping_mul(0x85EB_CA6B)
+        ^ (y as u32).wrapping_mul(0xC2B2_AE35);
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x2C1B_3C6D);
+    h ^= h >> 12;
+    h
+}
+
+/// Emit a plant as two crossed billboard quads (an X shape). The texture is
+/// alpha-tested in the shader so only the grass/flower silhouette shows.
+/// Plants are lit as if facing up (they're foliage), so they get the bright
+/// ambient/sun of a top surface. Each plant gets a slight random rotation and
+/// inset (like Minecraft's `LilyPad`-style plant models) so a field of grass
+/// doesn't read as a repeating lattice of identical X planes.
 fn emit_plant(mesh: &mut MeshBuffers, wx: i32, y: i32, wz: i32, block: u8) {
     let tile = tile_for(block, true, false);
     let [u0, v0, u1, v1] = textures::tile_uv(tile);
-    let x = wx as f32;
-    let yy = y as f32;
-    let z = wz as f32;
-    // Two diagonal planes crossing through the block centre. Each plane spans
-    // the full block height so tall grass reads as tall.
-    let planes: [([f32; 3], [f32; 3]); 2] = [
-        // Plane along the (x,z) diagonal.
-        ([x, yy, z], [x + 1.0, yy, z + 1.0]),
-        // Plane along the anti-diagonal.
-        ([x + 1.0, yy, z], [x, yy, z + 1.0]),
-    ];
-    for (a, b) in planes.iter() {
+    let block_b = Block::from_u8(block);
+    let h = plant_hash(wx, y, wz);
+    // Slight random inset and yaw so the field looks organic.
+    let inset = 0.06 + ((h & 7) as f32) * 0.012;
+    let angle = ((h >> 8) & 255) as f32 / 255.0 * std::f32::consts::PI;
+    let cx = wx as f32 + 0.5;
+    let cz = wz as f32 + 0.5;
+    let half = 0.5 - inset;
+    // A tall plant's texture needs to reach near the top of the block; a
+    // short flower/mushroom sits lower so it reads as delicate ground cover.
+    let height = match block_b {
+        Block::SugarCane | Block::Kelp => 1.0,
+        Block::TallGrass | Block::Fern | Block::Seagrass => 0.95,
+        Block::DeadBush => 0.8,
+        Block::RedMushroom | Block::BrownMushroom => 0.55,
+        _ => 0.85,
+    };
+    let y0 = y as f32;
+    // Two planes rotated around the vertical axis through the block centre.
+    for k in 0..2 {
+        let a = angle + if k == 0 { 0.0 } else { std::f32::consts::FRAC_PI_2 };
+        let (sa, ca) = a.sin_cos();
+        // Direction along the plane, and its half width.
+        let dx = ca * half;
+        let dz = sa * half;
+        let p0 = [cx - dx, y0, cz - dz];
+        let p1 = [cx + dx, y0, cz + dz];
         let vi = mesh.vertices.len() as u32;
-        // Height: grass/flower billboards are slightly shorter than a full block
-        // so they read as ground cover, not walls of spikes.
-        let hgt = 0.9;
-        // Quad: bottom-left, bottom-right, top-right, top-left of the plane.
         let corners = [
-            ([a[0], a[1], a[2]], [u0, v1]),
-            ([b[0], b[1], b[2]], [u1, v1]),
-            ([b[0], b[1] + hgt, b[2]], [u1, v0]),
-            ([a[0], a[1] + hgt, a[2]], [u0, v0]),
+            (p0, [u0, v1]),
+            (p1, [u1, v1]),
+            ([p1[0], y0 + height, p1[2]], [u1, v0]),
+            ([p0[0], y0 + height, p0[2]], [u0, v0]),
         ];
         for (pos, uv) in corners.iter() {
             mesh.vertices.push(Vertex {
@@ -295,6 +372,34 @@ fn emit_plant(mesh: &mut MeshBuffers, wx: i32, y: i32, wz: i32, block: u8) {
         }
         mesh.indices.extend_from_slice(&[vi, vi + 1, vi + 2, vi, vi + 2, vi + 3]);
     }
+}
+
+/// Lily pads float flat on the water surface: a single horizontal quad just
+/// above the water plane, alpha-tested in the shader.
+fn emit_lily_pad(mesh: &mut MeshBuffers, wx: i32, y: i32, wz: i32, block: u8) {
+    let tile = tile_for(block, true, false);
+    let [u0, v0, u1, v1] = textures::tile_uv(tile);
+    let x = wx as f32;
+    let z = wz as f32;
+    // Water surface sits a little below the block top (see emit_water_grid).
+    let yy = y as f32 + 0.92;
+    let vi = mesh.vertices.len() as u32;
+    let corners = [
+        ([x, yy, z], [u0, v1]),
+        ([x + 1.0, yy, z], [u1, v1]),
+        ([x + 1.0, yy, z + 1.0], [u1, v0]),
+        ([x, yy, z + 1.0], [u0, v0]),
+    ];
+    for (pos, uv) in corners.iter() {
+        mesh.vertices.push(Vertex {
+            pos: *pos,
+            normal: [0.0, 1.0, 0.0],
+            uv: *uv,
+            block_type: block as f32,
+            ao: 1.0,
+        });
+    }
+    mesh.indices.extend_from_slice(&[vi, vi + 1, vi + 2, vi, vi + 2, vi + 3]);
 }
 
 /// Emit a subdivided grid for the top face of a water block.

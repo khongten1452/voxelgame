@@ -77,30 +77,70 @@ fn map_block(name: &str) -> Block {
         "water" | "bubble_column" => Block::Water,
         "bedrock" => Block::Bedrock,
         "grass_block" => Block::Grass,
-        "dirt" | "coarse_dirt" | "podzol" | "rooted_dirt" | "mud" | "mycelium" | "packed_mud"
-        | "moss_block" | "clay" => Block::Dirt,
-        "sand" | "red_sand" | "gravel" | "suspicious_sand" | "suspicious_gravel" => Block::Sand,
-        "stone" | "granite" | "diorite" | "andesite" | "deepslate" | "tuff" | "calcite"
-        | "basalt" | "smooth_basalt" | "dripstone_block" | "pointed_dripstone"
-        | "cobbled_deepslate" | "lava" | "magma_block" => Block::Stone,
-        "sandstone" | "red_sandstone" | "smooth_sandstone" => Block::Sand,
-        "snow_block" | "snow" | "powder_snow" => Block::Grass,
-        "cobblestone" | "mossy_cobblestone" => Block::Cobblestone,
-        "glass" | "tinted_glass" | "ice" | "packed_ice" | "blue_ice" => Block::Glass,
+        "dirt" | "coarse_dirt" | "podzol" | "rooted_dirt" | "mud" | "mycelium" | "packed_mud" => {
+            Block::Dirt
+        }
+        "moss_block" => Block::MossBlock,
+        "clay" => Block::Clay,
+        "sand" | "red_sand" | "suspicious_sand" => Block::Sand,
+        "gravel" | "suspicious_gravel" => Block::Gravel,
+        "stone" | "granite" | "diorite" | "andesite" | "tuff" | "calcite" | "basalt"
+        | "smooth_basalt" | "dripstone_block" | "pointed_dripstone" | "lava" | "magma_block" => {
+            Block::Stone
+        }
+        "deepslate" | "cobbled_deepslate" => Block::Deepslate,
+        "sandstone" | "smooth_sandstone" => Block::Sandstone,
+        "red_sandstone" => Block::Sand,
+        "snow_block" | "snow" | "powder_snow" => Block::Snow,
+        "ice" | "packed_ice" | "blue_ice" | "frosted_ice" => Block::Ice,
+        "cobblestone" => Block::Cobblestone,
+        "mossy_cobblestone" => Block::MossyCobblestone,
+        "stone_bricks" | "mossy_stone_bricks" | "cracked_stone_bricks"
+        | "chiseled_stone_bricks" => Block::StoneBricks,
+        "obsidian" | "crying_obsidian" => Block::Obsidian,
+        "bricks" => Block::Bricks,
+        "glass" | "tinted_glass" | "glass_pane" => Block::Glass,
+        "pumpkin" | "carved_pumpkin" | "jack_o_lantern" => Block::Pumpkin,
+        "hay_block" => Block::Hay,
+        "bookshelf" => Block::Bookshelf,
         "dandelion" => Block::Dandelion,
-        "poppy" | "red_tulip" | "orange_tulip" | "white_tulip" | "pink_tulip" | "oxeye_daisy"
-        | "allium" | "azure_bluet" | "lily_of_the_valley" | "torchflower" | "sunflower"
-        | "lilac" | "rose_bush" | "peony" | "wildflowers" => Block::Poppy,
-        "cornflower" | "blue_orchid" | "pitcher_plant" => Block::Cornflower,
-        "short_grass" | "grass" | "tall_grass" | "fern" | "large_fern" | "dead_bush"
-        | "sweet_berry_bush" | "seagrass" | "tall_seagrass" | "kelp" | "kelp_plant"
-        | "sugar_cane" | "bush" | "firefly_bush" => Block::TallGrass,
+        "poppy" => Block::Poppy,
+        "blue_orchid" => Block::BlueOrchid,
+        "allium" => Block::Allium,
+        "azure_bluet" => Block::AzureBluet,
+        "red_tulip" => Block::RedTulip,
+        "orange_tulip" => Block::OrangeTulip,
+        "white_tulip" => Block::WhiteTulip,
+        "pink_tulip" => Block::PinkTulip,
+        "oxeye_daisy" => Block::OxeyeDaisy,
+        "cornflower" => Block::Cornflower,
+        "lily_of_the_valley" => Block::LilyOfTheValley,
+        "red_mushroom" => Block::RedMushroom,
+        "brown_mushroom" => Block::BrownMushroom,
+        "torchflower" | "sunflower" | "lilac" | "rose_bush" | "peony" | "wildflowers"
+        | "pitcher_plant" => Block::Poppy,
+        "short_grass" | "grass" | "tall_grass" => Block::TallGrass,
+        "fern" | "large_fern" => Block::Fern,
+        "dead_bush" | "bush" | "firefly_bush" | "sweet_berry_bush" => Block::DeadBush,
+        "seagrass" | "tall_seagrass" => Block::Seagrass,
+        "kelp" | "kelp_plant" => Block::Kelp,
+        "lily_pad" => Block::LilyPad,
+        "sugar_cane" => Block::SugarCane,
         other => {
-            if other.ends_with("_leaves") || other.ends_with("_wart_block") {
+            if other.contains("birch") && other.ends_with("_leaves") {
+                Block::BirchLeaves
+            } else if other.contains("spruce") && other.ends_with("_leaves") {
+                Block::SpruceLeaves
+            } else if other.ends_with("_leaves") || other.ends_with("_wart_block") {
                 Block::Leaves
-            } else if other.ends_with("_log")
-                || other.ends_with("_wood")
-                || other.ends_with("_stem")
+            } else if other.contains("birch") && (other.ends_with("_log") || other.ends_with("_wood"))
+            {
+                Block::BirchWood
+            } else if other.contains("spruce")
+                && (other.ends_with("_log") || other.ends_with("_wood"))
+            {
+                Block::SpruceWood
+            } else if other.ends_with("_log") || other.ends_with("_wood") || other.ends_with("_stem")
             {
                 Block::Wood
             } else if other.ends_with("_planks") {

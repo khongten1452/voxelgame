@@ -460,9 +460,11 @@ fn vs_main(input: VertexInput) -> VertexOutput {
         pos.y += water_wave(pos, camera.time.x);
     }
     // Plume foliage wind: ground-rooted plants stay anchored at their base,
-    // leaves hold the crown; travel in the breeze.
-    let is_plant = input.block_type >= 12.0 && input.block_type <= 15.0;
-    let is_leaves = input.block_type == 9.0;
+    // leaves hold the crown; travel in the breeze. Block ids: plants are
+    // 12..15 and 34..50; leaves are 9, 28, 30.
+    let bt = input.block_type;
+    let is_plant = (bt >= 12.0 && bt <= 15.0) || (bt >= 34.0 && bt <= 50.0);
+    let is_leaves = bt == 9.0 || bt == 28.0 || bt == 30.0;
     if (is_plant || is_leaves) {
         let dist_sq = dot(pos - camera.cam_pos.xyz, pos - camera.cam_pos.xyz);
         if (dist_sq < 9216.0) {
@@ -513,18 +515,23 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
 
     let sun = sun_direction();
     let tex = textureSample(atlas_tex, atlas_sampler, input.uv);
-    let is_plant = input.block_type >= 12.0 && input.block_type <= 15.0;
-    let cutout_threshold = select(0.1, 0.5, is_plant);
+    let bt = input.block_type;
+    let is_plant = (bt >= 12.0 && bt <= 15.0) || (bt >= 34.0 && bt <= 50.0);
+    let is_lily = bt == 36.0;
+    let cutout_threshold = select(0.1, 0.42, is_plant || is_lily);
     if (tex.a < cutout_threshold) {
         discard;
     }
     var out_alpha = 1.0;
-    if (input.block_type == 9.0) {
+    let is_leaves = bt == 9.0 || bt == 28.0 || bt == 30.0;
+    if (is_leaves) {
+        // Cutout foliage: keep opaque pixels fully solid and drop the rest, so
+        // leaves don't ghost through each other as translucent planes.
         out_alpha = clamp(tex.a, 0.0, 1.0);
-    } else if (input.block_type == 11.0) {
+    } else if (bt == 11.0) {
         out_alpha = 0.35;
     }
-    if (is_plant) {
+    if (is_plant || is_lily) {
         out_alpha = 1.0;
     }
 
@@ -534,28 +541,34 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let n = normalize(frame.t * nm.x * 0.10 + frame.b * nm.y * 0.10 + input.normal * (0.95 + nm.z * 0.05));
 
     // Albedo + grass/foliage tint (Stratum grass tiles are olive masks).
+    // Leaves and plants keep their rich painted texture colour; only the bare
+    // grass top gets a gentle olive-green tint.
     var albedo = tex.rgb;
-    let is_grass_top = input.block_type == 1.0 && input.normal.y > 0.5;
-    let is_tall_grass = input.block_type == 12.0;
-    let is_leaves = input.block_type == 9.0;
-    if (is_grass_top || is_tall_grass || is_leaves) {
+    let is_grass_top = bt == 1.0 && input.normal.y > 0.5;
+    let is_tall_grass = bt == 12.0 || bt == 37.0 || bt == 34.0;
+    if (is_grass_top) {
         let luma = dot(tex.rgb, vec3<f32>(0.299, 0.587, 0.114));
-        if (is_tall_grass) {
-            albedo = vec3<f32>(0.17, 0.35, 0.12) * (0.42 + luma * 1.15);
-        } else if (is_leaves) {
-            albedo = vec3<f32>(0.18, 0.38, 0.13) * (0.42 + luma * 1.15);
-        } else {
-            let tinted = vec3<f32>(luma) * vec3<f32>(0.32, 0.50, 0.19) * 1.5;
-            albedo = mix(tex.rgb, tinted, 0.8);
-        }
+        let tinted = vec3<f32>(luma) * vec3<f32>(0.32, 0.50, 0.19) * 1.5;
+        albedo = mix(tex.rgb, tinted, 0.65);
+    } else if (is_tall_grass) {
+        // Keep the natural green of the texture, just pull it slightly toward
+        // the lush grass tint so ground cover blends with the grass top.
+        let luma = dot(tex.rgb, vec3<f32>(0.299, 0.587, 0.114));
+        let lush = vec3<f32>(0.19, 0.36, 0.13) * (0.42 + luma * 1.15);
+        albedo = mix(tex.rgb, lush, 0.45);
+    } else if (is_leaves) {
+        // Slightly richer leaf colour, but keep the texture's own detail.
+        let luma = dot(tex.rgb, vec3<f32>(0.299, 0.587, 0.114));
+        let lush = vec3<f32>(0.17, 0.36, 0.12) * (0.35 + luma * 1.25);
+        albedo = mix(tex.rgb, lush, 0.35);
     }
 
     let ao = clamp(input.ao, 0.0, 1.0);
     // Approximate sky exposure from AO; open faces get full skylight.
     let sky_light = clamp(ao * mix(0.70, 1.0, clamp(input.normal.y * 0.5 + 0.5, 0.0, 1.0)), 0.0, 1.0);
 
-    let green_receiver = is_grass_top || is_tall_grass || is_leaves || is_plant;
-    let grass = is_plant;
+    let green_receiver = is_grass_top || is_tall_grass || is_leaves || is_plant || is_lily;
+    let grass = is_plant || is_lily;
     let leaves = is_leaves;
     let solid = !grass && !leaves;
 

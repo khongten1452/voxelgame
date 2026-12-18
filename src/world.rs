@@ -39,6 +39,43 @@ pub enum Block {
     Dandelion = 13,
     Poppy = 14,
     Cornflower = 15,
+    // Extended palette from the Stratum resource pack.
+    Snow = 16,
+    Ice = 17,
+    Sandstone = 18,
+    Gravel = 19,
+    Clay = 20,
+    MossBlock = 21,
+    MossyCobblestone = 22,
+    StoneBricks = 23,
+    Obsidian = 24,
+    Deepslate = 25,
+    Bricks = 26,
+    BirchWood = 27,
+    BirchLeaves = 28,
+    SpruceWood = 29,
+    SpruceLeaves = 30,
+    Pumpkin = 31,
+    Hay = 32,
+    Bookshelf = 33,
+    // Underwater and ground plants.
+    Seagrass = 34,
+    Kelp = 35,
+    LilyPad = 36,
+    Fern = 37,
+    DeadBush = 38,
+    OxeyeDaisy = 39,
+    Allium = 40,
+    AzureBluet = 41,
+    LilyOfTheValley = 42,
+    RedTulip = 43,
+    OrangeTulip = 44,
+    WhiteTulip = 45,
+    PinkTulip = 46,
+    BlueOrchid = 47,
+    RedMushroom = 48,
+    BrownMushroom = 49,
+    SugarCane = 50,
 }
 
 impl Block {
@@ -59,6 +96,41 @@ impl Block {
             13 => Block::Dandelion,
             14 => Block::Poppy,
             15 => Block::Cornflower,
+            16 => Block::Snow,
+            17 => Block::Ice,
+            18 => Block::Sandstone,
+            19 => Block::Gravel,
+            20 => Block::Clay,
+            21 => Block::MossBlock,
+            22 => Block::MossyCobblestone,
+            23 => Block::StoneBricks,
+            24 => Block::Obsidian,
+            25 => Block::Deepslate,
+            26 => Block::Bricks,
+            27 => Block::BirchWood,
+            28 => Block::BirchLeaves,
+            29 => Block::SpruceWood,
+            30 => Block::SpruceLeaves,
+            31 => Block::Pumpkin,
+            32 => Block::Hay,
+            33 => Block::Bookshelf,
+            34 => Block::Seagrass,
+            35 => Block::Kelp,
+            36 => Block::LilyPad,
+            37 => Block::Fern,
+            38 => Block::DeadBush,
+            39 => Block::OxeyeDaisy,
+            40 => Block::Allium,
+            41 => Block::AzureBluet,
+            42 => Block::LilyOfTheValley,
+            43 => Block::RedTulip,
+            44 => Block::OrangeTulip,
+            45 => Block::WhiteTulip,
+            46 => Block::PinkTulip,
+            47 => Block::BlueOrchid,
+            48 => Block::RedMushroom,
+            49 => Block::BrownMushroom,
+            50 => Block::SugarCane,
             _ => Block::Air,
         }
     }
@@ -70,14 +142,34 @@ impl Block {
             Block::Air
                 | Block::Water
                 | Block::Glass
+                | Block::Leaves
+                | Block::BirchLeaves
+                | Block::SpruceLeaves
                 | Block::TallGrass
                 | Block::Dandelion
                 | Block::Poppy
                 | Block::Cornflower
+                | Block::Seagrass
+                | Block::Kelp
+                | Block::LilyPad
+                | Block::Fern
+                | Block::DeadBush
+                | Block::OxeyeDaisy
+                | Block::Allium
+                | Block::AzureBluet
+                | Block::LilyOfTheValley
+                | Block::RedTulip
+                | Block::OrangeTulip
+                | Block::WhiteTulip
+                | Block::PinkTulip
+                | Block::BlueOrchid
+                | Block::RedMushroom
+                | Block::BrownMushroom
+                | Block::SugarCane
         )
     }
 
-    /// Blocks that let light/faces through (water, glass, air).
+    /// Blocks that let light/faces through (water, glass, air, leaves, plants).
     pub fn is_transparent(self) -> bool {
         matches!(
             self,
@@ -85,10 +177,29 @@ impl Block {
                 | Block::Water
                 | Block::Glass
                 | Block::Leaves
+                | Block::BirchLeaves
+                | Block::SpruceLeaves
                 | Block::TallGrass
                 | Block::Dandelion
                 | Block::Poppy
                 | Block::Cornflower
+                | Block::Seagrass
+                | Block::Kelp
+                | Block::LilyPad
+                | Block::Fern
+                | Block::DeadBush
+                | Block::OxeyeDaisy
+                | Block::Allium
+                | Block::AzureBluet
+                | Block::LilyOfTheValley
+                | Block::RedTulip
+                | Block::OrangeTulip
+                | Block::WhiteTulip
+                | Block::PinkTulip
+                | Block::BlueOrchid
+                | Block::RedMushroom
+                | Block::BrownMushroom
+                | Block::SugarCane
         )
     }
 
@@ -96,8 +207,45 @@ impl Block {
     pub fn is_plant(self) -> bool {
         matches!(
             self,
-            Block::TallGrass | Block::Dandelion | Block::Poppy | Block::Cornflower
+            Block::TallGrass
+                | Block::Dandelion
+                | Block::Poppy
+                | Block::Cornflower
+                | Block::Seagrass
+                | Block::Kelp
+                | Block::Fern
+                | Block::DeadBush
+                | Block::OxeyeDaisy
+                | Block::Allium
+                | Block::AzureBluet
+                | Block::LilyOfTheValley
+                | Block::RedTulip
+                | Block::OrangeTulip
+                | Block::WhiteTulip
+                | Block::PinkTulip
+                | Block::BlueOrchid
+                | Block::RedMushroom
+                | Block::BrownMushroom
+                | Block::SugarCane
         )
+    }
+
+    /// Leaf blocks (alpha cutout cubes rendered in the transparent pass).
+    pub fn is_leaves(self) -> bool {
+        matches!(
+            self,
+            Block::Leaves | Block::BirchLeaves | Block::SpruceLeaves
+        )
+    }
+
+    /// Tall plants are rendered taller than a single block.
+    pub fn is_tall_plant(self) -> bool {
+        matches!(self, Block::Kelp | Block::SugarCane)
+    }
+
+    /// Plants that float on the water surface.
+    pub fn is_water_plant(self) -> bool {
+        matches!(self, Block::LilyPad)
     }
 
     pub fn is_liquid(self) -> bool {
@@ -105,6 +253,7 @@ impl Block {
     }
 
     /// Human-readable name for the hotbar.
+    #[allow(dead_code)]
     pub fn name(self) -> &'static str {
         match self {
             Block::Air => "Air",
@@ -123,6 +272,41 @@ impl Block {
             Block::Dandelion => "Dandelion",
             Block::Poppy => "Poppy",
             Block::Cornflower => "Cornflower",
+            Block::Snow => "Snow",
+            Block::Ice => "Ice",
+            Block::Sandstone => "Sandstone",
+            Block::Gravel => "Gravel",
+            Block::Clay => "Clay",
+            Block::MossBlock => "Moss Block",
+            Block::MossyCobblestone => "Mossy Cobblestone",
+            Block::StoneBricks => "Stone Bricks",
+            Block::Obsidian => "Obsidian",
+            Block::Deepslate => "Deepslate",
+            Block::Bricks => "Bricks",
+            Block::BirchWood => "Birch Log",
+            Block::BirchLeaves => "Birch Leaves",
+            Block::SpruceWood => "Spruce Log",
+            Block::SpruceLeaves => "Spruce Leaves",
+            Block::Pumpkin => "Pumpkin",
+            Block::Hay => "Hay Bale",
+            Block::Bookshelf => "Bookshelf",
+            Block::Seagrass => "Seagrass",
+            Block::Kelp => "Kelp",
+            Block::LilyPad => "Lily Pad",
+            Block::Fern => "Fern",
+            Block::DeadBush => "Dead Bush",
+            Block::OxeyeDaisy => "Oxeye Daisy",
+            Block::Allium => "Allium",
+            Block::AzureBluet => "Azure Bluet",
+            Block::LilyOfTheValley => "Lily of the Valley",
+            Block::RedTulip => "Red Tulip",
+            Block::OrangeTulip => "Orange Tulip",
+            Block::WhiteTulip => "White Tulip",
+            Block::PinkTulip => "Pink Tulip",
+            Block::BlueOrchid => "Blue Orchid",
+            Block::RedMushroom => "Red Mushroom",
+            Block::BrownMushroom => "Brown Mushroom",
+            Block::SugarCane => "Sugar Cane",
         }
     }
 }

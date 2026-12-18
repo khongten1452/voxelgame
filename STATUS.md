@@ -1,4 +1,4 @@
-# VoxelGame — Project Status & Handoff
+# VoxelGame â€” Project Status & Handoff
 
 > Last updated: 2026-12-06. Written for handoff to another AI agent or developer.
 
@@ -24,7 +24,7 @@ shader pack's GLSL, with **NVIDIA DLSS** integration.
 cmd /c "set PATH=%USERPROFILE%\.cargo\bin;%PATH% && cd /d C:\Users\khong\Documents\Qwen\voxelgame && cargo build --release"
 ```
 
-## Current status — WORKING, real Stratum textures + SEUS post-process
+## Current status â€” WORKING, real Stratum textures + SEUS post-process
 
 **The game renders a Minecraft-style voxel world using the real Stratum 128x
 resource pack textures.** Verified 2026-12-06/07 with automated screenshots
@@ -47,16 +47,16 @@ The game now has the core Minecraft mechanics the user asked for:
   (`World::stream_around`), so walking in any direction keeps producing terrain.
   This fixes the original bug where the world simply ended at the edge.
 - **Block break/place.** Left-click breaks the block under the crosshair
-  (raycast via Amanatides–Woo DDA); right-click places the selected hotbar block
+  (raycast via Amanatidesâ€“Woo DDA); right-click places the selected hotbar block
   against the hit face. Edited chunks are remeshed immediately.
 - **Hotbar / inventory selection.** 9-slot hotbar (grass, dirt, stone,
   cobblestone, sand, wood, planks, leaves, glass) drawn as a HUD overlay; number
-  keys 1–9 and the mouse wheel select the slot.
+  keys 1â€“9 and the mouse wheel select the slot.
 - **Player physics.** Gravity, jumping, swimming/buoyancy in water, and
   axis-separated AABB-vs-voxel collision so the player walks on terrain and
   slides along walls instead of falling through.
 - **New block types** with real Stratum textures: cobblestone, oak log (side +
-  top), oak leaves, oak planks, glass. The atlas grew to 4×4 tiles; leaves and
+  top), oak leaves, oak planks, glass. The atlas grew to 4Ã—4 tiles; leaves and
   glass render in an alpha-blended cutout pass.
 - **Day/night cycle and weather.** Time of day drives the sun direction, sky
   colour and lighting (dark nights, sunrise/sunset); a weather value greys the
@@ -73,7 +73,7 @@ buffer layout exactly.
 
 ### Water auto-spawn (2026-12-07)
 
-- Terrain base lowered (`SEA_LEVEL + 2`) so valleys fill with water — the world
+- Terrain base lowered (`SEA_LEVEL + 2`) so valleys fill with water â€” the world
   now generates ~94k water blocks (was 0 before, since everything sat above sea
   level).
 - `World::find_water_spawn()` scans the world, scores candidate water-surface
@@ -83,30 +83,30 @@ buffer layout exactly.
 - Water shader refined: layered multi-frequency wave normals (no more horizontal
   banding), deeper blue, stronger fresnel/sun glint.
 
-### Water rendering — faithful SEUS port (2026-12-08)
+### Water rendering â€” faithful SEUS port (2026-12-08)
 
 The water shading is now a **direct port of SEUS Renewed's own water code**, not
 an approximation. The functions and constants are taken verbatim from the shader
 pack (`shaders/gbuffers_water.fsh` and `shaders/composite2.fsh`):
 
-- **`get_waves()`** — SEUS's `GetWaves()`: the 6-octave scrolling noise wave
+- **`get_waves()`** â€” SEUS's `GetWaves()`: the 6-octave scrolling noise wave
   field, with SEUS's exact weights (1.0, 4.1, 17.25, 15.25, 29.25, 15.25),
   scales, speeds and `AlmostIdentity()` curve.
-- **`get_waves_normal()`** — SEUS's `GetWavesNormal()`: the finite-difference
+- **`get_waves_normal()`** â€” SEUS's `GetWavesNormal()`: the finite-difference
   gradient of the wave field, returned as a Y-up world normal (SEUS's `.xzy`
   swizzle). The gradient scale is SEUS's `20*WAVE_HEIGHT/sampleDistance`, with a
   compensation factor because our generated noise texture is lower-frequency
   than SEUS's `noisetex`.
-- **`specular_ggx()` / `g1v()`** — SEUS's `SpecularGGX` (GGX BRDF with the same
+- **`specular_ggx()` / `g1v()`** â€” SEUS's `SpecularGGX` (GGX BRDF with the same
   Smith visibility term). Water uses SEUS's `smoothness = 0.0` (roughness 1.0).
-- **`oren_nayar()`** — SEUS's `OrenNayar` diffuse (roughness 0.55).
-- **`calculate_water_caustics()`** — SEUS's `CalculateWaterCaustics`: refracts
+- **`oren_nayar()`** â€” SEUS's `OrenNayar` diffuse (roughness 0.55).
+- **`calculate_water_caustics()`** â€” SEUS's `CalculateWaterCaustics`: refracts
   the sun through the wave field to produce the caustic pattern.
-- **`water_fog()`** — SEUS's `WaterFog`: the exact `waterFogColor`
+- **`water_fog()`** â€” SEUS's `WaterFog`: the exact `waterFogColor`
   (`vec3(0.05,0.8,1.0)*2.0`), `fogDensity = 0.20`, exponential visibility, and
   the sun-scatter term. This is what gives the characteristic turquoise SEUS
   water body.
-- **Constants** — `WAVE_HEIGHT 0.75`, `WATER_REFRACT_IOR 1.2`, `ANIMATION_SPEED`.
+- **Constants** â€” `WAVE_HEIGHT 0.75`, `WATER_REFRACT_IOR 1.2`, `ANIMATION_SPEED`.
 
 The pipeline differs from Minecraft's (SEUS shades water in a deferred composite
 reading a G-buffer of material masks; we render the water surface directly and
@@ -114,7 +114,7 @@ sample the already-rendered scene colour + depth for the refracted underwater
 content), but the *shading math* is SEUS's. Screen-space reflection of the real
 terrain supplies the reflection, and the wave normals make it shimmer.
 
-Known limitation: our `noisetex` is a generated 64×64 tileable noise, not SEUS's
+Known limitation: our `noisetex` is a generated 64Ã—64 tileable noise, not SEUS's
 actual noise texture, so the wave *pattern* differs in detail (the structure and
 shading are the same). Swapping in SEUS's `noisetex` would make it identical.
 
@@ -125,7 +125,7 @@ shading are the same). Swapping in SEUS's `noisetex` would make it identical.
 
 ### Assets
 
-- `assets/blocks/` — real Stratum 128x textures extracted from
+- `assets/blocks/` â€” real Stratum 128x textures extracted from
   `resourcepacks/stratum-128x.zip`: `grass_block_top.png`,
   `grass_block_side_overlay.png`, `dirt.png`, `stone.png`, `sand.png`,
   `bedrock.png` plus `_n` normal maps.
@@ -137,39 +137,39 @@ shading are the same). Swapping in SEUS's `noisetex` would make it identical.
 
 ### What was built this session (major)
 
-- `src/textures.rs` — real Stratum texture atlas + normal atlas (was procedural).
-- `src/mesh.rs` — per-face atlas UVs; water is top-surface-only (no z-fighting).
-- `src/world.rs` — multi-octave terrain, bedrock, sea-level water, 20x20 chunks,
+- `src/textures.rs` â€” real Stratum texture atlas + normal atlas (was procedural).
+- `src/mesh.rs` â€” per-face atlas UVs; water is top-surface-only (no z-fighting).
+- `src/world.rs` â€” multi-octave terrain, bedrock, sea-level water, 20x20 chunks,
   fixed seed for reproducible terrain.
-- `src/shader.wgsl` — normal-mapped PBR lighting, animated water with fresnel +
+- `src/shader.wgsl` â€” normal-mapped PBR lighting, animated water with fresnel +
   sun glint, distance fog.
-- `src/renderer.rs` — depth buffer, colour + normal atlases, opaque + transparent
+- `src/renderer.rs` â€” depth buffer, colour + normal atlases, opaque + transparent
   passes, scene/post pipelines.
-- `shaders/post_process.fsh` — real SEUS-style final pass: bloom, ACES tonemap,
+- `shaders/post_process.fsh` â€” real SEUS-style final pass: bloom, ACES tonemap,
   filmic colour grade, vignette, chromatic aberration.
-- `src/main.rs` — depth/water passes, free-fly camera, BMP screenshot harness.
+- `src/main.rs` â€” depth/water passes, free-fly camera, BMP screenshot harness.
 
 ### Renderer fixes that made it work
 
 - Surface configuration (was panicking "Surface was not configured?").
 - Correct view-projection: standard lookAt, wgpu 0..1 depth range, and a
   column-major transpose for WGSL's `mat4x4` (the earlier row-major upload put
-  all geometry off-screen — the "blank screen" bug).
+  all geometry off-screen â€” the "blank screen" bug).
 - Disabled back-face culling (mesh quad winding was inconsistent; interior faces
   are already culled by the neighbour check).
 - Fog pushed out to 120..240 units so terrain is visible.
 
-### Panic history (chronological) — all resolved
+### Panic history (chronological) â€” all resolved
 
-1. `cast_slice>TargetAlignmentGreaterAndInputNotAligned` — bytemuck alignment on
+1. `cast_slice>TargetAlignmentGreaterAndInputNotAligned` â€” bytemuck alignment on
    `include_bytes!` SPIR-V. **Fixed** by switching to `wgpu::util::make_spirv`.
-2. `wrong magic word 10500` — build.rs was writing glslang's `-H` *disassembly*
+2. `wrong magic word 10500` â€” build.rs was writing glslang's `-H` *disassembly*
    instead of binary. **Fixed** by using `-o <file>` (binary output).
-3. `InvalidId(45)` — naga (wgpu's SPIR-V parser) rejected glslang's SPIR-V.
+3. `InvalidId(45)` â€” naga (wgpu's SPIR-V parser) rejected glslang's SPIR-V.
    **Fixed** by switching the post-process shaders to naga's native GLSL frontend
    (`wgpu::ShaderSource::Glsl`, `"glsl"` feature in Cargo.toml), bypassing
    glslang entirely.
-4. `Surface was not configured?` — the surface was created but never configured.
+4. `Surface was not configured?` â€” the surface was created but never configured.
    **Fixed** by calling `surface.configure(...)` in `create_device`, storing the
    `SurfaceConfiguration`, and reconfiguring on `WindowEvent::Resized`.
 
@@ -190,50 +190,50 @@ The post-process pass is now optional-able: `create_post_pipeline` could be
 wrapped in a `Result`, and if it fails, log the error and render the scene
 directly to the surface (skip pass 2). This guarantees a working demo (voxel
 scene renders) while the shader path is debugged separately. The scene pass
-(WGSL) is known good — it's only the post-process that's problematic.
+(WGSL) is known good â€” it's only the post-process that's problematic.
 
 ## Plan C (most reliable shader reuse)
 
 Write the post-process shader in **WGSL** (naga's native format, guaranteed to
 work), but keep the SEUS-derived GLSL in `shaders/` and document that the WGSL
 is a direct port of it. This still "reuses the shader" in spirit and always
-runs. The GLSL→SPIR-V path can be kept as an optional/experimental feature.
+runs. The GLSLâ†’SPIR-V path can be kept as an optional/experimental feature.
 
 ## Code layout
 
 ```
 voxelgame/
-├── Cargo.toml          # wgpu 0.20 (vulkan-portability, spirv, glsl), winit 0.30, bytemuck
-├── build.rs            # glslang GLSL→SPIR-V (currently unused by renderer; see Plan C)
-├── shaders/
-│   ├── post_process.vert   # fullscreen triangle (SEUS-derived)
-│   ├── post_process.fsh    # ACES tonemap/gamma/saturation (SEUS final.fsh derived)
-│   └── atmospheric.fsh     # Rayleigh scattering (SEUS composite.fsh derived)
-└── src/
-    ├── main.rs         # winit app, camera, input, render loop (2 passes)
-    ├── renderer.rs     # device/pipeline creation, post-process pipeline
-    ├── world.rs        # procedural voxel world gen
-    ├── mesh.rs         # chunk meshing (face culling)
-    ├── shader.wgsl     # scene shader (WGSL — atlas, lighting, fog, water)
-    ├── textures.rs     # procedural block texture atlas (no external assets)
-    ├── shader.rs       # glslang GLSL→SPIR-V helper (currently unused by renderer)
-    └── dlss.rs         # DLSS module — real NGX runtime FFI, initialises on Vulkan
+â”œâ”€â”€ Cargo.toml          # wgpu 0.20 (vulkan-portability, spirv, glsl), winit 0.30, bytemuck
+â”œâ”€â”€ build.rs            # glslang GLSLâ†’SPIR-V (currently unused by renderer; see Plan C)
+â”œâ”€â”€ shaders/
+â”‚   â”œâ”€â”€ post_process.vert   # fullscreen triangle (SEUS-derived)
+â”‚   â”œâ”€â”€ post_process.fsh    # ACES tonemap/gamma/saturation (SEUS final.fsh derived)
+â”‚   â””â”€â”€ atmospheric.fsh     # Rayleigh scattering (SEUS composite.fsh derived)
+â””â”€â”€ src/
+    â”œâ”€â”€ main.rs         # winit app, camera, input, render loop (2 passes)
+    â”œâ”€â”€ renderer.rs     # device/pipeline creation, post-process pipeline
+    â”œâ”€â”€ world.rs        # procedural voxel world gen
+    â”œâ”€â”€ mesh.rs         # chunk meshing (face culling)
+    â”œâ”€â”€ shader.wgsl     # scene shader (WGSL â€” atlas, lighting, fog, water)
+    â”œâ”€â”€ textures.rs     # procedural block texture atlas (no external assets)
+    â”œâ”€â”€ shader.rs       # glslang GLSLâ†’SPIR-V helper (currently unused by renderer)
+    â””â”€â”€ dlss.rs         # DLSS module â€” real NGX runtime FFI, initialises on Vulkan
 ```
 
 ## Known-good components
 
-- `world.rs` — procedural terrain generation (sin-based heightmap)
-- `mesh.rs` — chunk meshing with face culling
-- `shader.wgsl` — scene vertex/fragment shader (WGSL)
-- `main.rs` — winit event loop, WASD+mouse camera, cursor grab, two-pass render
+- `world.rs` â€” procedural terrain generation (sin-based heightmap)
+- `mesh.rs` â€” chunk meshing with face culling
+- `shader.wgsl` â€” scene vertex/fragment shader (WGSL)
+- `main.rs` â€” winit event loop, WASD+mouse camera, cursor grab, two-pass render
   structure
-- `dlss.rs` — real NVIDIA NGX FFI: loads the driver's NGX Core, initialises
+- `dlss.rs` â€” real NVIDIA NGX FFI: loads the driver's NGX Core, initialises
   DLSS on the Vulkan device (returns Success), and exposes quality modes.
 
 ## Known-broken component
 
 - Nothing currently panics. The remaining open question is **visual
-  correctness** — whether the terrain actually appears on screen and is framed
+  correctness** â€” whether the terrain actually appears on screen and is framed
   sensibly. Everything loads and runs; on-screen output is unverified.
 
 ## DLSS notes
@@ -247,7 +247,7 @@ voxelgame/
   - The working component is the driver's NGX **Core** (`_nvngx.dll`, copied
     next to the exe). The Core exports `NVSDK_NGX_VULKAN_Init` with the short
     6-argument "snippet" signature (app id, data path, instance, physical
-    device, device, version) — **not** the 9-argument SDK-dispatcher form. Using
+    device, device, version) â€” **not** the 9-argument SDK-dispatcher form. Using
     the wrong signature made the Core read a pointer as the version and return
     `FAIL_OutOfDate` (0xBAD0000C). The loader now detects the Core by filename
     and calls the correct signature.
@@ -262,12 +262,12 @@ voxelgame/
 ## Definition of done
 
 1. `voxelgame.exe` launches, opens a window, renders the voxel terrain.
-   — **DONE** (verified by screenshot: textured terrain + water render).
-2. Camera controls work (WASD, mouse-look, Esc to release). — implemented;
+   â€” **DONE** (verified by screenshot: textured terrain + water render).
+2. Camera controls work (WASD, mouse-look, Esc to release). â€” implemented;
    free-fly (no collision). Works but not formally verified interactively.
 3. Post-process pass either works (SEUS tonemap visible) or is cleanly skipped
-   with a logged warning — no panic. — **DONE** (pass runs, no panic).
-4. `cargo build --release` succeeds with no errors. — **DONE.**
+   with a logged warning â€” no panic. â€” **DONE** (pass runs, no panic).
+4. `cargo build --release` succeeds with no errors. â€” **DONE.**
 
 ## Suggested next steps
 
@@ -282,11 +282,11 @@ voxelgame/
    `NVSDK_NGX_VULKAN_EvaluateFeature` to reconstruct the full-res frame.
 5. Chunk streaming: generate/unload chunks around the player instead of a fixed
    12x12 block.
-## DLSS status (2026-12-09) — WORKING
+## DLSS status (2026-12-09) â€” WORKING
 
 Real DLSS super-resolution now works end-to-end. The NGX log confirms the full
 pipeline: the signed DLSS snippet (310.1.0) loads, `CreateFeature` succeeds, and
-`NgxDltss::EvaluateDltss` runs every frame, upscaling 853×480 → 1280×720.
+`NgxDltss::EvaluateDltss` runs every frame, upscaling 853Ã—480 â†’ 1280Ã—720.
 
 Two independent blockers had to be fixed:
 
@@ -295,7 +295,7 @@ Two independent blockers had to be fixed:
    the NGX log), so `CreateFeature` returned `0xBAD0000B`
    (FAIL_UnableToInitializeFeature). Fixed by initialising with
    `NVSDK_NGX_VULKAN_Init_ProjectID` using a GUID-like project ID and
-   `NVSDK_NGX_ENGINE_TYPE_CUSTOM` — the documented path for apps without an
+   `NVSDK_NGX_ENGINE_TYPE_CUSTOM` â€” the documented path for apps without an
    NVIDIA-issued app ID. The core's `Init_ProjectID` uses the short
    "snippet-host" signature (no GIPA/GDPA/FeatureInfo).
 
@@ -322,7 +322,7 @@ NGX writes `nvngx.log` / `nvngx_01.log` to the app data path (the exe directory)
 
 Also fixed earlier: NGX parameter vtable slot order (Set: P=0, D12=1, D11=2, I=3, U32=4, D=5, F=6, U64=7), short parameter names (Width/Height/OutWidth/OutHeight/PerfQualityValue/Color/Depth/MotionVectors/Output), correct PerfQualityValue enum (Performance=0, Balanced=1, Quality=2, UltraPerformance=3), and lazy feature creation with a real command buffer.
 
-## Water disappears when looking straight down (2026-12-18) � FIXED
+## Water disappears when looking straight down (2026-12-18) — FIXED
 
 Symptom: flying high and looking straight down showed no water (the surface
 collapsed into slivers / looked hollow).
@@ -330,7 +330,7 @@ collapsed into slivers / looked hollow).
 Root cause: `camera_matrix()` in `src/main.rs` built the view basis with
 `right = forward x [0,1,0]`. When the pitch reaches +/-90 degrees (looking
 straight down/up) forward is parallel to world-up, so the cross product is zero
-and the whole view basis degenerates � the terrain/water project to slivers.
+and the whole view basis degenerates — the terrain/water project to slivers.
 `light_matrix()` already had a fallback for vertical forward; `camera_matrix`
 did not.
 
@@ -341,7 +341,7 @@ looking straight down) plus a `deepest_water_column()` helper for reproving
 the fix. Verified with `shot_topdown_before.png` (broken) and
 `shot_topdown_fixed.png` (water fills the view from high altitude).
 
-Follow-up (same session): the sun angle was converted twice � main.rs uploaded
+Follow-up (same session): the sun angle was converted twice — main.rs uploaded
 `(time_of_day - 0.25) * TAU` (radians) into `camera.time.w` while both
 shaders multiply it by `2*pi` again, so the shader-side day/night ran ~6x too
 fast and could be dark when the CPU called it noon. main.rs now uploads the
@@ -397,3 +397,76 @@ time of day while the terrain/sky still get the morning light. Also,
 `VOXEL_DAY` now accepts an optional time-of-day value (`VOXEL_DAY=0.42`);
 bare `VOXEL_DAY=1` still pins the default morning (0.3). Verified with
 view_shot_m4.png (morning light + turquoise water).
+
+## World visuals expansion + wildlife (2026-12-18) — DONE (uncommitted, not yet fully verified in screenshots)
+
+Branch: working tree is **uncommitted** in `C:\Users\khong\Documents\Qwen\voxelgame`.
+
+### Water colour matched to "lake 2 images.jfif" (muted glacial teal)
+- `AQUATIC_WATER_SCATTER` in `src/water.wgsl` retuned to `vec3(0.45, 0.63, 0.80)`
+  (was 0.48, 0.85, 1.01), rendering approximately `#A6D5CE`/`#A7D3CD` — closer
+  to the muted reference `#AEC3C4` than the brighter previous tone.
+
+### Resource-pack block expansion
+- Extracted 72 additional 128×128 Stratum textures (and normal maps) from
+  `%APPDATA%\.minecraft\resourcepacks\stratum-128x.zip` into `assets/blocks/`.
+  Total assets there: 97 PNGs.
+- `src/textures.rs`: atlas is now **8×8 tiles** (64 tiles, 128 px each with 8 px
+  gutters). New tile constants for snow, sand variants, deepslate, terracotta,
+  birch/spruce wood + leaves, moss, mud, ice, coral, seagrass, kelp, sugar cane,
+  lily pad, etc. `oak_leaves.png` and `grass.png` replaced with Stratum
+  `leaves_oak_06` and `tall_grass_top`.
+- `src/world.rs`: `Block` enum extended (Snow=16 … SugarCane=50) with matching
+  `is_leaves`, `is_tall_plant`, `is_water_plant`, `is_plant` helpers.
+- `src/vanilla.rs`: `map_block` maps all new vanilla block names (including
+  birch/spruce logs and leaves) to the new block IDs.
+- `src/shader.wgsl`: block-id ranges updated for the new plant/leaf blocks;
+  lily pads cut out properly; plant/leaf albedo tint reworked to keep texture
+  colour; foliage shading flags added.
+
+### Plants, trees and underwater growth
+- `src/mesh.rs`: plant emitter reworked (random rotation/inset, taller
+  variants); new flat lily-pad quad emitter; tile mapping extended for all new
+  blocks.
+- Cutout render pipeline (`src/renderer.rs`) now writes depth, so leaves,
+  lily pads and plants occlude correctly and the water pass depth-tests against
+  them.
+
+### Animals
+- `src/textures.rs`: procedural animal skin tiles (2×2 quadrants:
+  body/face/leg/accent) via `build_animal_tile()`; tiles
+  `TILE_ANIMAL_COW=56 … TILE_ANIMAL_RABBIT=60` (Stratum has no entity
+  textures, so skins are generated).
+- `src/animals.rs` (new): `Herd` of boxy cow/sheep/pig/chicken/rabbit models
+  (torso/head/legs + species details) with roaming AI (wander, graze, obstacle
+  turn, gravity), population top-up/recycling around the player.
+- `src/main.rs`: herd populated at spawn and updated per frame; animal mesh
+  uploaded via free function `upload_animal_mesh(...)` (takes disjoint fields
+  to avoid a borrow conflict with `res`); drawn in both the opaque scene pass
+  and the shadow pass as block_type 100+.
+- Animals only spawn on dry land (`standable_y` now rejects columns whose
+  topmost non-plant block is water, so they no longer land on the seabed).
+
+### Quality-of-life / debug
+- Hotbar now pages through extended blocks with `Tab` (`HOTBAR_PAGES`).
+- `find_land_spawn()` now scans all loaded chunks for a shoreline candidate
+  (relaxed terrain flatness tolerances and a `best_any` land fallback), so the
+  default spawn lands on a shore looking across water instead of ocean fallback
+  `[8,40,8]`.
+- Debug flags: `VOXEL_ANIMALS=1` places the camera aimed at a spawned cow for
+  model inspection; existing `VOXEL_DAY`, `VOXEL_CAM`, `VOXEL_TOPDOWN`,
+  `VOXEL_LOOK`, `VOXEL_SCREENSHOT` remain.
+
+### Verification state
+- Build succeeds (`cargo build --release`).
+- Confirmed via `view_spawn6.png`: spawn is on land at the shore looking over
+  the glacial-teal water.
+- Confirmed via `view_animals.png`: new underwater plants (seagrass/kelp),
+  sand/gravel textures and lily pads render in the world.
+- Confirmed via `view_animals5.png`: cow and pig models render with procedural
+  skins, legs, faces and species details standing on terrain.
+- Confirmed via `view_animals3.png` and `view_aerial.png`: Stratum trees
+  (oak/spruce texture leaves and logs), grass, flowers, snow biome and
+  mountains render cleanly at the 8×8 atlas.
+- `VOXEL_ANIMALS=1` now picks an animal under open sky (no canopy/cliff above)
+  and hovers above it (with a `[herd] survey` heightmap printout).

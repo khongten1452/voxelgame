@@ -4,6 +4,7 @@ mod mesh;
 mod renderer;
 mod dlss;
 mod textures;
+mod animals;
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -26,6 +27,56 @@ const HOTBAR: [world::Block; 9] = [
     world::Block::Planks,
     world::Block::Leaves,
     world::Block::Glass,
+];
+
+/// Additional hotbar pages: number keys pick slots directly on page 0; `Tab`
+/// cycles pages so the extended palette is placeable without 50 keys.
+const HOTBAR_PAGES: [&[world::Block]; 5] = [
+    &HOTBAR,
+    &[
+        world::Block::Snow,
+        world::Block::Ice,
+        world::Block::Sandstone,
+        world::Block::Gravel,
+        world::Block::Clay,
+        world::Block::MossBlock,
+        world::Block::MossyCobblestone,
+        world::Block::StoneBricks,
+        world::Block::Deepslate,
+    ],
+    &[
+        world::Block::Bricks,
+        world::Block::Obsidian,
+        world::Block::BirchWood,
+        world::Block::BirchLeaves,
+        world::Block::SpruceWood,
+        world::Block::SpruceLeaves,
+        world::Block::Pumpkin,
+        world::Block::Hay,
+        world::Block::Bookshelf,
+    ],
+    &[
+        world::Block::LilyPad,
+        world::Block::Seagrass,
+        world::Block::Kelp,
+        world::Block::Fern,
+        world::Block::DeadBush,
+        world::Block::SugarCane,
+        world::Block::OxeyeDaisy,
+        world::Block::Allium,
+        world::Block::AzureBluet,
+    ],
+    &[
+        world::Block::LilyOfTheValley,
+        world::Block::RedTulip,
+        world::Block::OrangeTulip,
+        world::Block::WhiteTulip,
+        world::Block::PinkTulip,
+        world::Block::BlueOrchid,
+        world::Block::RedMushroom,
+        world::Block::BrownMushroom,
+        world::Block::TallGrass,
+    ],
 ];
 
 struct VoxelApp {
@@ -74,6 +125,16 @@ struct VoxelApp {
     flying: bool,
     /// Timestamp of the last space press, for double-tap detection.
     last_space_press: Option<std::time::Instant>,
+    /// Hotbar page (see `HOTBAR_PAGES`).
+    hotbar_page: usize,
+    /// Ambient wildlife.
+    herd: animals::Herd,
+    /// GPU buffers for the herd mesh, rebuilt every frame.
+    animal_vertex_buffer: Option<wgpu::Buffer>,
+    animal_index_buffer: Option<wgpu::Buffer>,
+    animal_vertex_capacity: usize,
+    animal_index_capacity: usize,
+    animal_index_count: u32,
 }
 
 struct ChunkGpu {
@@ -123,6 +184,13 @@ impl VoxelApp {
             cpu_ms_accum: 0.0,
             flying: false,
             last_space_press: None,
+            hotbar_page: 0,
+            herd: animals::Herd::new(),
+            animal_vertex_buffer: None,
+            animal_index_buffer: None,
+            animal_vertex_capacity: 0,
+            animal_index_capacity: 0,
+            animal_index_count: 0,
         }
     }
 
@@ -348,7 +416,7 @@ impl VoxelApp {
         if overlaps_player {
             return;
         }
-        let block = HOTBAR[self.hotbar_index];
+        let block = HOTBAR_PAGES[self.hotbar_page.min(HOTBAR_PAGES.len() - 1)][self.hotbar_index];
         let changed = {
             let Some(world) = &mut self.world else { return };
             world.set_block(px, py, pz, block)
@@ -413,6 +481,50 @@ impl VoxelApp {
             self.chunk_meshes.insert((cx, cz), ChunkGpu { opaque, water, transparent });
         }
     }
+}
+
+/// Rebuild and upload the animal herd mesh. Free function taking the disjoint
+/// fields so it can be called while `res` (a borrow of `self.resources`) is
+/// alive in the render function.
+fn upload_animal_mesh(
+    herd: &animals::Herd,
+    vertex_buffer: &mut Option<wgpu::Buffer>,
+    index_buffer: &mut Option<wgpu::Buffer>,
+    vertex_capacity: &mut usize,
+    index_capacity: &mut usize,
+    index_count: &mut u32,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+) {
+    let (verts, indices) = herd.build_mesh();
+    *index_count = indices.len() as u32;
+    if verts.is_empty() || indices.is_empty() {
+        return;
+    }
+    let vbytes = bytemuck::cast_slice(&verts);
+    if *vertex_capacity < vbytes.len() || vertex_buffer.is_none() {
+        let cap = (vbytes.len() * 2).max(64 * 1024);
+        *vertex_buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("animal_vertices"),
+            size: cap as u64,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        }));
+        *vertex_capacity = cap;
+    }
+    queue.write_buffer(vertex_buffer.as_ref().unwrap(), 0, vbytes);
+    let ibytes = bytemuck::cast_slice(&indices);
+    if *index_capacity < ibytes.len() || index_buffer.is_none() {
+        let cap = (ibytes.len() * 2).max(32 * 1024);
+        *index_buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("animal_indices"),
+            size: cap as u64,
+            usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        }));
+        *index_capacity = cap;
+    }
+    queue.write_buffer(index_buffer.as_ref().unwrap(), 0, ibytes);
 }
 
 fn build_gpu_mesh(
@@ -556,6 +668,56 @@ impl ApplicationHandler for VoxelApp {
                 self.yaw = 0.0;
                 self.flying = true;
                 eprintln!("[spawn] TOPDOWN override -> {:?} depth {}", self.camera, depth);
+            }
+        }
+
+        // Populate the world with ambient wildlife around the spawn area.
+        self.herd.populate(&world, self.camera);
+        eprintln!("[herd] spawned {} animals", self.herd.animals.len());
+        // Debug: VOXEL_ANIMALS places the camera next to the first animal and
+        // looks at it, so the animal models can be inspected in screenshots.
+        if std::env::var("VOXEL_ANIMALS").is_ok() {
+            // Prefer the largest animal (cow) standing under open sky so the
+            // model is not hidden by a tree canopy or cliff.
+            let open_sky = |a: &animals::Animal| -> bool {
+                let bx = a.pos[0].floor() as i32;
+                let bz = a.pos[2].floor() as i32;
+                let by = a.pos[1].floor() as i32 + 1;
+                (by..world::WORLD_HEIGHT as i32).all(|y| {
+                    let b = world::Block::from_u8(world.get(bx, y, bz));
+                    b == world::Block::Air || b.is_plant()
+                })
+            };
+            let pick = self
+                .herd
+                .animals
+                .iter()
+                .find(|a| a.species == animals::Species::Cow && open_sky(a))
+                .or_else(|| self.herd.animals.iter().find(|a| open_sky(a)))
+                .or_else(|| self.herd.animals.first());
+            if let Some(a) = pick {
+                // Hover above and to the side of the animal, aimed straight at
+                // its torso so surrounding cliffs/trees don't block the view.
+                let d = 2.0;
+                self.camera = [a.pos[0] + d, a.pos[1] + 5.0, a.pos[2] + d];
+                let target = [a.pos[0], a.pos[1] + 0.5, a.pos[2]];
+                let dx = target[0] - self.camera[0];
+                let dy = target[1] - self.camera[1];
+                let dz = target[2] - self.camera[2];
+                self.yaw = dx.atan2(dz);
+                self.pitch = dy.atan2((dx * dx + dz * dz).sqrt());
+                self.flying = true;
+                eprintln!("[herd] inspect {} ({:?}) at {:?}", a.species.name(), a.species, a.pos);
+                let ax = a.pos[0].floor() as i32;
+                let az = a.pos[2].floor() as i32;
+                for dz in -2..=2i32 {
+                    let mut row = String::new();
+                    for dx in -2..=2i32 {
+                        let (y, b) = surface_block(&world, ax + dx, az + dz);
+                        row.push_str(&format!("{:>3}:{:<11}", y, format!("{:?}", b)));
+                    }
+                    eprintln!("[herd] survey z={:+} {}", dz, row);
+                }
             }
         }
 
@@ -716,6 +878,10 @@ impl ApplicationHandler for VoxelApp {
                     self.keys.insert(KeyCode::KeyW);
                 }
                 self.update_chunks();
+                // Ambient wildlife simulation (wander, gravity, respawn near the player).
+                if let Some(world) = &self.world {
+                    self.herd.update(world, dt, self.camera);
+                }
                 let t0 = std::time::Instant::now();
                 self.render();
                 if std::env::var("VOXEL_FPS").is_ok() {
@@ -769,6 +935,10 @@ impl VoxelApp {
             KeyCode::KeyF => {
                 // Toggle flight-ish: teleport up a little (debug).
                 self.camera[1] += 5.0;
+            }
+            KeyCode::Tab => {
+                // Cycle the hotbar page to reach the extended block palette.
+                self.hotbar_page = (self.hotbar_page + 1) % HOTBAR_PAGES.len();
             }
             KeyCode::Space => {
                 // Double-tap space toggles flight mode.
@@ -838,6 +1008,19 @@ impl VoxelApp {
         };
         queue.write_buffer(&res.camera_buffer, 0, bytemuck::cast_slice(&[cam]));
 
+        // Rebuild/upload the animal herd mesh before any pass borrows `self`
+        // through `res`.
+        upload_animal_mesh(
+            &self.herd,
+            &mut self.animal_vertex_buffer,
+            &mut self.animal_index_buffer,
+            &mut self.animal_vertex_capacity,
+            &mut self.animal_index_capacity,
+            &mut self.animal_index_count,
+            device,
+            queue,
+        );
+
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("frame_encoder"),
         });
@@ -893,6 +1076,12 @@ impl VoxelApp {
                     pass.draw_indexed(0..m.index_count, 0, 0..1);
                 }
             }
+            // Animals cast shadows too.
+            if let Some((vb, ib)) = self.animal_vertex_buffer.as_ref().zip(self.animal_index_buffer.as_ref()) {
+                pass.set_vertex_buffer(0, vb.slice(..));
+                pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(0..self.animal_index_count, 0, 0..1);
+            }
         }
 
         // Pass 1: opaque scene into offscreen texture.
@@ -932,7 +1121,7 @@ impl VoxelApp {
                     pass.draw_indexed(0..m.index_count, 0, 0..1);
                 }
             }
-            // Cutout pass (leaves/glass) with alpha blending, same target.
+            // Cutout pass (leaves/glass/plants) with alpha blending, same target.
             pass.set_pipeline(&res.cutout_pipeline);
             for chunk in self.chunk_meshes.values() {
                 if let Some(m) = &chunk.transparent {
@@ -940,6 +1129,14 @@ impl VoxelApp {
                     pass.set_index_buffer(m.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
                     pass.draw_indexed(0..m.index_count, 0, 0..1);
                 }
+            }
+            // Animals use the opaque scene pipeline (solid textured boxes).
+            if let Some((vb, ib)) = self.animal_vertex_buffer.as_ref().zip(self.animal_index_buffer.as_ref()) {
+                pass.set_pipeline(&res.scene_pipeline);
+                pass.set_bind_group(0, &res.scene_bind_group, &[]);
+                pass.set_vertex_buffer(0, vb.slice(..));
+                pass.set_index_buffer(ib.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(0..self.animal_index_count, 0, 0..1);
             }
         }
 
@@ -1403,10 +1600,24 @@ fn deepest_water_column(world: &world::World) -> Option<(i32, i32, i32)> {
     }
 }
 
+/// Find the topmost solid (or water) block in a column, skipping plants like
+/// tall grass and flowers that sit on top of the ground. Returns (y, block).
+fn surface_block(world: &world::World, x: i32, z: i32) -> (i32, world::Block) {
+    let mut y = world::WORLD_HEIGHT as i32 - 1;
+    while y > 0 {
+        let b = world::Block::from_u8(world.get(x, y, z));
+        if b != world::Block::Air && !b.is_plant() {
+            return (y, b);
+        }
+        y -= 1;
+    }
+    (0, world::Block::Air)
+}
+
 /// True if this column is open water at the surface.
 fn is_water_column(world: &world::World, x: i32, z: i32) -> bool {
-    let top = column_top(world, x, z);
-    world.get(x, top, z) == world::Block::Water as u8
+    let (_, b) = surface_block(world, x, z);
+    b == world::Block::Water
 }
 
 /// Find a shoreline spawn: a calm grass column next to open water, facing the
@@ -1415,23 +1626,57 @@ fn is_water_column(world: &world::World, x: i32, z: i32) -> bool {
 fn find_land_spawn(world: &world::World) -> ([f32; 3], f32, f32) {
     let mut best: Option<([f32; 3], f32, i32)> = None; // pos, yaw, score
     let mut best_score = i32::MIN;
-    // Search for a land column that has open water a short distance away.
-    for x in -110..110i32 {
-        for z in -110..110i32 {
-            let sy = column_top(world, x, z);
-            if world.get(x, sy, z) != world::Block::Grass as u8 {
+    // Search every loaded chunk for a land column that has open water a short
+    // distance away. (A fixed +-110 box missed land near islands that sit just
+    // outside it, leaving the spawn in open ocean.)
+    let mut min_x = i32::MAX;
+    let mut max_x = i32::MIN;
+    let mut min_z = i32::MAX;
+    let mut max_z = i32::MIN;
+    for &(cx, cz) in world.chunks.keys() {
+        let bx = cx * world::CHUNK_SIZE as i32;
+        let bz = cz * world::CHUNK_SIZE as i32;
+        min_x = min_x.min(bx);
+        max_x = max_x.max(bx + world::CHUNK_SIZE as i32 - 1);
+        min_z = min_z.min(bz);
+        max_z = max_z.max(bz + world::CHUNK_SIZE as i32 - 1);
+    }
+    if min_x > max_x {
+        return ([8.0, 40.0, 8.0], -0.35, 0.0);
+    }
+    // Keep a small margin so the candidate's neighbourhood is inside loaded chunks.
+    let margin = 20;
+    let x0 = min_x + margin;
+    let x1 = max_x - margin;
+    let z0 = min_z + margin;
+    let z1 = max_z - margin;
+    let mut land_count = 0u32;
+    let mut flat_count = 0u32;
+    let mut best_any: Option<([f32; 3], f32, i32)> = None;
+    for x in x0..=x1 {
+        for z in z0..=z1 {
+            let (sy, block) = surface_block(world, x, z);
+            if block != world::Block::Grass
+                && block != world::Block::Snow
+                && block != world::Block::MossBlock
+                && block != world::Block::Sand
+            {
                 continue;
             }
-            if sy <= world::SEA_LEVEL || sy > world::SEA_LEVEL + 8 {
+            // Land can be an elevated island/cliff far above the waterline, so
+            // allow anything above sea level up to the upper hills.
+            if sy <= world::SEA_LEVEL || sy > world::SEA_LEVEL + 28 {
                 continue;
             }
+            land_count += 1;
             // Reject cliff tops / steep slopes: require the 3x3 around the feet
-            // and 3 blocks ahead to be within 2 blocks of each other.
+            // to be within 4 blocks of each other (the Vanilla terrain here is
+            // rugged, so a strict flatness test rejects every column).
             let mut flat = true;
-            for ox in -2..=2i32 {
-                for oz in -2..=2i32 {
-                    let h = column_top(world, x + ox, z + oz);
-                    if (h - sy).abs() > 2 {
+            for ox in -1..=1i32 {
+                for oz in -1..=1i32 {
+                    let (h, _) = surface_block(world, x + ox, z + oz);
+                    if (h - sy).abs() > 4 {
                         flat = false;
                         break;
                     }
@@ -1442,6 +1687,11 @@ fn find_land_spawn(world: &world::World) -> ([f32; 3], f32, f32) {
             }
             if !flat {
                 continue;
+            }
+            flat_count += 1;
+            if best_any.is_none() {
+                let feet_y = sy as f32 + 1.0;
+                best_any = Some(([x as f32 + 0.5, feet_y + 1.62, z as f32 + 0.5], 0.0, 0));
             }
             // For each direction, find how far the water starts. We want water
             // close (a few blocks) so we stand at the shore, but a decent body of
@@ -1483,17 +1733,32 @@ fn find_land_spawn(world: &world::World) -> ([f32; 3], f32, f32) {
                     best_score = score;
                     let feet_y = sy as f32 + 1.0;
                     let yaw = dx.atan2(dz);
+                    let yaw = if std::env::var("VOXEL_FACE_WATER").is_ok() {
+                        // Face straight at the water (the shoreline may be
+                        // diagonal; the weighted probe still finds the body).
+                        ((x as f32 + dx * 16.0) - x as f32).atan2((z as f32 + dz * 16.0) - z as f32)
+                    } else {
+                        yaw
+                    };
                     best = Some(([x as f32 + 0.5, feet_y + 1.62, z as f32 + 0.5], yaw, score));
                 }
             }
         }
     }
     match best {
-        Some((pos, yaw, _)) => {
+        Some((pos, yaw, score)) => {
+            eprintln!("[spawn] land candidate {:?} yaw {} score {} (land {}, flat {})", pos, yaw, score, land_count, flat_count);
             // Look slightly down across the water.
             (pos, -0.18, yaw)
         }
-        None => ([8.0, 40.0, 8.0], -0.35, 0.0),
+        None => {
+            if let Some((pos, _, _)) = best_any {
+                eprintln!("[spawn] no shoreline candidate (land {}, flat {}); using best land {:?}", land_count, flat_count, pos);
+                return (pos, -0.18, 0.5);
+            }
+            eprintln!("[spawn] no land candidate found; using fallback (land {}, flat {})", land_count, flat_count);
+            ([8.0, 40.0, 8.0], -0.35, 0.0)
+        }
     }
 }
 

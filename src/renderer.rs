@@ -516,7 +516,10 @@ pub fn create_resources(
         },
         depth_stencil: Some(wgpu::DepthStencilState {
             format: DEPTH_FORMAT,
-            depth_write_enabled: false,
+            // Write depth for cutout foliage/glass so leaves and lily pads
+            // occlude each other and the water pass (which depth-tests against
+            // this buffer) doesn't paint over floating lily pads.
+            depth_write_enabled: true,
             depth_compare: wgpu::CompareFunction::Less,
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
