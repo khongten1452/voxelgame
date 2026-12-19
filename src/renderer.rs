@@ -429,6 +429,7 @@ pub fn create_resources(
         time: [0.0, 0.0, 0.0, 0.0],
         screen: [rw as f32, rh as f32, 1.0 / rw as f32, 1.0 / rh as f32],
         light_view_proj: identity4(),
+        water_style: [0.0, 0.0, 0.0, 0.0],
     };
     let camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("camera_uniform"),
@@ -1241,6 +1242,8 @@ pub struct CameraUniform {
     pub screen: [f32; 4],
     /// World -> sun light-space matrix used to sample the shadow map.
     pub light_view_proj: [[f32; 4]; 4],
+    /// x = water style blend: 0.0 = forest-green lake, 1.0 = turquoise.
+    pub water_style: [f32; 4],
 }
 
 #[repr(C)]

@@ -203,6 +203,10 @@ struct VoxelApp {
     status_frame_count: u32,
     /// Toggle for the on-screen FPS / system-info report (F3).
     show_hud_info: bool,
+    /// Water style blend (0 = forest-green lake, 1 = turquoise), eased.
+    water_style: f32,
+    /// Target water style for the F4 toggle.
+    water_style_target: f32,
     /// Prebuilt text lines for the on-screen info report.
     hud_info_lines: Vec<String>,
     /// FPS value shown in the on-screen report (updated every ~0.5 s).
@@ -323,6 +327,12 @@ impl VoxelApp {
             show_hud_info: std::env::var("VOXEL_HUD")
                 .map(|v| v != "0")
                 .unwrap_or(true),
+            water_style: std::env::var("VOXEL_WATER")
+                .map(|v| if v == "1" { 1.0 } else { 0.0 })
+                .unwrap_or(0.0),
+            water_style_target: std::env::var("VOXEL_WATER")
+                .map(|v| if v == "1" { 1.0 } else { 0.0 })
+                .unwrap_or(0.0),
             hud_info_lines: Vec::new(),
             hud_fps: 0.0,
             hud_frame_ms: 0.0,
@@ -382,6 +392,14 @@ impl VoxelApp {
             format!(
                 "POS: {:.0} {:.0} {:.0}  CHUNKS: {}",
                 self.camera[0], self.camera[1], self.camera[2], chunks
+            ),
+            format!(
+                "WATER: {}  [F4 TOGGLES]",
+                if self.water_style < 0.5 {
+                    "FOREST GREEN"
+                } else {
+                    "TURQUOISE"
+                }
             ),
         ]
     }
@@ -1248,6 +1266,14 @@ impl VoxelApp {
                 // Toggle the on-screen FPS / system-info report.
                 self.show_hud_info = !self.show_hud_info;
             }
+            KeyCode::F4 => {
+                // Toggle the water look: forest-green lake <-> turquoise.
+                self.water_style_target = if self.water_style_target < 0.5 { 1.0 } else { 0.0 };
+                eprintln!(
+                    "[water] style -> {}",
+                    if self.water_style_target > 0.5 { "turquoise" } else { "forest-green lake" }
+                );
+            }
             KeyCode::Space => {
                 // Double-tap space toggles flight mode.
                 let now = std::time::Instant::now();
@@ -1296,6 +1322,13 @@ impl VoxelApp {
         // The shader's sun_direction() multiplies this by 2*pi itself, so upload
         // the fraction (time_of_day - 0.25), not the pre-scaled radians.
         let sun_angle = self.time_of_day - 0.25;
+        // Ease the water style blend toward the toggle target so F4 fades.
+        let dt_w = std::time::Instant::now()
+            .duration_since(self.last_frame)
+            .as_secs_f32()
+            .clamp(0.0001, 0.1);
+        self.water_style += (self.water_style_target - self.water_style)
+            * (1.0 - (-6.0 * dt_w).exp());
 
         let aspect = size.width as f32 / size.height as f32;
         let view_proj = camera_matrix(self.camera, self.yaw, self.pitch, aspect, 1.0, 500.0);
@@ -1314,6 +1347,7 @@ impl VoxelApp {
             time: [self.elapsed, daylight, self.weather, sun_angle],
             screen: [sw, sh, 1.0 / sw, 1.0 / sh],
             light_view_proj,
+            water_style: [self.water_style, 0.0, 0.0, 0.0],
         };
         queue.write_buffer(&res.camera_buffer, 0, bytemuck::cast_slice(&[cam]));
 

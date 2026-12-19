@@ -32,6 +32,8 @@ struct CameraUniform {
     time: vec4<f32>,
     screen: vec4<f32>,
     light_view_proj: mat4x4<f32>,
+    // x = water style: 0 = forest-green lake, 1 = turquoise.
+    water_style: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
@@ -179,8 +181,10 @@ fn solar_radiance(sun: vec3<f32>) -> vec3<f32> {
 
 fn underwater_haze_amt(sun: vec3<f32>) -> vec3<f32> {
     let sky = smoothstep(0.12, 0.82, 1.0) * daylight_amt(sun) * mix(0.65, 1.0, clear_weather_amt());
-    // Neutral grey-teal haze: don't drown the white caustic filaments in blue.
-    return mix(vec3<f32>(0.002, 0.003, 0.003), vec3<f32>(0.088, 0.096, 0.098), sky);
+    // Murky forest-green underwater haze (green mode) or grey-teal (turquoise).
+    let haze_day = mix(vec3<f32>(0.030, 0.062, 0.040), vec3<f32>(0.088, 0.096, 0.098),
+        camera.water_style.x);
+    return mix(vec3<f32>(0.002, 0.003, 0.002), haze_day, sky);
 }
 
 // Tileable water caustic network (after David Hoskins' "Tileable Water
@@ -668,7 +672,7 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     if (cam_below_sea) {
         let dist = length(rel);
         let haze = underwater_haze_amt(sun);
-        let transmission = exp(-0.032 * dist);
+        let transmission = exp(-mix(0.045, 0.032, camera.water_style.x) * dist);
         color = mix(haze, color, transmission);
     }
 

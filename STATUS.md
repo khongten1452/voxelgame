@@ -595,3 +595,38 @@ Branch: working tree is **uncommitted** in `C:\Users\khong\Documents\Qwen\voxelg
 - Verified iew_caustic_under9.png, iew_caustic_deep9.png,
   iew_caustic_top9.png: clean turquoise surface with faint sparkle in direct
   sun, readable filaments in shadow.
+
+## 2026-12-19 - Lake water restyled after reference footage
+
+- User supplied a reference clip (dark emerald-green lake, glossy ripples,
+  dense white sun glints, murky opaque deep water, emerald shallows).
+- src/water.wgsl: AQUATIC_WATER_SCATTER moved from turquoise
+  (0.24, 0.62, 0.78) to dark forest green (0.042, 0.120, 0.062); absorption
+  rebalanced (0.62, 0.24, 0.17) so red/green die first and depth turns murky
+  green; clarity 0.55; depth-graded scatter (jade-green shallow shelves fading
+  to near-black moss at depth), scatter mix 0.94; dimmer, green-tinted wet
+  reflection (reflection * (0.80, 0.90, 0.82), 0.72 mix).
+- Glint: wider forward glitter path (pow 10/42/180 terms, x1.5) and a separate
+  faceted white sparkle layer (fine 6.5x ripple scale, pow 46, x3.0, visible
+  only above mid-facing angles) so sunlit water sparkles like the clip instead
+  of blotchy white caustics; surface caustic reduced to 0.10 gain and 0.16 in
+  direct sun.
+- Underwater haze and shader haze changed to murky forest green
+  (0.030, 0.062, 0.040), transmission exp(-0.045*dist).
+- Verified iew_green_spawn5.png, iew_green_deep5.png,
+  iew_green_top5.png: deep water ~rgb(55,93,64), shallow spawn water darker
+  emerald with green glints; build OK.
+
+### Water style toggle (F4)
+- src/renderer.rs: CameraUniform gains water_style: [f32; 4] (x = 0
+  forest-green lake, 1 turquoise).
+- src/water.wgsl / src/shader.wgsl: body scatter, absorption, clarity,
+  depth-graded shallow tint, night/night-light, scatter mix, reflection tint
+  and gain, and both underwater hazes now blend between the green-lake and
+  turquoise parameter sets from camera.water_style.x.
+- src/main.rs: water_style eased toward water_style_target each frame;
+  **F4** toggles the look in game (smooth fade, logs to console);
+  VOXEL_WATER=1 starts in turquoise (default green). HUD report gains a
+  WATER: FOREST GREEN / TURQUOISE  [F4 TOGGLES] line.
+- Verified iew_toggle_green.png and iew_toggle_turquoise.png (same scene,
+  both styles; HUD line reflects current style). Build OK.

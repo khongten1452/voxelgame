@@ -13,6 +13,8 @@ struct CameraUniform {
     time: vec4<f32>,
     screen: vec4<f32>,
     light_view_proj: mat4x4<f32>,
+    // x = water style: 0 = forest-green lake, 1 = turquoise.
+    water_style: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> camera: CameraUniform;
@@ -40,12 +42,14 @@ struct VertexOutput {
 // ---- Plume constants --------------------------------------------------------
 // Must match world::SEA_LEVEL on the CPU side.
 const SEA_LEVEL: f32 = 126.0;
-const WATER_ABSORPTION: vec3<f32> = vec3<f32>(0.34, 0.095, 0.036);
+// Absorption: red dies fastest, green next, blue last -> murky green depth
+// rather than cyan/blue transparency.
+const WATER_ABSORPTION: vec3<f32> = vec3<f32>(0.62, 0.24, 0.17);
 
 
-// Milky glacial-turquoise body colour (target ~#A7D2D8 on screen), solved
-// back through the tonemap chain: scatter * sun tint * 0.82 mix.
-const AQUATIC_WATER_SCATTER: vec3<f32> = vec3<f32>(0.24, 0.62, 0.78);
+// Deep forest-green lake colour inspired by the reference footage: near-shore
+// water reads emerald, deep water sinks to a dark moss/charcoal green.
+const AQUATIC_WATER_SCATTER: vec3<f32> = vec3<f32>(0.042, 0.120, 0.062);
 
 
 // Muted glacial-lake teal body colour (target ~#AEC3C4 on screen), solved
@@ -56,7 +60,7 @@ const AQUATIC_WATER_SCATTER: vec3<f32> = vec3<f32>(0.24, 0.62, 0.78);
 const WATER_AIR_IOR_RATIO: f32 = 1.0 / 1.333;
 const WATER_RIPPLES: f32 = 1.0;
 const WATER_SPEED: f32 = 2.0;
-const WATER_CLARITY: f32 = 1.0;
+const WATER_CLARITY: f32 = 0.55;
 const NIGHT_BRIGHTNESS: f32 = 0.10;
 const MOONLIGHT: vec3<f32> = vec3<f32>(0.80, 0.88, 1.0);
 const NOON_SUN: vec3<f32> = vec3<f32>(1.0, 0.96, 0.86);
@@ -295,7 +299,7 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let dist_fade = exp(-max(distance - 18.0, 0.0) * 0.008) * (1.0 - smoothstep(130.0, 260.0, distance));
     let grazing_damp = mix(0.45, 1.0, smoothstep(0.015, 0.18, facing));
     let slope = water_ripple_slope(p.xz, camera.time.x, footprint)
-        * mix(0.75, 1.0 + 0.3 * weather, sky_access) * dist_fade * grazing_damp;
+        * mix(0.75, 1.0 + 0.3 * weather, sky_access) * dist_fade * grazing_damp * 1.45;
     let normal = safe_direction(geometric + vec3<f32>(slope.x, 0.0, slope.y) * geometric.y);
 
     // --- Underwater content (clear transmission) ---
@@ -342,29 +346,47 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         let bed_atten = exp(-depth_b * 0.026);
         // White focused sunlight on the seabed. Direct sun already brightens the
         // water body, so back the projection off there and keep the full
-        // strength under the mountain shadow.
+        // strength under the mountain shadow. Only shallow beds show it (the
+        // reference's deeper water is opaque green).
         let bed_shadow = shadow_visible(p, sun);
-        let bed_sun_scale = mix(1.0, 0.30, bed_shadow);
-        background += background * bed_caustic * bed_atten * day_caustic * 0.22 * bed_sun_scale
-            + vec3<f32>(0.46, 0.46, 0.44) * bed_caustic * bed_atten * day_caustic * 0.70 * bed_sun_scale;
+        let bed_sun_scale = mix(1.0, 0.22, bed_shadow);
+        let bed_shallow = 1.0 - smoothstep(1.5, 7.0, depth_b);
+        background += background * bed_caustic * bed_atten * day_caustic * 0.14 * bed_sun_scale * bed_shallow
+            + vec3<f32>(0.42, 0.46, 0.40) * bed_caustic * bed_atten * day_caustic * 0.45 * bed_sun_scale * bed_shallow;
     }
 
+    // --- Water style: 0 = forest-green lake (default), 1 = turquoise. ---
+    let ws = camera.water_style.x;
+
     // --- Plume depth absorption + aquatic scatter ---
-    let absorption = max(1.0 / WATER_CLARITY - 0.25, 0.0);
+    // Deeper water turns opaque dark moss-green (reference look); shallow water
+    // stays clear enough to see the bed tinted emerald.
+    let water_absorption = mix(vec3<f32>(0.62, 0.24, 0.17), vec3<f32>(0.34, 0.095, 0.036), ws);
+    let water_clarity = mix(0.55, 1.0, ws);
+    let water_scatter = mix(vec3<f32>(0.042, 0.120, 0.062), vec3<f32>(0.24, 0.62, 0.78), ws);
+    let water_scatter_shallow = mix(vec3<f32>(0.070, 0.20, 0.10), vec3<f32>(0.45, 0.63, 0.80), ws);
+    let absorption = max(1.0 / water_clarity - 0.25, 0.0);
     let optical_depth = thickness * absorption;
-    var colour = background * exp(-WATER_ABSORPTION * optical_depth);
+    var colour = background * exp(-water_absorption * optical_depth);
     if (sky_access > 0.0) {
-        let scatter_amount = mix(0.55, 1.0, 1.0 - exp(-0.22 * optical_depth)) * sky_access;
+        let scatter_ramp = mix(0.48, 0.22, ws);
+        let scatter_amount = mix(0.22, 1.0, 1.0 - exp(-scatter_ramp * optical_depth)) * sky_access;
         let water_shadow = shadow_visible(p, sun);
-        let sun_shade = mix(0.45, 1.0, water_shadow);
-        // Neutral light: the body colour is a constant milky turquoise, not
-        // tinted by the sun hue, so it stays turquoise under morning light.
-        let aquatic_day = (0.32 + 0.68 * sun_shade * clear)
+        let sun_shade = mix(0.35, 1.0, water_shadow);
+        // Body colour with its own depth gradient: green mode is jade-green in
+        // shallow water fading to near-black moss; turquoise mode is bright
+        // glacial teal up top fading to deep teal.
+        let shallow_tint = exp(-thickness * 0.28);
+        let scatter_colour = mix(water_scatter, water_scatter_shallow, shallow_tint);
+        // Neutral light: the body colour is a constant green/teal, not tinted
+        // by the sun hue, so it stays the same under morning light.
+        let aquatic_day = (mix(0.26, 0.32, ws) + 0.74 * sun_shade * clear)
             * vec3<f32>(1.0) * twilight_daylight_amt(sun) * day;
-        let aquatic_night = vec3<f32>(0.18, 0.28, 0.42) * max(NIGHT_BRIGHTNESS, 0.10);
+        let aquatic_night = mix(vec3<f32>(0.07, 0.12, 0.09), vec3<f32>(0.18, 0.28, 0.42), ws)
+            * max(NIGHT_BRIGHTNESS, 0.10);
         let aquatic_light = mix(aquatic_night, aquatic_day, day);
-        let volume_colour = AQUATIC_WATER_SCATTER * aquatic_light;
-        colour = mix(colour, volume_colour, scatter_amount * 0.70);
+        let volume_colour = scatter_colour * aquatic_light;
+        colour = mix(colour, volume_colour, scatter_amount * mix(0.94, 0.70, ws));
     }
 
     // --- Reflection + glint ---
@@ -375,37 +397,52 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     // Soft SSR of the real terrain/sky at grazing angles.
     var reflection = trace_ssr(p, reflected_direction, sky, sun);
     reflection *= 0.85;
-    let fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(view, normal), 0.0, 1.0), 5.0);
+    let fresnel = 0.03 + 0.97 * pow(1.0 - clamp(dot(view, normal), 0.0, 1.0), 4.4);
     let reflected_visibility = sky_access * above_horizon;
-    colour = mix(colour, reflection, fresnel * reflected_visibility);
+    // Dark glossy mirror in green mode (dimmer, slightly green) vs a brighter
+    // neutral mirror in turquoise mode.
+    let wet_reflection = reflection * mix(vec3<f32>(0.80, 0.90, 0.82), vec3<f32>(0.98, 0.99, 1.0), ws);
+    colour = mix(colour, wet_reflection, fresnel * reflected_visibility * mix(0.72, 0.85, ws));
 
-    // Sun / moon glint. Faded with distance like the ripple normals: far away
-    // the surface is effectively a mirror, so an un-faded glint blows the whole
-    // plane out to white and hides the blue absorption tint.
-    let alignment = max(dot(reflected_direction, select(moon_direction(), sun, sun.y >= 0.0)), 0.0);
-    let glint = (0.28 * pow(alignment, 48.0) + 0.95 * pow(alignment, 256.0))
-        * dist_fade * dist_fade;
+    // Sun / moon glint: broad forward glitter path like the reference footage,
+    // where the sun-facing swell is covered in bright broken sparkles.
+    let light_dir = select(moon_direction(), sun, sun.y >= 0.0);
+    let alignment = max(dot(reflected_direction, light_dir), 0.0);
+    let glint = (0.55 * pow(alignment, 10.0) + 0.80 * pow(alignment, 42.0)
+        + 1.20 * pow(alignment, 180.0)) * dist_fade;
     let moonlight = MOONLIGHT * (0.82 * NIGHT_BRIGHTNESS * moonlight_presence_amt(sun, moon_direction()));
-    let light_colour = mix(moonlight, sun_colour(sun), sun_presence_amt(sun));
-    colour += light_colour * glint * clear * sky_access * max(dot(normal, select(moon_direction(), sun, sun.y >= 0.0)), 0.0)
-        * water_shadow;
+    let light_colour = mix(moonlight, vec3<f32>(1.0, 0.98, 0.94), sun_presence_amt(sun));
+    let glint_fade = smoothstep(0.0, 0.22, facing);
+    colour += light_colour * glint * sky_access * clear * glint_fade
+        * max(dot(normal, light_dir), 0.0) * water_shadow * 1.5;
 
-    // Caustic surface light web: the focused refraction cells catch direct sun
-    // as bright, animated filaments on the water surface (faded at grazing
-    // angles and far distances so it reads as sparkling refraction, not noise).
+    // Individual white sparkles: a finer, faster ripple layer produces tiny
+    // faceted mirror hits toward the sun, like the choppy glints in the clip.
+    let sparkle_slope = water_ripple_slope(p.xz * 6.5 + vec2<f32>(31.7, 17.3),
+        camera.time.x * 1.9, footprint * 0.28);
+    let sparkle_normal = safe_direction(geometric + vec3<f32>(sparkle_slope.x, 0.0, sparkle_slope.y) * 3.4);
+    let sparkle_ref = reflect(-view, sparkle_normal);
+    let sparkle_align = max(dot(sparkle_ref, light_dir), 0.0);
+    let sparkle = pow(sparkle_align, 46.0) * 3.0 * dist_fade
+        * smoothstep(0.15, 0.55, facing);
+    colour += vec3<f32>(1.08, 1.08, 1.04) * sparkle * sky_access * clear * water_shadow
+        * (0.35 + 0.65 * day);
+
+    // Surface caustic web: kept very subtle so the reference's calm, glossy
+    // dark water isn't cluttered (fuller only in the mountain shadow).
     let caustic_vis = sky_access * clear * dist_fade
         * smoothstep(0.02, 0.30, facing) * (0.35 + 0.65 * sun_presence_amt(sun));
     let caustic_light = mix(vec3<f32>(0.92, 0.95, 0.98), sun_colour(sun), 0.45);
-    // Direct sun already washes the surface bright; keep the full sparkle in
-    // the mountain shadow and back it off on directly sunlit water.
-    let surf_sun_scale = mix(1.0, 0.28, water_shadow);
-    colour += caustic_light * surface_caustic * caustic_vis * water_shadow * 0.18
+    let surf_sun_scale = mix(1.0, 0.16, water_shadow);
+    colour += caustic_light * surface_caustic * caustic_vis * water_shadow * 0.10
         * (0.35 + 0.65 * day) * surf_sun_scale;
 
-    // Underwater camera: neutral grey-teal haze (keeps white caustics white).
+    // Underwater camera: murky forest-green haze (green mode) or grey-teal
+    // (turquoise mode).
     if (camera.cam_pos.y < SEA_LEVEL + 0.9) {
-        let transmission = exp(-0.032 * length(rel));
-        let haze = mix(vec3<f32>(0.002, 0.003, 0.003), vec3<f32>(0.088, 0.096, 0.098), day * mix(0.65, 1.0, clear));
+        let transmission = exp(-mix(0.045, 0.032, ws) * length(rel));
+        let haze_day = mix(vec3<f32>(0.030, 0.062, 0.040), vec3<f32>(0.088, 0.096, 0.098), ws);
+        let haze = mix(vec3<f32>(0.002, 0.003, 0.002), haze_day, day * mix(0.65, 1.0, clear));
         colour = mix(haze, colour, transmission);
     }
 
