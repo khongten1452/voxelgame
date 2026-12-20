@@ -266,11 +266,18 @@ pub fn build_chunk_mesh(world: &World, cx: i32, cz: i32) -> ChunkMesh {
                     let neighbor = world.get(nx, ny, nz);
                     let neighbor_block = Block::from_u8(neighbor);
 
-                    // Water: only draw the top surface, and only against air.
+                    // Water: only draw the top surface, and only when exposed to air
+                    // (or to a floating plant like a lily pad sitting on it).
                     if is_water {
                         if offset[1] != 1 { continue; }
-                        if neighbor != Block::Air as u8 { continue; }
-                        emit_water_grid(&mut water, wx, y as i32, wz);
+                        if neighbor == Block::Air as u8 {
+                            emit_water_grid(&mut water, wx, y as i32, wz);
+                        } else if neighbor_block.is_water_plant() {
+                            // The plant occupies the water block above this
+                            // one, so draw the surface at that block's level
+                            // to keep it flush with the neighbouring water.
+                            emit_water_grid(&mut water, wx, y as i32 + 1, wz);
+                        }
                         continue;
                     }
 

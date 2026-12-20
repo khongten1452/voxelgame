@@ -630,3 +630,59 @@ Branch: working tree is **uncommitted** in `C:\Users\khong\Documents\Qwen\voxelg
   WATER: FOREST GREEN / TURQUOISE  [F4 TOGGLES] line.
 - Verified iew_toggle_green.png and iew_toggle_turquoise.png (same scene,
   both styles; HUD line reflects current style). Build OK.
+
+### Hand-made Swiss alpine lake near spawn (pond scene)
+- New `src/pond.rs`: deterministic Swiss-lake scene derived from the
+  reference short (calm emerald lake, sandy shore, wildflower meadow, spruce
+  ring, alpine chalets). Scene = lake basin (R 30, depth ~11, water at site
+  level), 1-block sand beach, 2-4 block grassy bank, wide smoothstep blend
+  back to natural terrain; lily pads + seagrass in the shallows; 16 spruces;
+  2 chalets (plank walls, glass windows, 1x2 door, stepped spruce-wood roof
+  with hay ridge, stone chimney, interior bookshelf/pumpkin/hay) on graded
+  pads; alpine flowers and tall grass on the meadow.
+- `src/world.rs`: `World` gains `pond` + `pond_applied`; `poll_worker` and
+  the procedural `generate_chunk` apply the scene on delivery (region R 80),
+  so chunks streamed in later still match; `design_pond` scores candidate
+  sites around spawn (landlocked, grass, flat, near the original spawn
+  heading) and picks a shore spawn with an open view. VOXEL_NO_POND=1
+  disables the scene (pure procedural world); VOXEL_PONDVIEW=<h> debug
+  camera over the lake; VOXEL_LOG lists top candidates.
+- `src/main.rs`: spawns the player on the lake shore facing the water;
+  chalets/trees/plants decorated per chunk to stay seam-free.
+- `src/mesh.rs`: water top face is now also emitted under a lily pad (at the
+  pad's block level) so lily pads no longer punch 1-block holes into the
+  water surface.
+- Verified view_pond_spawn (shore view: pond, lily pads, far-shore chalet,
+  spruce) and view_pond_top (overview). Build OK.
+
+### Fix: player stuck at lake spawn
+- The pond shore spawn placed the camera at `gy + 1.7`, so with eye height
+  1.62 the player's feet landed at `gy + 0.08` — inside the solid ground
+  block (its top is `gy + 1.0`). Every collision test failed, so neither
+  walking nor flying worked. Spawn now uses `gy + 1.0 + 1.62` (feet on the
+  surface), plus a `spawn_blocked` lift loop so a blocked spawn column can
+  never wedge the player again.
+- Verified with VOXEL_WALK: position advances (43,-101) -> (7,-149). Build OK.
+
+### Swiss valley scene: railway, river, snow-capped peaks, village
+- `src/pond.rs` rewritten from a round pond into a full alpine valley scene:
+  irregular lake (angle-varying radius, sand beach, gravel river mouth),
+  a winding river leaving the lake and cutting a valley corridor, a
+  narrow-gauge rail loop around the lake (~R45, height follows the valley
+  floor) with ballast/sleepers/rail blocks, a station building + platform
+  canopy + brick clock tower on the far shore, a parked steam train, and
+  fence posts along both sides of the track.
+- 6 chalets (4 in a snow-roofed hamlet on the far hillside facing the
+  lake, 2 hay-roof huts elsewhere), ~390 spruce trees on the slopes,
+  flower/tall-grass meadow on the valley floor, stone/snow mountain ring
+  (snow line uses a high-amplitude low-frequency noise so caps stay
+  coherent), all blended back into the procedural/Vanilla world outside
+  radius 100-128.
+- `src/world.rs`: spawn placed on the beach facing the far snow massif
+  (slightly upward pitch), VIEW_RADIUS_CHUNKS raised 8->10 (201 chunks)
+  so the station/train and peaks are within the loaded window. River/rail
+  path helpers shared by terrain shaping and decor.
+- Verified view_valley_spawn (lake + shore + chalets + snow peaks across
+  the water), view_valley_top (full valley layout: irregular lake, river,
+  rail loop, station, train, chalets, forest) and VOXEL_WALK (walking
+  moves, ~100 fps, 548 chunks). Build OK.

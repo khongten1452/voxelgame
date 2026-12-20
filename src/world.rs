@@ -21,7 +21,7 @@ pub const SEA_LEVEL: i32 = 126;
 pub const VANILLA_Y_OFFSET: i32 = -64;
 
 /// How many chunks around the player are kept loaded.
-pub const VIEW_RADIUS_CHUNKS: i32 = 8;
+pub const VIEW_RADIUS_CHUNKS: i32 = 10;
 /// Chunks beyond this radius are unloaded (a little larger than the view radius
 /// so chunks don't thrash at the boundary).
 pub const UNLOAD_RADIUS_CHUNKS: i32 = VIEW_RADIUS_CHUNKS + 3;
@@ -349,6 +349,11 @@ pub struct World {
     /// procedural heightmap.
     vanilla_enabled: bool,
     worker: Option<GenWorker>,
+    /// Hand-made Swiss alpine lake scene near spawn (None = pure procedural).
+    pond: Option<crate::pond::Pond>,
+    /// Chunks already rewritten by the pond scene (so chunks are only ever
+    /// rewritten from *natural* data, never twice).
+    pond_applied: std::collections::HashSet<(i32, i32)>,
 }
 
 impl World {
@@ -443,6 +448,8 @@ impl World {
             seed,
             vanilla_enabled,
             worker,
+            pond: None,
+            pond_applied: std::collections::HashSet::new(),
         }
     }
 
@@ -532,6 +539,15 @@ impl World {
         self.place_trees(cx, cz);
         // Scatter tall grass and flowers on grass surfaces.
         self.place_plants(cx, cz);
+        // The Swiss lake scene, if it reaches this chunk.
+        if let Some(pond) = self.pond.as_ref() {
+            if pond.chunk_touched(cx, cz) {
+                if let Some(d) = self.chunks.get_mut(&(cx, cz)) {
+                    pond.apply(d, cx, cz);
+                }
+                self.pond_applied.insert((cx, cz));
+            }
+        }
     }
 
     /// Scatter tall grass and occasional flowers on exposed grass columns. This
@@ -688,8 +704,232 @@ impl World {
         let mut out = Vec::new();
         if let Some(worker) = &self.worker {
             while let Ok(msg) = worker.rx.try_recv() {
-                self.chunks.insert(msg.coord, msg.data);
+                let mut data = msg.data;
+                // The Swiss lake scene rewrites its region on delivery, so
+                // chunks arriving later (or resent after a neighbour's
+                // decoration spill) still get the hand-made terrain.
+                if let Some(pond) = &self.pond {
+                    if pond.chunk_touched(msg.coord.0, msg.coord.1) {
+                        pond.apply(&mut data, msg.coord.0, msg.coord.1);
+                        self.pond_applied.insert(msg.coord);
+                    }
+                }
+                self.chunks.insert(msg.coord, data);
                 out.push(msg.coord);
+            }
+        }
+        out
+    }
+
+    /// Topmost solid block in a world column (0 if none / unloaded).
+    pub fn surface_height(&self, x: i32, z: i32) -> i32 {
+        for y in (1..WORLD_HEIGHT as i32).rev() {
+            if Block::from_u8(self.get(x, y, z)).is_solid() {
+                return y;
+            }
+        }
+        0
+    }
+
+    /// Mean surface height of a ring of sample points around `c`.
+    pub fn ring_average(&self, c: [i32; 2], radius: i32) -> i32 {
+        let mut sum = 0i64;
+        let mut n = 0i64;
+        for i in 0..16 {
+            let a = (i as f32) * std::f32::consts::TAU / 16.0;
+            let h = self.surface_height(
+                c[0] + (a.cos() * radius as f32).round() as i32,
+                c[1] + (a.sin() * radius as f32).round() as i32,
+            );
+            if h > 0 {
+                sum += h as i64;
+                n += 1;
+            }
+        }
+        if n == 0 {
+            0
+        } else {
+            (sum / n) as i32
+        }
+    }
+
+    /// Score a candidate pond centre: wants land not too far below or above
+    /// the surrounding ring (a lakeside meadow) and a reasonably flat area.
+    /// Rejects sites where the lake would touch the ocean or hang off a cliff.
+    pub fn score_pond_site(&self, c: [i32; 2]) -> i32 {
+        let h = self.surface_height(c[0], c[1]);
+        if h == 0 {
+            return -1000; // chunk not loaded
+        }
+        if h <= SEA_LEVEL || h > SEA_LEVEL + 40 {
+            return -1000;
+        }
+        let top = Block::from_u8(self.get(c[0], h, c[1]));
+        let top_bonus = match top {
+            Block::Grass | Block::MossBlock => 600,
+            Block::Snow => 250,
+            Block::Sand | Block::Dirt => 0,
+            _ => return -300,
+        };
+        // Inner sample ring (lake body): every column must be land above sea
+        // level so the carven basin never opens into the ocean.
+        let mut land_ok = 0;
+        let mut sum = 0i64;
+        let mut n = 0i64;
+        let mut hmin = i32::MAX;
+        let mut hmax = i32::MIN;
+        for i in 0..16 {
+            let a = (i as f32) * std::f32::consts::TAU / 16.0;
+            for &rad in &[10.0f32, 22.0, 34.0] {
+                let hx = c[0] + (a.cos() * rad).round() as i32;
+                let hz = c[1] + (a.sin() * rad).round() as i32;
+                let hh = self.surface_height(hx, hz);
+                if hh > SEA_LEVEL + 1 {
+                    land_ok += 1;
+                }
+                let t = Block::from_u8(self.get(hx, hh, hz));
+                if matches!(t, Block::Grass | Block::MossBlock | Block::Dirt | Block::Snow) {
+                    sum += hh as i64;
+                    n += 1;
+                }
+                hmin = hmin.min(hh);
+                hmax = hmax.max(hh);
+            }
+        }
+        if land_ok < 44 {
+            return -800; // touches ocean / low ground
+        }
+        if n < 30 {
+            return -400;
+        }
+        let ring = (sum / n) as i32;
+        let diff = (h as i64 - ring as i64).abs() as i32;
+        if diff > 16 {
+            return -700;
+        }
+        let _ = (hmin, hmax);
+        // Flatness of the 7x7 around the centre.
+        let mut flat = 0i32;
+        for ox in -3..=3 {
+            for oz in -3..=3 {
+                let hh = self.surface_height(c[0] + ox, c[1] + oz);
+                if hh != 0 && (hh - h).abs() <= 4 {
+                    flat += 1;
+                }
+            }
+        }
+        if flat < 28 {
+            return -500;
+        }
+        500 - diff * 8 + flat * 6 + top_bonus
+    }
+
+    /// Design the Swiss alpine lake near the spawn, rewrite every loaded chunk
+    /// it touches, and return the shore spawn point (position, yaw, pitch)
+    /// looking across the lake. Later chunks get the scene applied on delivery.
+    pub fn design_pond(
+        &mut self,
+        spawn: [f32; 3],
+    ) -> Option<(crate::pond::Pond, Vec<(i32, i32)>, ([f32; 3], f32, f32))> {
+        use std::f32::consts::TAU;
+        let pond = crate::pond::Pond::design(self, spawn)?;
+        let touched = self.apply_pond_loaded(&pond);
+        self.pond = Some(pond.clone());
+        // Spawn on the shore on the side nearest to the original spawn that has
+        // an open view (low ground behind the camera) so the mountain cliff
+        // doesn't wall off the view.
+        let dx0 = spawn[0] - pond.center[0] as f32;
+        let dz0 = spawn[2] - pond.center[1] as f32;
+        let spawn_ang = if dx0.abs() + dz0.abs() < 1.0 {
+            0.6
+        } else {
+            dz0.atan2(dx0)
+        };
+        let shore_d = pond.lake_r(spawn_ang) + 1.9;
+        let mut best: Option<(i32, f32, i32, i32)> = None; // score, ang, px, pz
+        for k in 0..32u32 {
+            let a = spawn_ang + (k as f32) * TAU / 32.0;
+            let shore_a = pond.lake_r(a) + 1.9;
+            let _ = shore_d;
+            let px = pond.center[0] + (a.cos() * shore_a).round() as i32;
+            let pz = pond.center[1] + (a.sin() * shore_a).round() as i32;
+            // Surrounding terrain height around the viewpoint (sides and back,
+            // excluding the direction toward the lake): prefer an open
+            // lakeside meadow over a cliff hugging the camera.
+            let mut surround_h = 0i32;
+            let mut n = 0i32;
+            for s in 0..12u32 {
+                let a2 = a + 0.6 + s as f32 * (TAU - 1.2) / 11.0;
+                for &r in &[10.0f32, 18.0] {
+                    let hx = px + (a2.cos() * r).round() as i32;
+                    let hz = pz + (a2.sin() * r).round() as i32;
+                    let h = self.surface_height(hx, hz);
+                    if h > 0 {
+                        surround_h += h;
+                        n += 1;
+                    }
+                }
+            }
+            let avg_h = if n > 0 { surround_h / n } else { 0 };
+            let behind_me = self.surface_height(
+                px + (a.cos() * 12.0).round() as i32,
+                pz + (a.sin() * 12.0).round() as i32,
+            );
+            let gy = self.surface_height(px, pz);
+            if gy <= pond.wy {
+                continue;
+            }
+            // Want the bank beside/behind to be a low meadow (≈ bank height,
+            // not a mountain wall), with the mountain behind the far shore.
+            let excess = (avg_h - (pond.wy + 6)).max(0) + (behind_me - (pond.wy + 6)).max(0);
+            let ang_delta = (k.min(32 - k) as f32) * (TAU / 32.0);
+            let score = -excess * 10 - (ang_delta * 15.0) as i32;
+            if best.as_ref().map_or(true, |b| score > b.0) {
+                best = Some((score, a, px, pz));
+            }
+        }
+        let (_, ang, px, pz) = best.unwrap_or_else(|| {
+            let sd = pond.lake_r(spawn_ang) + 1.9;
+            (
+                0,
+                spawn_ang,
+                pond.center[0] + (spawn_ang.cos() * sd).round() as i32,
+                pond.center[1] + (spawn_ang.sin() * sd).round() as i32,
+            )
+        });
+        let gy = self.surface_height(px, pz);
+        if gy == 0 {
+            return None;
+        }
+        // `gy` is the ground block's index; its top surface is at gy + 1.
+        // Stand the player's feet on that surface (eye height 1.62).
+        let pos = [px as f32 + 0.5, gy as f32 + 1.0 + 1.62, pz as f32 + 0.5];
+        // Camera forward is (sin(yaw), _, cos(yaw)); aim at the lake centre,
+        // tilted slightly down to frame the water.
+        let to_x = pond.center[0] as f32 - pos[0];
+        let to_z = pond.center[1] as f32 - pos[2];
+        let yaw = to_x.atan2(to_z);
+        let _ = ang;
+        // Tilt slightly up so the shore, village and snow-capped peaks are
+        // all in frame.
+        Some((pond, touched, (pos, yaw, 0.07)))
+    }
+
+    /// Apply the pond scene to loaded chunks that fall inside its region
+    /// (each chunk at most once, tracked in `pond_applied`).
+    fn apply_pond_loaded(&mut self, pond: &crate::pond::Pond) -> Vec<(i32, i32)> {
+        let mut out = Vec::new();
+        let coords: Vec<(i32, i32)> = self.chunks.keys().copied().collect();
+        for (cx, cz) in coords {
+            if self.pond_applied.contains(&(cx, cz)) {
+                continue;
+            }
+            if pond.chunk_touched(cx, cz) {
+                if let Some(d) = self.chunks.get_mut(&(cx, cz)) {
+                    pond.apply(d, cx, cz);
+                }
+                self.pond_applied.insert((cx, cz));
+                out.push((cx, cz));
             }
         }
         out

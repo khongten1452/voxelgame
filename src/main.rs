@@ -1,4 +1,5 @@
 mod vanilla;
+mod pond;
 mod world;
 mod mesh;
 mod renderer;
@@ -177,6 +178,8 @@ struct VoxelApp {
     player_height: f32,
     /// Chunks that need remeshing next frame (edited or newly streamed).
     dirty_chunks: HashSet<(i32, i32)>,
+    /// Swiss lake scene centre + water level, when one was built.
+    pond_center: Option<([i32; 2], i32)>,
     /// Last chunk the player was in, to detect streaming needs.
     last_player_chunk: (i32, i32),
     /// Accumulator for the FPS report.
@@ -281,6 +284,30 @@ struct GpuMesh {
 }
 
 impl VoxelApp {
+    /// True if the player's bounding box at the current camera position
+    /// intersects a solid block (used to make sure the spawn isn't embedded).
+    fn spawn_blocked(&self, world: &world::World) -> bool {
+        let feet = [
+            self.camera[0],
+            self.camera[1] - self.eye_height,
+            self.camera[2],
+        ];
+        let r = self.player_radius;
+        let h = self.player_height;
+        let min = [feet[0] - r, feet[1], feet[2] - r];
+        let max = [feet[0] + r, feet[1] + h, feet[2] + r];
+        for x in (min[0].floor() as i32)..=(max[0].floor() as i32) {
+            for y in (min[1].floor() as i32)..=(max[1].floor() as i32) {
+                for z in (min[2].floor() as i32)..=(max[2].floor() as i32) {
+                    if world::Block::from_u8(world.get(x, y, z)).is_solid() {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
+
     fn new() -> Self {
         Self {
             window: None,
@@ -310,6 +337,7 @@ impl VoxelApp {
             player_radius: 0.3,
             player_height: 1.8,
             dirty_chunks: HashSet::new(),
+            pond_center: None,
             last_player_chunk: (i32::MIN, i32::MIN),
             fps_accum: 0.0,
             cpu_ms_accum: 0.0,
@@ -873,6 +901,36 @@ impl ApplicationHandler for VoxelApp {
         self.camera = spawn_pos;
         self.pitch = spawn_pitch;
         self.yaw = spawn_yaw;
+        // Hand-made Swiss alpine lake near the spawn (VOXEL_NO_POND=1 skips it
+        // to get the pure procedural world back). The player spawns on the
+        // lakeshore looking across the water.
+        if std::env::var("VOXEL_NO_POND").is_err() {
+            if let Some((pond, remeshed, (shore_pos, shore_yaw, shore_pitch))) =
+                world.design_pond(spawn_pos)
+            {
+                eprintln!(
+                    "[pond] Swiss lake at ({}, {}), water level {}, {} chunks reshaped, spawn {:?}",
+                    pond.center[0], pond.center[1], pond.wy, remeshed.len(), shore_pos
+                );
+                for c in remeshed {
+                    self.dirty_chunks.insert(c);
+                }
+                self.camera = shore_pos;
+                self.yaw = shore_yaw;
+                self.pitch = shore_pitch;
+                self.pond_center = Some((pond.center, pond.wy));
+                // Safety: if the spawn column is somehow blocked (e.g. a
+                // plant/tree grown there), lift the camera until the player's
+                // bounding box is free so movement/collision can't wedge us.
+                let mut lifts = 0;
+                while self.spawn_blocked(&world) && lifts < 16 {
+                    self.camera[1] += 1.0;
+                    lifts += 1;
+                }
+            } else {
+                eprintln!("[pond] no suitable site near spawn; world stays procedural");
+            }
+        }
         // Debug: VOXEL_AIR lifts the camera high above the terrain for an
         // overview (used to check chunk seams and worldgen quality).
         if std::env::var("VOXEL_AIR").is_ok() {
@@ -934,6 +992,18 @@ impl ApplicationHandler for VoxelApp {
                 self.pitch = parts[4];
                 self.flying = true;
                 eprintln!("[spawn] CAM override -> {:?}", self.camera);
+            }
+        }
+        // Debug: VOXEL_PONDVIEW flies high above the Swiss lake looking down at it
+        // (used to inspect the hand-made scene layout).
+        if let Ok(v) = std::env::var("VOXEL_PONDVIEW") {
+            let h: f32 = v.trim().parse().unwrap_or(48.0);
+            if let Some((c, wy)) = self.pond_center {
+                self.camera = [c[0] as f32 + 0.5, wy as f32 + h, c[1] as f32 + 0.5];
+                self.pitch = -1.2;
+                self.yaw = 0.0;
+                self.flying = true;
+                eprintln!("[spawn] PONDVIEW -> {:?}", self.camera);
             }
         }
         // Debug: VOXEL_TOPDOWN=<height> flies the camera over the deepest water
