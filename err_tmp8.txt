@@ -1,0 +1,25 @@
+[dlss] trying C:\Users\khong\Documents\Qwen\voxelgame\target\release\_nvngx.dll
+[dlss] loaded library, resolving symbols
+[dlss] loaded NGX runtime from C:\Users\khong\Documents\Qwen\voxelgame\target\release\_nvngx.dll
+[gpu] backend=Vulkan name="NVIDIA GeForce RTX 3090" device_type=DiscreteGpu driver="NVIDIA"
+[dlss] init args: inst=0x1491ca347f0 phys=0x1491ce2b3f0 dev=0x1491cf69920 gipa=0x7ff82abaebf0 gdpa=0x7ff82abaa140
+[dlss] required device extensions (4): ["VK_NVX_binary_import", "VK_NVX_image_view_handle", "VK_EXT_buffer_device_address", "VK_KHR_push_descriptor"]
+[dlss] calling NVSDK_NGX_VULKAN_Init (core=true)...
+[dlss] using NVSDK_NGX_VULKAN_Init_ProjectID (custom engine)
+[dlss] NVSDK_NGX_VULKAN_Init returned 0x00000001
+[dlss] NGX initialised on Vulkan device
+[dlss] init_vulkan => true
+[dlss] NGX runtime loaded from C:\Windows\System32\DriverStore\FileRepository\nv_dispsi.inf_amd64_671c0a23616db704\_nvngx.dll
+[vanilla] Soulshale terrain generator ready (seed 12345, sea level 63)
+[1797773557.314] [boot] initial worldgen: 441 chunks ready in 9827 ms
+[spawn] no shoreline candidate (land 11083, flat 10344); using best land [-139.5, 156.62, -31.5]
+[1797773559.254] [spawn] pos [-139.5, 156.62, -31.5] pitch -0.18 yaw 0.5
+[pond] valley: 743 trees, 59 river pts, 600 rail pts, 19 houses, 3 paths
+[pond] Swiss lake at (-136, -124), water level 153, 186 chunks reshaped, spawn [-123.5, 165.62, -94.5]
+[region] Zermatt at (509, -379), water level 160, 0 chunks reshaped
+[herd] spawned 28 animals
+[1797773563.395] [boot] initial meshing done in 3206 ms (441 chunks)
+[farlod] built 384x384 cells in 64 ms
+[dlss] DLSS feature created (853x480 -> 1280x720)
+[1797773573.399] [status] fps~114 pos=-124,-95 chunks=534 meshes=534 animals=28 mem=488MB
+screenshot written to shot_wmap

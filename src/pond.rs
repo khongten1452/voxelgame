@@ -22,8 +22,12 @@ const R: f32 = 30.0;
 const CORE: f32 = 118.0;
 /// Outer blend radius back into the procedural/Vanilla terrain.
 const BLEND: f32 = 150.0;
+/// Terrain merge radius: between CORE and MERGE the valley height crossfades
+/// smoothly into the surrounding continental (Europe) terrain so the scene
+/// has no hard circular wall.
+const MERGE: f32 = 196.0;
 /// Region of influence (column rewrite + decor) around the lake center.
-const REGION: i32 = 150;
+const REGION: i32 = 200;
 
 #[derive(Clone)]
 struct House {
@@ -656,10 +660,16 @@ impl Pond {
         let dx = x - self.center[0] as f32;
         let dz = z - self.center[1] as f32;
         let r = (dx * dx + dz * dz).sqrt();
-        if r >= BLEND {
+        if r >= MERGE {
             return None;
         }
-        Some(self.valley_h(x, z))
+        let wt = (1.0 - smooth(CORE, MERGE, r)).clamp(0.0, 1.0);
+        let vh = self.valley_h(x, z);
+        if wt >= 1.0 {
+            return Some(vh);
+        }
+        let eh = crate::europe::height(x, z);
+        Some(eh + (vh - eh) * wt)
     }
 
     fn push_block(&mut self, x: i32, y: i32, z: i32, b: Block) {
@@ -1687,11 +1697,22 @@ impl Pond {
                 let dx = wx as f32 - self.center[0] as f32;
                 let dz = wz as f32 - self.center[1] as f32;
                 let r = (dx * dx + dz * dz).sqrt();
-                let wt = (1.0 - smooth(CORE, BLEND, r)).clamp(0.0, 1.0);
+                let wt = (1.0 - smooth(CORE, MERGE, r)).clamp(0.0, 1.0);
                 if wt <= 0.0 {
                     continue;
                 }
-                let h = self.valley_h(wx as f32, wz as f32).round() as i32;
+                // Existing column height (continental terrain already written
+                // by europe::apply_chunk) so the valley crossfades into it.
+                let old_h = if wt < 1.0 {
+                    crate::europe::height(wx as f32, wz as f32).round() as i32
+                } else {
+                    0
+                };
+                let mut hf = self.valley_h(wx as f32, wz as f32);
+                if wt < 1.0 && old_h > 0 {
+                    hf = old_h as f32 + (hf - old_h as f32) * wt;
+                }
+                let h = hf.round() as i32;
                 let wxf = wx as f32;
                 let wzf = wz as f32;
                 let (riv_d, _, _) = self.river_dist(wxf, wzf);
@@ -1785,9 +1806,22 @@ impl Pond {
                 }
             }
         }
-        // Decor blocks (trees, buildings, fences, train, ...) on top.
+        // Decor blocks (trees, buildings, fences, train, ...) on top. In the
+        // blended rim the ground was shifted toward the continental terrain,
+        // so shift the decor vertically by the same delta to keep trees rooted.
         if let Some(list) = self.decor.get(&(cx, cz)) {
             for &(x, y, z, b) in list {
+                let dx = x as f32 - self.center[0] as f32;
+                let dz = z as f32 - self.center[1] as f32;
+                let r = (dx * dx + dz * dz).sqrt();
+                let wt = (1.0 - smooth(CORE, MERGE, r)).clamp(0.0, 1.0);
+                let mut y = y;
+                if wt < 1.0 && wt > 0.0 {
+                    let vh = self.valley_h(x as f32, z as f32);
+                    let eh = crate::europe::height(x as f32, z as f32);
+                    let delta = ((eh + (vh - eh) * wt) - vh).round() as i32;
+                    y += delta;
+                }
                 if y < 1 || y >= WORLD_HEIGHT as i32 {
                     continue;
                 }

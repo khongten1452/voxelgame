@@ -1,6 +1,9 @@
 // Minimal 2D HUD: crosshair + hotbar + minimap. Drawn as screen-space quads in
 // normalized device space (-1..1). Solid-colour quads carry a negative uv.x;
-// quads with a valid uv rect sample the minimap texture.
+// quads with a valid uv rect sample the minimap texture. Instances with
+// uv.x < -1.5 are arrow/dart primitives pointing local +Y rotated by uv.y
+// (clockwise, radians); half.x = length and half.y = half-width in half-height
+// screen units.
 
 struct HudUniform {
     // x = selected hotbar slot (0..8), y = aspect ratio, z/w unused
@@ -28,6 +31,30 @@ struct Instance {
 
 @vertex
 fn vs_main(@builtin(vertex_index) vi: u32, inst: Instance) -> VsOut {
+    var out: VsOut;
+    if (inst.uv0.x < -1.5) {
+        // Dart-shaped heading arrow: tip, left barb, notch, tip, notch, right barb.
+        var pts = array<vec2<f32>, 6>(
+            vec2<f32>(0.0, 1.0),
+            vec2<f32>(-0.62, -0.78),
+            vec2<f32>(0.0, -0.36),
+            vec2<f32>(0.0, 1.0),
+            vec2<f32>(0.0, -0.36),
+            vec2<f32>(0.62, -0.78),
+        );
+        var p = pts[vi];
+        p = vec2<f32>(p.x * inst.half.y, p.y * inst.half.x);
+        let a = inst.uv0.y;
+        let ca = cos(a);
+        let sa = sin(a);
+        // Clockwise rotation from screen-up.
+        let rp = vec2<f32>(p.x * ca + p.y * sa, -p.x * sa + p.y * ca);
+        let ndc = inst.center + vec2<f32>(rp.x / hud.params.y, rp.y);
+        out.pos = vec4<f32>(ndc, 0.0, 1.0);
+        out.color = inst.color;
+        out.uv = vec2<f32>(-1.0, 0.0);
+        return out;
+    }
     // Unit quad corners (0,0 top-left .. 1,1 bottom-right).
     var corners = array<vec2<f32>, 6>(
         vec2<f32>(0.0, 0.0),
@@ -39,7 +66,6 @@ fn vs_main(@builtin(vertex_index) vi: u32, inst: Instance) -> VsOut {
     );
     let c = corners[vi];
     let ndc = inst.center + vec2<f32>(c.x * 2.0 - 1.0, 1.0 - c.y * 2.0) * inst.half;
-    var out: VsOut;
     out.pos = vec4<f32>(ndc, 0.0, 1.0);
     out.color = inst.color;
     out.uv = inst.uv0.xy + c * inst.uv0.zw;
@@ -48,7 +74,7 @@ fn vs_main(@builtin(vertex_index) vi: u32, inst: Instance) -> VsOut {
 
 @fragment
 fn fs_main(input: VsOut) -> @location(0) vec4<f32> {
-    // Negative uv.x marks a solid-colour quad.
+    // Negative uv.x marks a solid-colour quad / primitive.
     if (input.uv.x < 0.0) {
         return input.color;
     }

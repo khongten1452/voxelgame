@@ -251,7 +251,9 @@ fn aerial_opacity(rel_pos: vec3<f32>) -> f32 {
     }
     let density = air_density(average_height);
     let path = (distance - 16.0) * smoothstep(16.0, 80.0, distance);
-    let optical_depth = density * path * 0.28 * 1.0 * 1.0;
+    // Thinner haze so the distant European coast/sea (several km out) stays
+    // readable while the near valley keeps its soft aerial perspective.
+    let optical_depth = density * path * 0.14 * 1.0 * 1.0;
     return 1.0 - exp(-optical_depth);
 }
 
@@ -560,20 +562,16 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let bt = input.block_type;
     let is_plant = (bt >= 12.0 && bt <= 15.0) || (bt >= 34.0 && bt <= 50.0);
     let is_lily = bt == 36.0;
-    let cutout_threshold = select(0.1, 0.42, is_plant || is_lily);
+    let is_leaves = bt == 9.0 || bt == 28.0 || bt == 30.0;
+    let cutout_threshold = select(0.1, 0.42, is_plant || is_lily || is_leaves);
     if (tex.a < cutout_threshold) {
         discard;
     }
     var out_alpha = 1.0;
-    let is_leaves = bt == 9.0 || bt == 28.0 || bt == 30.0;
-    if (is_leaves) {
-        // Cutout foliage: keep opaque pixels fully solid and drop the rest, so
-        // leaves don't ghost through each other as translucent planes.
-        out_alpha = clamp(tex.a, 0.0, 1.0);
-    } else if (bt == 11.0) {
+    if (bt == 11.0) {
         out_alpha = 0.35;
     }
-    if (is_plant || is_lily) {
+    if (is_plant || is_lily || is_leaves) {
         out_alpha = 1.0;
     }
 

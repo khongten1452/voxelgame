@@ -362,6 +362,9 @@ pub struct World {
     worker: Option<GenWorker>,
     /// Hand-made Swiss alpine lake scene near spawn (None = pure procedural).
     pond: Option<crate::pond::Pond>,
+    /// Hand-built Swiss region #2 (Zermatt / Matterhorn), placed away from
+    /// the Interlaken valley. `None` until designed.
+    zermatt: Option<crate::zermatt::Zermatt>,
     /// Chunks already rewritten by the pond scene (so chunks are only ever
     /// rewritten from *natural* data, never twice).
     pond_applied: std::collections::HashSet<(i32, i32)>,
@@ -470,6 +473,7 @@ impl World {
             vanilla_gen,
             worker,
             pond: None,
+            zermatt: None,
             pond_applied: std::collections::HashSet::new(),
             far_lod: None,
             far_lod_pending: None,
@@ -557,6 +561,11 @@ impl World {
                 }
             }
         }
+        // Continental European terrain (Alpine belt, foothills, distant sea)
+        // replaces the Vanilla/procedural shape everywhere; the hand-built
+        // Swiss regions blend on top of it below.
+        crate::europe::apply_chunk(&mut data, cx, cz);
+        crate::europe::decorate(&mut data, cx, cz);
         self.chunks.insert((cx, cz), data);
         // Trees are placed after the base terrain so they can span chunks.
         self.place_trees(cx, cz);
@@ -571,6 +580,43 @@ impl World {
                 self.pond_applied.insert((cx, cz));
             }
         }
+        // The Zermatt region, if it reaches this chunk.
+        if let Some(z) = self.zermatt.as_ref() {
+            if z.chunk_touched(cx, cz) {
+                if let Some(d) = self.chunks.get_mut(&(cx, cz)) {
+                    z.apply(d, cx, cz);
+                }
+                self.pond_applied.insert((cx, cz));
+            }
+        }
+    }
+
+    /// Design the Zermatt region relative to the Interlaken valley, rewrite
+    /// any loaded chunks it touches and return those chunks' coordinates.
+    pub fn design_zermatt(&mut self) -> Vec<(i32, i32)> {
+        let Some(c) = self.pond.as_ref().map(|p| p.center) else {
+            return Vec::new();
+        };
+        let Some(z) = crate::zermatt::Zermatt::design(c) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        let keys: Vec<(i32, i32)> = self.chunks.keys().copied().collect();
+        for (cx, cz) in keys {
+            if z.chunk_touched(cx, cz) {
+                if let Some(d) = self.chunks.get_mut(&(cx, cz)) {
+                    z.apply(d, cx, cz);
+                    out.push((cx, cz));
+                }
+                self.pond_applied.insert((cx, cz));
+            }
+        }
+        self.zermatt = Some(z);
+        out
+    }
+
+    pub fn zermatt(&self) -> Option<&crate::zermatt::Zermatt> {
+        self.zermatt.as_ref()
     }
 
     /// Scatter tall grass and occasional flowers on exposed grass columns. This
@@ -580,7 +626,7 @@ impl World {
             for lz in 0..CHUNK_SIZE as i32 {
                 let wx = cx * CHUNK_SIZE as i32 + lx;
                 let wz = cz * CHUNK_SIZE as i32 + lz;
-                let h = self.height_at(wx, wz);
+                let h = self.surface_height(wx, wz);
                 if h <= SEA_LEVEL + 1 {
                     continue; // no plants on beaches / underwater
                 }
@@ -615,7 +661,7 @@ impl World {
             for lz in 2..CHUNK_SIZE as i32 - 2 {
                 let wx = cx * CHUNK_SIZE as i32 + lx;
                 let wz = cz * CHUNK_SIZE as i32 + lz;
-                let h = self.height_at(wx, wz);
+                let h = self.surface_height(wx, wz);
                 if h <= SEA_LEVEL + 1 {
                     continue; // no trees on beaches / underwater
                 }
@@ -733,12 +779,22 @@ impl World {
         if let Some(worker) = &self.worker {
             while let Ok(msg) = worker.rx.try_recv() {
                 let mut data = msg.data;
+                // Continental Europe shape first (Alps -> plains -> sea), then
+                // the hand-built Swiss regions blend on top.
+                crate::europe::apply_chunk(&mut data, msg.coord.0, msg.coord.1);
+                crate::europe::decorate(&mut data, msg.coord.0, msg.coord.1);
                 // The Swiss lake scene rewrites its region on delivery, so
                 // chunks arriving later (or resent after a neighbour's
                 // decoration spill) still get the hand-made terrain.
                 if let Some(pond) = &self.pond {
                     if pond.chunk_touched(msg.coord.0, msg.coord.1) {
                         pond.apply(&mut data, msg.coord.0, msg.coord.1);
+                        self.pond_applied.insert(msg.coord);
+                    }
+                }
+                if let Some(z) = &self.zermatt {
+                    if z.chunk_touched(msg.coord.0, msg.coord.1) {
+                        z.apply(&mut data, msg.coord.0, msg.coord.1);
                         self.pond_applied.insert(msg.coord);
                     }
                 }
@@ -1187,6 +1243,7 @@ impl World {
             .map(|(k, v)| (*k, v.clone()))
             .collect();
         let pond = self.pond.clone();
+        let zermatt = self.zermatt.clone();
         let seed = self.seed;
         let vanilla = self.vanilla_handle();
         let (tx, rx) = std::sync::mpsc::channel();
@@ -1248,6 +1305,7 @@ impl World {
                     .clamp(1, 16);
                 let rows_per = (size + nthreads - 1) / nthreads;
                 let pond_ref = pond.as_ref();
+                let zermatt_ref = zermatt.as_ref();
                 let van_ref = vanilla.as_ref();
                 {
                     let chunk_top = &chunk_top;
@@ -1340,18 +1398,32 @@ impl World {
                                                 continue;
                                             }
                                         }
-                                        let h = if let Some(v) = van_ref {
-                                            v.height_at(wx, wz).unwrap_or(SEA_LEVEL)
-                                        } else {
-                                            procedural_height(seed, wx, wz)
-                                        };
-                                        hr[cx] = h as i16;
-                                        wr[cx] = false;
-                                        tr[cx] = 0;
-                                        if h < SEA_LEVEL {
-                                            wr[cx] = true;
-                                            tr[cx] = Block::Water as u8;
+                                        if let Some(p) = zermatt_ref {
+                                            if let Some(h) = p.far_info(wx as f32 + 2.0, wz as f32 + 2.0) {
+                                                let wy = p.wy();
+                                                if h <= wy as f32 - 1.0 {
+                                                    hr[cx] = wy as i16;
+                                                    wr[cx] = true;
+                                                    tr[cx] = Block::Water as u8;
+                                                } else {
+                                                    hr[cx] = h.round() as i16;
+                                                    wr[cx] = false;
+                                                    tr[cx] = if h > wy as f32 + 36.0 {
+                                                        Block::Snow as u8
+                                                    } else if h > wy as f32 + 22.0 {
+                                                        Block::Stone as u8
+                                                    } else {
+                                                        Block::Grass as u8
+                                                    };
+                                                }
+                                                continue;
+                                            }
                                         }
+                                        let _ = (seed, van_ref);
+                                        let (hh, ww, tt) = crate::europe::sample(wx, wz);
+                                        hr[cx] = hh;
+                                        wr[cx] = ww;
+                                        tr[cx] = tt;
                                     }
                                 }
                             });
@@ -1408,6 +1480,7 @@ impl World {
         let n = lod.size;
         let cell = lod.cell;
         let pond = self.pond.clone();
+        let zermatt = self.zermatt.clone();
         let seed = self.seed;
         // Fill only cells beyond the detailed chunk window around the player;
         // loaded detailed columns are picked up on the next full rebuild.
@@ -1443,11 +1516,33 @@ impl World {
                                 )
                             }
                         }
-                        None => (procedural_height(seed, wx, wz) as i16, false, 0),
+                        None => crate::europe::sample(wx, wz),
+                    }
+                } else if let Some(z) = &zermatt {
+                    match z.far_info(wx as f32 + 2.0, wz as f32 + 2.0) {
+                        Some(h) => {
+                            let wy = z.wy();
+                            if h <= wy as f32 - 1.0 {
+                                (wy as i16, true, Block::Water as u8)
+                            } else {
+                                let hh = h.round() as i16;
+                                (
+                                    hh,
+                                    false,
+                                    if h > wy as f32 + 36.0 {
+                                        Block::Snow as u8
+                                    } else if h > wy as f32 + 22.0 {
+                                        Block::Stone as u8
+                                    } else {
+                                        Block::Grass as u8
+                                    },
+                                )
+                            }
+                        }
+                        None => crate::europe::sample(wx, wz),
                     }
                 } else {
-                    let h = procedural_height(seed, wx, wz);
-                    (h as i16, h < SEA_LEVEL, if h < SEA_LEVEL { Block::Water as u8 } else { 0 })
+                    crate::europe::sample(wx, wz)
                 };
                 lod.heights[i] = h;
                 lod.water[i] = w;
