@@ -222,6 +222,24 @@ struct VoxelApp {
     /// Adapter/system details gathered at startup for the info report.
     gpu_name: String,
     gpu_backend: String,
+    /// Far-distance LOD terrain mesh (opaque terrain + water) built from the
+    /// coarse heightmap so the horizon shows real terrain.
+    far_opaque: Option<GpuMesh>,
+    far_water: Option<GpuMesh>,
+    /// Last time the far mesh was rebuilt (rate-limits rebuilds).
+    far_mesh_time: std::time::Instant,
+    /// Minimap: shown/hidden, map center (world block), span, and image data.
+    minimap_visible: bool,
+    minimap_center: [i32; 2],
+    minimap_span: i32,
+    minimap_image: Option<(usize, Vec<u8>)>,
+    minimap_dirty: bool,
+    /// Cursor position in physical window pixels (for minimap clicks).
+    cursor_px: (f64, f64),
+    /// Screen rect (x, y, w, h) of the minimap in physical pixels, set each frame.
+    minimap_screen_rect: (f32, f32, f32, f32),
+    /// Debug: VOXEL_MAPCLICK="px,py" simulates a minimap click once.
+    map_click_pending: Option<(f64, f64)>,
 }
 
 /// Current process resident memory in MB (0 if unavailable).
@@ -331,7 +349,9 @@ impl VoxelApp {
             screenshot_path: std::env::var("VOXEL_SCREENSHOT").ok(),
             elapsed: 0.0,
             hotbar_index: 0,
-            time_of_day: 0.3, // morning
+            // Clear midday so the alpine lake reads like the Swiss reference
+            // (bright turquoise water, clear sky); F5 / VOXEL_DAY still change it.
+            time_of_day: 0.5,
             weather: 0.0,
             eye_height: 1.62,
             player_radius: 0.3,
@@ -355,12 +375,14 @@ impl VoxelApp {
             show_hud_info: std::env::var("VOXEL_HUD")
                 .map(|v| v != "0")
                 .unwrap_or(true),
+            // Default to the turquoise glacial-lake look of the Swiss reference;
+            // F4 toggles to dark forest-green and VOXEL_WATER=0 forces that.
             water_style: std::env::var("VOXEL_WATER")
-                .map(|v| if v == "1" { 1.0 } else { 0.0 })
-                .unwrap_or(0.0),
+                .map(|v| if v == "0" { 0.0 } else { 1.0 })
+                .unwrap_or(1.0),
             water_style_target: std::env::var("VOXEL_WATER")
-                .map(|v| if v == "1" { 1.0 } else { 0.0 })
-                .unwrap_or(0.0),
+                .map(|v| if v == "0" { 0.0 } else { 1.0 })
+                .unwrap_or(1.0),
             hud_info_lines: Vec::new(),
             hud_fps: 0.0,
             hud_frame_ms: 0.0,
@@ -368,6 +390,20 @@ impl VoxelApp {
             hud_time: 0.0,
             gpu_name: String::new(),
             gpu_backend: String::new(),
+            far_opaque: None,
+            far_water: None,
+            far_mesh_time: std::time::Instant::now() - std::time::Duration::from_secs(10),
+            minimap_visible: std::env::var("VOXEL_NOMAP").is_err(),
+            minimap_center: [0, 0],
+            minimap_span: 1024,
+            minimap_image: None,
+            minimap_dirty: false,
+            cursor_px: (0.0, 0.0),
+            minimap_screen_rect: (0.0, 0.0, 0.0, 0.0),
+            map_click_pending: std::env::var("VOXEL_MAPCLICK").ok().and_then(|v| {
+                let p: Vec<f64> = v.split(',').filter_map(|s| s.trim().parse().ok()).collect();
+                if p.len() == 2 { Some((p[0], p[1])) } else { None }
+            }),
         }
     }
 
@@ -816,6 +852,257 @@ fn upload_animal_mesh(
     queue.write_buffer(index_buffer.as_ref().unwrap(), 0, ibytes);
 }
 
+/// Build a low-detail mesh for the far-distance terrain from the coarse LOD
+/// heightmap. Cells that fall inside the loaded detailed chunk window are
+/// skipped (the detailed meshes cover them). The grid is continuous (sloped
+/// quads, no gaps) and uses the same textured vertex format as chunks, so the
+/// scene/water pipelines draw it with real sun shading and aerial perspective.
+fn build_far_mesh(
+    world: &world::World,
+    lod: &world::FarLod,
+) -> (mesh::MeshBuffers, mesh::MeshBuffers) {
+    let mut opaque = mesh::MeshBuffers::default();
+    let mut water = mesh::MeshBuffers::default();
+    let n = lod.size;
+    let cell = lod.cell;
+    let not_loaded = |cx: i32, cz: i32| -> bool {
+        let wx = lod.origin[0] + cx * cell + cell / 2;
+        let wz = lod.origin[1] + cz * cell + cell / 2;
+        !world.chunk_loaded(wx >> 4, wz >> 4)
+    };
+    // Continuous grid vertex heights: min over the 4 adjacent cells.
+    let mut gh = vec![f32::NAN; (n + 1) * (n + 1)];
+    let mut gtop = vec![0u8; (n + 1) * (n + 1)];
+    let mut gwater = vec![false; (n + 1) * (n + 1)];
+    for gz in 0..=n {
+        for gx in 0..=n {
+            let mut mh = i16::MAX;
+            let mut wt = false;
+            let mut top = 0u8;
+            let mut any = false;
+            for dz in -1..=1i32 {
+                for dx in -1..=1i32 {
+                    let cx = gx as i32 + dx;
+                    let cz = gz as i32 + dz;
+                    if cx < 0 || cz < 0 || cx >= n as i32 || cz >= n as i32 {
+                        continue;
+                    }
+                    let i = cx as usize + cz as usize * n;
+                    let h = lod.heights[i];
+                    if h == i16::MIN {
+                        continue;
+                    }
+                    any = true;
+                    if h < mh {
+                        mh = h;
+                        wt = lod.water[i];
+                        top = lod.top[i];
+                    }
+                }
+            }
+            if any {
+                gh[gx + gz * (n + 1)] = mh as f32 + 1.0;
+                gtop[gx + gz * (n + 1)] = top;
+                gwater[gx + gz * (n + 1)] = wt;
+            }
+        }
+    }
+    for cz in 0..n {
+        for cx in 0..n {
+            if !not_loaded(cx as i32, cz as i32) {
+                continue;
+            }
+            let i = cx + cz * n;
+            let h = lod.heights[i];
+            if h == i16::MIN {
+                continue;
+            }
+            if lod.water[i] {
+                // Flat water quad at the cell's water height.
+                let y = h as f32 + 0.9;
+                let x0 = (lod.origin[0] + cx as i32 * cell) as f32;
+                let z0 = (lod.origin[1] + cz as i32 * cell) as f32;
+                let x1 = x0 + cell as f32;
+                let z1 = z0 + cell as f32;
+                let vi = water.vertices.len() as u32;
+                for (p, uv) in [
+                    ([x0, y, z0], [0.0f32, 0.0f32]),
+                    ([x1, y, z0], [1.0, 0.0]),
+                    ([x1, y, z1], [1.0, 1.0]),
+                    ([x0, y, z1], [0.0, 1.0]),
+                ] {
+                    water.vertices.push(mesh::Vertex {
+                        pos: p,
+                        normal: [0.0, 1.0, 0.0],
+                        uv,
+                        block_type: world::Block::Water as u8 as f32,
+                        ao: 1.0,
+                    });
+                }
+                water.indices.extend_from_slice(&[vi, vi + 1, vi + 2, vi, vi + 2, vi + 3]);
+                continue;
+            }
+            let (gx, gz) = (cx, cz);
+            let h00 = gh[gx + gz * (n + 1)];
+            let h10 = gh[gx + 1 + gz * (n + 1)];
+            let h01 = gh[gx + (gz + 1) * (n + 1)];
+            let h11 = gh[gx + 1 + (gz + 1) * (n + 1)];
+            if h00.is_nan() || h10.is_nan() || h01.is_nan() || h11.is_nan() {
+                continue;
+            }
+            // Pick the atlas tile from height and the recorded top block.
+            let top = lod.top[i] as u8;
+            let minh = h00.min(h10).min(h01).min(h11);
+            let maxh = h00.max(h10).max(h01).max(h11);
+            let tile = if top == world::Block::Water as u8 {
+                textures::TILE_SAND
+            } else if top == world::Block::Snow as u8 || maxh > 190.0 {
+                textures::TILE_SNOW
+            } else if minh > 168.0 {
+                textures::TILE_STONE
+            } else if top == world::Block::Sand as u8 {
+                textures::TILE_SAND
+            } else {
+                textures::TILE_GRASS_TOP
+            };
+            let bt = if tile == textures::TILE_SNOW {
+                world::Block::Snow as u8
+            } else if tile == textures::TILE_STONE {
+                world::Block::Stone as u8
+            } else if tile == textures::TILE_SAND {
+                world::Block::Sand as u8
+            } else {
+                world::Block::Grass as u8
+            };
+            let [u0, v0, u1, v1] = textures::tile_uv(tile);
+            let x0 = (lod.origin[0] + cx as i32 * cell) as f32;
+            let z0 = (lod.origin[1] + cz as i32 * cell) as f32;
+            let x1 = x0 + cell as f32;
+            let z1 = z0 + cell as f32;
+            let vi = opaque.vertices.len() as u32;
+            let pts = [
+                ([x0, h00, z0], [u0, v1]),
+                ([x1, h10, z0], [u1, v1]),
+                ([x1, h11, z1], [u1, v0]),
+                ([x0, h01, z1], [u0, v0]),
+            ];
+            // Per-vertex slope normals from the height field so the terrain is
+            // lit by the sun instead of looking flat.
+            let cellf = cell as f32;
+            for (pi, (p, uv)) in pts.iter().enumerate() {
+                let (vgx, vgz) = match pi {
+                    0 => (gx, gz),
+                    1 => (gx + 1, gz),
+                    2 => (gx + 1, gz + 1),
+                    _ => (gx, gz + 1),
+                };
+                let hc = gh[vgx + vgz * (n + 1)];
+                let hl = if vgx > 0 { gh[vgx - 1 + vgz * (n + 1)] } else { hc };
+                let hr = if vgx < n { gh[vgx + 1 + vgz * (n + 1)] } else { hc };
+                let hu = if vgz > 0 { gh[vgx + (vgz - 1) * (n + 1)] } else { hc };
+                let hd = if vgz < n { gh[vgx + (vgz + 1) * (n + 1)] } else { hc };
+                if hl.is_nan() { }
+                let dx = (hr - hl) / (cellf * 1.0);
+                let dz = (hd - hu) / (cellf * 1.0);
+                let len = (dx * dx + 1.0 + dz * dz).sqrt();
+                let nrm = [(-dx / len), 1.0 / len, (-dz / len)];
+                opaque.vertices.push(mesh::Vertex {
+                    pos: *p,
+                    normal: nrm,
+                    uv: *uv,
+                    block_type: bt as f32,
+                    ao: 1.0,
+                });
+            }            opaque.indices.extend_from_slice(&[vi, vi + 1, vi + 2, vi, vi + 2, vi + 3]);
+        }
+    }
+    (opaque, water)
+}
+
+/// Build an RGBA minimap image from the far LOD heightmap, centered on
+/// `center` (world block coords) and covering `span` blocks across. Cells
+/// outside the LOD are filled with a dark blue.
+fn build_minimap_image(
+    lod: &world::FarLod,
+    center: [i32; 2],
+    span: i32,
+    size: usize,
+) -> Vec<u8> {
+    let mut img = vec![0u8; size * size * 4];
+    let sea = world::SEA_LEVEL as f32;
+    for py in 0..size {
+        for px in 0..size {
+            let fx = px as f32 / (size - 1) as f32 - 0.5;
+            let fz = py as f32 / (size - 1) as f32 - 0.5;
+            let wx = center[0] as f32 + fx * span as f32;
+            let wz = center[1] as f32 + fz * span as f32;
+            let (r, g, b) = match lod.cell_at(wx.floor() as i32, wz.floor() as i32) {
+                Some((cx, cz)) => {
+                    let i = lod.idx(cx, cz);
+                    let h = lod.heights[i];
+                    if h == i16::MIN {
+                        (18, 32, 56)
+                    } else if lod.water[i] {
+                        // Shallower (lower terrain under water is unknown; use
+                        // a light-to-dark water shade by distance from land).
+                        let gx = cx as i32;
+                        let gz = cz as i32;
+                        let mut shore = 8i32;
+                        for dz in -2..=2i32 {
+                            for dx in -2..=2i32 {
+                                let nx = gx + dx;
+                                let nz = gz + dz;
+                                if nx >= 0 && nz >= 0 && nx < lod.size as i32 && nz < lod.size as i32 {
+                                    let j = nx as usize + nz as usize * lod.size;
+                                    if !lod.water[j] {
+                                        shore = shore.min(dx.abs().max(dz.abs()));
+                                    }
+                                }
+                            }
+                        }
+                        let t = (shore as f32 / 3.0).clamp(0.0, 1.0);
+                        (
+                            (38.0 + 18.0 * (1.0 - t)) as u8,
+                            (98.0 + 34.0 * (1.0 - t)) as u8,
+                            (116.0 + 30.0 * (1.0 - t)) as u8,
+                        )
+                    } else {
+                        let hf = h as f32;
+                        let top = lod.top[i];
+                        if top == world::Block::Snow as u8 || hf > 190.0 {
+                            let t = ((hf - 190.0) / 40.0).clamp(0.0, 1.0);
+                            ((238.0 - 20.0 * t) as u8, (240.0 - 16.0 * t) as u8, (246.0 - 6.0 * t) as u8)
+                        } else if hf > 168.0 {
+                            let t = ((hf - 158.0) / 32.0).clamp(0.0, 1.0);
+                            (
+                                (120.0 + 70.0 * t) as u8,
+                                (116.0 + 70.0 * t) as u8,
+                                (106.0 + 74.0 * t) as u8,
+                            )
+                        } else {
+                            // Lowland: lighten with height, darken near water.
+                            let t = ((hf - (sea + 1.0)) / 30.0).clamp(0.0, 1.0);
+                            let dir = (((wx * 0.05).sin() + (wz * 0.05).cos()) * 0.5 + 0.5) * 10.0;
+                            (
+                                (74.0 + 30.0 * t + dir) as u8,
+                                (120.0 + 26.0 * t + dir * 1.2) as u8,
+                                (62.0 + 8.0 * t) as u8,
+                            )
+                        }
+                    }
+                }
+                None => (18, 32, 56),
+            };
+            let i = (px + py * size) * 4;
+            img[i] = r;
+            img[i + 1] = g;
+            img[i + 2] = b;
+            img[i + 3] = 255;
+        }
+    }
+    img
+}
+
 fn build_gpu_mesh(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -853,7 +1140,7 @@ impl ApplicationHandler for VoxelApp {
             event_loop
                 .create_window(
                     WindowAttributes::default()
-                        .with_title("VoxelGame — Rust + Vulkan + SEUS shaders + DLSS")
+                        .with_title("VoxelGame â€” Rust + Vulkan + SEUS shaders + DLSS")
                         .with_inner_size(winit::dpi::PhysicalSize::new(
                             std::env::var("VOXEL_W").ok().and_then(|s| s.parse().ok()).unwrap_or(1280u32),
                             std::env::var("VOXEL_H").ok().and_then(|s| s.parse().ok()).unwrap_or(720u32),
@@ -1123,9 +1410,22 @@ impl ApplicationHandler for VoxelApp {
                     }
                 }
             }
+            WindowEvent::CursorMoved { position, .. } => {
+                self.cursor_px = (position.x, position.y);
+            }
             WindowEvent::MouseInput { state, button, .. } => {
                 if state == ElementState::Pressed {
                     if !self.grabbed {
+                        // A click inside the minimap teleports there; any other
+                        // click grabs the cursor for gameplay.
+                        if button == MouseButton::Left {
+                            if let Some(target) =
+                                self.minimap_click_target(self.cursor_px.0, self.cursor_px.1)
+                            {
+                                self.teleport_to(target[0], target[1]);
+                                return;
+                            }
+                        }
                         self.grabbed = true;
                         if let Some(window) = &self.window {
                             let _ = window.set_cursor_grab(CursorGrabMode::Locked);
@@ -1336,6 +1636,18 @@ impl VoxelApp {
                 // Toggle the on-screen FPS / system-info report.
                 self.show_hud_info = !self.show_hud_info;
             }
+            KeyCode::KeyM => {
+                // Toggle the minimap.
+                self.minimap_visible = !self.minimap_visible;
+            }
+            KeyCode::Equal | KeyCode::NumpadAdd => {
+                // Zoom the minimap out.
+                self.minimap_span = (self.minimap_span * 2).min(4096);
+            }
+            KeyCode::Minus | KeyCode::NumpadSubtract => {
+                // Zoom the minimap in.
+                self.minimap_span = (self.minimap_span / 2).max(256);
+            }
             KeyCode::F4 => {
                 // Toggle the water look: forest-green lake <-> turquoise.
                 self.water_style_target = if self.water_style_target < 0.5 { 1.0 } else { 0.0 };
@@ -1363,7 +1675,176 @@ impl VoxelApp {
         }
     }
 
+    /// Keep the far-distance LOD terrain and the minimap image up to date:
+    /// request a coarse heightmap around the player (built on a helper thread),
+    /// upload the far terrain mesh, and refresh the minimap texture when the
+    /// player has moved far enough.
+    fn update_far_system(&mut self) {
+        if self.device.is_none() || self.queue.is_none() || self.resources.is_none() {
+            return;
+        }
+        let cx = self.camera[0].floor() as i32;
+        let cz = self.camera[2].floor() as i32;
+        let mut lod_updated = false;
+        if let Some(world) = &mut self.world {
+            world.request_far_lod([cx, cz]);
+            if world.poll_far_lod() {
+                lod_updated = true;
+            }
+        }
+        // Rebuild the minimap when a new LOD arrived or the player moved a
+        // quarter of the map span away from the map centre.
+        let moved = (cx - self.minimap_center[0]).abs() > self.minimap_span / 4
+            || (cz - self.minimap_center[1]).abs() > self.minimap_span / 4;
+        let want_minimap = self.minimap_visible
+            && (lod_updated || self.minimap_image.is_none() || moved)
+            && self.far_mesh_time.elapsed().as_secs_f32() > 0.2;
+        let rebuild_far = lod_updated || self.far_opaque.is_none();
+        if !(want_minimap || rebuild_far) {
+            return;
+        }
+        let Some(world) = &self.world else { return };
+        let Some(lod) = world.far_lod() else { return };
+        let device = self.device.as_ref().unwrap();
+        let queue = self.queue.as_ref().unwrap();
+        if rebuild_far && self.far_mesh_time.elapsed().as_secs_f32() > 0.2 {
+            let (op, wa) = build_far_mesh(world, lod);
+            self.far_opaque = build_gpu_mesh(device, queue, &op);
+            self.far_water = build_gpu_mesh(device, queue, &wa);
+            self.far_mesh_time = std::time::Instant::now();
+        }
+        if want_minimap {
+            let size = 384usize;
+            let center = [cx, cz];
+            let img = build_minimap_image(lod, center, self.minimap_span, size);
+            if let Some(res) = &self.resources {
+                queue.write_texture(
+                    wgpu::ImageCopyTexture {
+                        texture: &res.minimap_texture,
+                        mip_level: 0,
+                        origin: wgpu::Origin3d::ZERO,
+                        aspect: wgpu::TextureAspect::All,
+                    },
+                    &img,
+                    wgpu::ImageDataLayout {
+                        offset: 0,
+                        bytes_per_row: Some((size * 4) as u32),
+                        rows_per_image: Some(size as u32),
+                    },
+                    wgpu::Extent3d {
+                        width: size as u32,
+                        height: size as u32,
+                        depth_or_array_layers: 1,
+                    },
+                );
+            }
+            self.minimap_image = Some((size, img));
+            self.minimap_center = center;
+            self.far_mesh_time = std::time::Instant::now();
+        }
+    }
+    /// World-space target for a click at physical pixel (px, py) on the minimap,
+    /// if the click is inside the minimap. Returns None otherwise.
+    fn minimap_click_target(&self, px: f64, py: f64) -> Option<[f32; 2]> {
+        if !self.minimap_visible {
+            return None;
+        }
+        let (rx, ry, rw, rh) = self.minimap_screen_rect;
+        if rw <= 1.0 || rh <= 1.0 {
+            return None;
+        }
+        let fx = (px as f32 - rx) / rw;
+        let fy = (py as f32 - ry) / rh;
+        if !(0.0..=1.0).contains(&fx) || !(0.0..=1.0).contains(&fy) {
+            return None;
+        }
+        // Undo the map rotation to get the world offset from the map centre.
+        let (mut sx, mut sy) = (fx * 2.0 - 1.0, fy * 2.0 - 1.0);
+        for _ in 0..(4 - (self.minimap_rot() % 4)) % 4 {
+            let nx = sy;
+            let ny = -sx;
+            sx = nx;
+            sy = ny;
+        }
+        let wx = self.minimap_center[0] as f32 + sx * 0.5 * self.minimap_span as f32;
+        let wz = self.minimap_center[1] as f32 + sy * 0.5 * self.minimap_span as f32;
+        Some([wx, wz])
+    }
+
+    /// Minimap orientation in quarter-turns clockwise (so "up" is the direction
+    /// the player faces).
+    fn minimap_rot(&self) -> i32 {
+        // yaw 0 looks toward +Z (south). Map up should be the facing direction:
+        // rotate the map so +Z points up => 2 quarter turns; yaw PI (north) => 0.
+        let q = ((std::f32::consts::PI - self.yaw) / std::f32::consts::FRAC_PI_2).round() as i32;
+        q.rem_euclid(4)
+    }
+
+    /// Teleport the player to a world (x, z) on the minimap, landing on the
+    /// surface (or keeping the current height if the area isn't loaded yet).
+    fn teleport_to(&mut self, x: f32, z: f32) {
+        let ix = x.floor() as i32;
+        let iz = z.floor() as i32;
+        let world = self.world.as_mut();
+        let mut y = None;
+        if let Some(w) = world {
+            w.request_far_lod([ix, iz]);
+            // If the target chunk is already loaded, use the real surface.
+            if w.chunk_loaded(ix >> 4, iz >> 4) {
+                let mut h = w.surface_height(ix, iz);
+                if h <= 0 {
+                    h = self.camera[1].floor() as i32;
+                }
+                // Lift above water / plants so the player doesn't spawn inside.
+                let mut yf = h as f32 + 2.0;
+                for _ in 0..8 {
+                    let b = world::Block::from_u8(w.get(ix, yf.floor() as i32, iz));
+                    if !b.is_solid() {
+                        break;
+                    }
+                    yf += 1.0;
+                }
+                y = Some(yf);
+            } else if let Some(lod) = w.far_lod() {
+                if let Some(h) = lod.height_at(ix, iz) {
+                    y = Some(h + 2.0);
+                }
+            }
+        }
+        self.camera[0] = ix as f32 + 0.5;
+        self.camera[2] = iz as f32 + 0.5;
+        if let Some(y) = y {
+            self.camera[1] = y.max(self.eye_height + 1.0);
+        }
+        self.velocity = [0.0; 3];
+        // Refresh the coarse heightmap around the destination immediately (fast
+        // procedural/pond fill) so the minimap and far terrain don't show stale
+        // terrain while the target chunks stream in, and re-centre the map.
+        if let Some(w) = self.world.as_mut() {
+            w.patch_far_lod_fast([ix, iz]);
+        }
+        self.minimap_center = [ix, iz];
+        self.minimap_image = None;
+        self.far_opaque = None;
+        self.far_water = None;
+        self.far_mesh_time = std::time::Instant::now() - std::time::Duration::from_secs(10);
+        // Force the streaming code to notice the jump and load the area.
+        self.last_player_chunk = (i32::MIN, i32::MIN);
+        eprintln!("[minimap] teleport -> ({:.1}, {:.1}, {:.1})", self.camera[0], self.camera[1], self.camera[2]);
+    }
+
     fn render(&mut self) {
+        self.update_far_system();
+        // Debug: simulate a minimap click once the map rect from a previous
+        // frame is known (VOXEL_MAPCLICK="px,py").
+        if let Some((px, py)) = self.map_click_pending {
+            if self.minimap_screen_rect.2 > 1.0 {
+                self.map_click_pending = None;
+                if let Some(t) = self.minimap_click_target(px, py) {
+                    self.teleport_to(t[0], t[1]);
+                }
+            }
+        }
         let Some(window) = &self.window else { return };
         let Some(device) = &self.device else { return };
         let Some(queue) = &self.queue else { return };
@@ -1491,6 +1972,12 @@ impl VoxelApp {
                     pass.draw_indexed(0..m.index_count, 0, 0..1);
                 }
             }
+            // Far LOD terrain casts shadows too.
+            if let Some(m) = &self.far_opaque {
+                pass.set_vertex_buffer(0, m.vertex_buffer.slice(..));
+                pass.set_index_buffer(m.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(0..m.index_count, 0, 0..1);
+            }
             // Animals cast shadows too.
             if let Some((vb, ib)) = self.animal_vertex_buffer.as_ref().zip(self.animal_index_buffer.as_ref()) {
                 pass.set_vertex_buffer(0, vb.slice(..));
@@ -1535,6 +2022,12 @@ impl VoxelApp {
                     pass.set_index_buffer(m.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
                     pass.draw_indexed(0..m.index_count, 0, 0..1);
                 }
+            }
+            // Far LOD terrain (distant horizon).
+            if let Some(m) = &self.far_opaque {
+                pass.set_vertex_buffer(0, m.vertex_buffer.slice(..));
+                pass.set_index_buffer(m.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(0..m.index_count, 0, 0..1);
             }
             // Cutout pass (leaves/glass/plants) with alpha blending, same target.
             pass.set_pipeline(&res.cutout_pipeline);
@@ -1620,6 +2113,12 @@ impl VoxelApp {
                     pass.draw_indexed(0..m.index_count, 0, 0..1);
                 }
             }
+            // Far LOD water (distant ocean/lake surfaces).
+            if let Some(m) = &self.far_water {
+                pass.set_vertex_buffer(0, m.vertex_buffer.slice(..));
+                pass.set_index_buffer(m.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(0..m.index_count, 0, 0..1);
+            }
             }
         }
 
@@ -1689,13 +2188,27 @@ impl VoxelApp {
             } else {
                 Vec::new()
             };
-            let instances = build_hud_instances(
+            let minimap_state = if self.minimap_visible && self.minimap_image.is_some() {
+                Some(HudMinimap {
+                    image: self.minimap_image.as_ref().map(|(s, v)| (*s, v.as_slice())),
+                    center: self.minimap_center,
+                    span: self.minimap_span,
+                    player: self.camera,
+                    yaw: self.yaw,
+                    rot: self.minimap_rot(),
+                })
+            } else {
+                None
+            };
+            let (instances, map_rect) = build_hud_instances(
                 self.hotbar_index,
                 aspect,
                 size.width,
                 size.height,
                 &info_lines,
+                minimap_state.as_ref(),
             );
+            self.minimap_screen_rect = map_rect;
             let count = instances.len().min(res.hud_instance_capacity as usize) as u32;
             if count > 0 {
                 queue.write_buffer(
@@ -1816,12 +2329,25 @@ impl VoxelApp {
             } else {
                 Vec::new()
             };
-            let instances = build_hud_instances(
+            let minimap_state = if self.minimap_visible && self.minimap_image.is_some() {
+                Some(HudMinimap {
+                    image: self.minimap_image.as_ref().map(|(s, v)| (*s, v.as_slice())),
+                    center: self.minimap_center,
+                    span: self.minimap_span,
+                    player: self.camera,
+                    yaw: self.yaw,
+                    rot: self.minimap_rot(),
+                })
+            } else {
+                None
+            };
+            let (instances, _map_rect) = build_hud_instances(
                 self.hotbar_index,
                 aspect,
                 width,
                 height,
                 &info_lines,
+                minimap_state.as_ref(),
             );
             let count = instances.len().min(res.hud_instance_capacity as usize) as u32;
             if count > 0 {
@@ -1968,9 +2494,8 @@ fn glyph_rows(c: char) -> Option<[&'static str; 7]> {
 /// Append bitmap-font text quads to a HUD instance list. `x`/`y` are the
 /// top-left corner of the first glyph in NDC (-1..1); `px` is the width of one
 /// glyph pixel in NDC x units (glyph pixels are kept square on screen using
-/// `aspect`). Returns the advance width in NDC x units.
 fn push_hud_text(
-    v: &mut Vec<[f32; 8]>,
+    v: &mut Vec<[f32; 12]>,
     text: &str,
     x: f32,
     y: f32,
@@ -1988,7 +2513,7 @@ fn push_hud_text(
                     if cell == b'#' {
                         let cx = cursor + (c as f32 + 0.5) * px;
                         let cy = y - (r as f32 + 0.5) * glyph_py;
-                        v.push([cx, cy, px * 0.5, glyph_py * 0.5, rgba[0], rgba[1], rgba[2], rgba[3]]);
+                        v.push([cx, cy, px * 0.5, glyph_py * 0.5, rgba[0], rgba[1], rgba[2], rgba[3], -1.0, 0.0, 0.0, 0.0]);
                     }
                 }
             }
@@ -1998,24 +2523,47 @@ fn push_hud_text(
     cursor - x
 }
 
-/// Build HUD quad instances: a crosshair at the centre, a hotbar at the bottom
-/// with the selected slot highlighted, and (optionally) the on-screen FPS /
-/// system-info report in the top-left corner. Each instance is
-/// [center_x, center_y, half_x, half_y, r, g, b, a] in NDC (-1..1).
+/// Transform a point (px, py) in minimap-normalized space (0..1 across) by
+/// rotating `rot` quarter-turns clockwise and return the distance from the
+/// centre in half-extents (for the player arrow).
+fn minimap_rot(x: f32, y: f32, quarter: i32) -> (f32, f32) {
+    // (x, y) relative to center in -1..1.
+    let (mut rx, mut ry) = (x * 2.0 - 1.0, y * 2.0 - 1.0);
+    for _ in 0..quarter.rem_euclid(4) {
+        let nx = -ry;
+        let ny = rx;
+        rx = nx;
+        ry = ny;
+    }
+    (rx, ry)
+}
+
+/// The HUD's minimap image and state, passed to `build_hud_instances`.
+pub struct HudMinimap<'a> {
+    pub image: Option<(usize, &'a [u8])>,
+    pub center: [i32; 2],
+    pub span: i32,
+    pub player: [f32; 3],
+    pub yaw: f32,
+    pub rot: i32,
+}
+
 fn build_hud_instances(
     selected: usize,
     aspect: f32,
     width: u32,
     height: u32,
     info_lines: &[String],
-) -> Vec<[f32; 8]> {
+    minimap: Option<&HudMinimap>,
+) -> (Vec<[f32; 12]>, (f32, f32, f32, f32)) {
     let mut v = Vec::new();
+    let mut map_rect = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
 
     // Crosshair: two thin bars at the centre.
     let ch = 0.012;
     let len = 0.03;
-    v.push([0.0, 0.0, len, ch / aspect, 1.0, 1.0, 1.0, 0.85]);
-    v.push([0.0, 0.0, ch, len, 1.0, 1.0, 1.0, 0.85]);
+    v.push([0.0, 0.0, len, ch / aspect, 1.0, 1.0, 1.0, 0.85, -1.0, 0.0, 0.0, 0.0]);
+    v.push([0.0, 0.0, ch, len, 1.0, 1.0, 1.0, 0.85, -1.0, 0.0, 0.0, 0.0]);
 
     // Hotbar: 9 slots along the bottom.
     let slots = 9;
@@ -2028,14 +2576,14 @@ fn build_hud_instances(
     for i in 0..slots {
         let cx = start_x + i as f32 * (slot_w * 2.0 + gap);
         // Slot background (dark translucent).
-        v.push([cx, y, slot_w, slot_h, 0.0, 0.0, 0.0, 0.45]);
+        v.push([cx, y, slot_w, slot_h, 0.0, 0.0, 0.0, 0.45, -1.0, 0.0, 0.0, 0.0]);
         // Slot border.
         let bw = 0.004;
         let bc = if i == selected { [1.0, 1.0, 1.0, 0.95] } else { [0.3, 0.3, 0.3, 0.8] };
-        v.push([cx, y + slot_h, slot_w, bw, bc[0], bc[1], bc[2], bc[3]]);
-        v.push([cx, y - slot_h, slot_w, bw, bc[0], bc[1], bc[2], bc[3]]);
-        v.push([cx - slot_w, y, bw, slot_h, bc[0], bc[1], bc[2], bc[3]]);
-        v.push([cx + slot_w, y, bw, slot_h, bc[0], bc[1], bc[2], bc[3]]);
+        v.push([cx, y + slot_h, slot_w, bw, bc[0], bc[1], bc[2], bc[3], -1.0, 0.0, 0.0, 0.0]);
+        v.push([cx, y - slot_h, slot_w, bw, bc[0], bc[1], bc[2], bc[3], -1.0, 0.0, 0.0, 0.0]);
+        v.push([cx - slot_w, y, bw, slot_h, bc[0], bc[1], bc[2], bc[3], -1.0, 0.0, 0.0, 0.0]);
+        v.push([cx + slot_w, y, bw, slot_h, bc[0], bc[1], bc[2], bc[3], -1.0, 0.0, 0.0, 0.0]);
     }
 
     // On-screen FPS / system-info report (top-left), with a dark translucent
@@ -2063,6 +2611,7 @@ fn build_hud_instances(
             0.0,
             0.0,
             0.42,
+            -1.0, 0.0, 0.0, 0.0,
         ]);
         // Accent bar on the left edge.
         v.push([
@@ -2074,6 +2623,7 @@ fn build_hud_instances(
             0.85,
             1.0,
             0.85,
+            -1.0, 0.0, 0.0, 0.0,
         ]);
         for (i, line) in info_lines.iter().enumerate() {
             let y = top - i as f32 * line_h;
@@ -2086,9 +2636,79 @@ fn build_hud_instances(
         }
     }
 
-    v
-}
+    // Minimap (top-right): a square panel with the heightmap image, a border,
+    // the player's position/direction marker and a compass hint.
+    if let Some(mm) = minimap {
+        if width > 0 && height > 0 {
+            let size_px = (height as f32 * 0.36).clamp(140.0, 420.0);
+            let half_ndc_x = size_px / width as f32;
+            let half_ndc_y = size_px / height as f32;
+            let margin_px = (height as f32 * 0.025).max(10.0);
+            let cx = 1.0 - margin_px / width as f32 - half_ndc_x;
+            let cy = 1.0 - margin_px / height as f32 - half_ndc_y;
+            // Store the rect (in physical pixels) for click handling.
+            let rx = (cx - half_ndc_x) * 0.5 * width as f32 + width as f32 * 0.5;
+            let ry = (1.0 - (cy + half_ndc_y)) * 0.5 * height as f32;
+            map_rect = (rx, ry, size_px, size_px);
+            // Outer border.
+            let bw = 2.0 / width as f32;
+            let bcol = [0.92, 0.95, 1.0, 0.9];
+            let bh_x = 2.0 / height as f32;
+            v.push([cx, cy + half_ndc_y + bh_x, half_ndc_x + bw, bh_x, bcol[0], bcol[1], bcol[2], bcol[3], -1.0, 0.0, 0.0, 0.0]);
+            v.push([cx, cy - half_ndc_y - bh_x, half_ndc_x + bw, bh_x, bcol[0], bcol[1], bcol[2], bcol[3], -1.0, 0.0, 0.0, 0.0]);
+            v.push([cx - half_ndc_x - bw, cy, bw, half_ndc_y + bh_x, bcol[0], bcol[1], bcol[2], bcol[3], -1.0, 0.0, 0.0, 0.0]);
+            v.push([cx + half_ndc_x + bw, cy, bw, half_ndc_y + bh_x, bcol[0], bcol[1], bcol[2], bcol[3], -1.0, 0.0, 0.0, 0.0]);
+            // Map image (rotated by quarter turns via the uv rect).
+            if let Some((size, _)) = mm.image {
+                let rot = mm.rot.rem_euclid(4);
+                // uv rect of the visible portion: full image, rotated.
+                let (uvx, uvy, uvw, uvh) = match rot {
+                    0 => (0.0, 0.0, 1.0, 1.0),
+                    1 => (1.0, 0.0, -1.0, 1.0),
+                    2 => (1.0, 1.0, -1.0, -1.0),
+                    _ => (0.0, 1.0, 1.0, -1.0),
+                };
+                let _ = size;
+                v.push([cx, cy, half_ndc_x, half_ndc_y, 1.0, 1.0, 1.0, 1.0, uvx, uvy, uvw, uvh]);
+            }
+            // Player marker: a small bright square with a heading arrow (three
+            // dots stepping in the look direction).
+            let px = (mm.player[0] - mm.center[0] as f32) / mm.span as f32;
+            let pz = (mm.player[2] - mm.center[1] as f32) / mm.span as f32;
+            let (mut sx, mut sy) = minimap_rot(px + 0.5, pz + 0.5, mm.rot);
+            // Marker outside the map window: clamp to the edge.
+            sx = sx.clamp(-0.95, 0.95);
+            sy = sy.clamp(-0.95, 0.95);
+            let mx = cx + sx * half_ndc_x;
+            let my = cy - sy * half_ndc_y;
+            let mp = 2.2 / height as f32;
+            let mpx = mp * aspect;
+            v.push([mx, my, mp * 2.0, mp * 2.0, 0.1, 0.1, 0.1, 0.75, -1.0, 0.0, 0.0, 0.0]);
+            v.push([mx, my, mp * 1.5 * aspect, mp * 1.5, 1.0, 0.3, 0.22, 0.98, -1.0, 0.0, 0.0, 0.0]);
+            v.push([mx, my, mp * 0.9 * aspect, mp * 0.9, 1.0, 1.0, 1.0, 1.0, -1.0, 0.0, 0.0, 0.0]);
+            let (fx, fz) = (mm.yaw.sin(), mm.yaw.cos());
+            let (ax, ay) = minimap_rot(fx * 0.5 + 0.5, fz * 0.5 + 0.5, mm.rot);
+            for k in 1..=4 {
+                let step = k as f32 * 0.022;
+                let axs = mx + ax * step * half_ndc_x;
+                let ays = my - ay * step * half_ndc_y;
+                let s = if k == 4 { mp * 1.15 } else { mp * 0.75 };
+                v.push([axs, ays, s * aspect, s, 1.0, 0.96, 0.35, 0.96, -1.0, 0.0, 0.0, 0.0]);
+            }
+            let _ = mpx;            // Compass N marker in the top-left corner of the panel.
+            let npos = match mm.rot.rem_euclid(4) {
+                0 => (cx, cy + half_ndc_y - 10.0 / height as f32),
+                1 => (cx + half_ndc_x - 10.0 / width as f32, cy),
+                2 => (cx, cy - half_ndc_y + 10.0 / height as f32),
+                _ => (cx - half_ndc_x + 10.0 / width as f32, cy),
+            };
+            let npx = 2.0 * (height as f32 / 360.0).clamp(1.0, 4.0) / width as f32;
+            push_hud_text(&mut v, "N", npos.0 - npx * 3.0, npos.1 + npx * aspect * 3.5, npx, aspect, [1.0, 0.95, 0.4, 0.98]);
+        }
+    }
 
+    (v, map_rect)
+}
 /// Run the DLSS upscale for this frame. Extracts the raw Vulkan command buffer
 /// and texture handles from wgpu and calls NGX EvaluateFeature. Returns true if
 /// DLSS produced output.

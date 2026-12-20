@@ -2,7 +2,7 @@
 [dlss] loaded library, resolving symbols
 [dlss] loaded NGX runtime from C:\Users\khong\Documents\Qwen\voxelgame\target\release\_nvngx.dll
 [gpu] backend=Vulkan name="NVIDIA GeForce RTX 3090" device_type=DiscreteGpu driver="NVIDIA"
-[dlss] init args: inst=0x263266aac10 phys=0x263267b1fe0 dev=0x2632bdfbed0 gipa=0x7ff84cbdebf0 gdpa=0x7ff84cbda140
+[dlss] init args: inst=0x20c21853fc0 phys=0x20c21a1c3f0 dev=0x20c27485940 gipa=0x7ff84cbdebf0 gdpa=0x7ff84cbda140
 [dlss] required device extensions (4): ["VK_NVX_binary_import", "VK_NVX_image_view_handle", "VK_EXT_buffer_device_address", "VK_KHR_push_descriptor"]
 [dlss] calling NVSDK_NGX_VULKAN_Init (core=true)...
 [dlss] using NVSDK_NGX_VULKAN_Init_ProjectID (custom engine)
@@ -11,65 +11,65 @@
 [dlss] init_vulkan => true
 [dlss] NGX runtime loaded from C:\Windows\System32\DriverStore\FileRepository\nv_dispsi.inf_amd64_671c0a23616db704\_nvngx.dll
 [vanilla] Soulshale terrain generator ready (seed 12345, sea level 63)
-[gen] 8 targets -> 8 chunks in 164 ms (20.5 ms/chunk) cache=25
-[gen] 8 targets -> 16 chunks in 154 ms (19.3 ms/chunk) cache=49
-[gen] 8 targets -> 21 chunks in 38 ms (4.8 ms/chunk) cache=49
-[gen] 8 targets -> 21 chunks in 194 ms (24.2 ms/chunk) cache=81
-[gen] 8 targets -> 26 chunks in 50 ms (6.3 ms/chunk) cache=81
-[gen] 8 targets -> 26 chunks in 190 ms (23.8 ms/chunk) cache=110
-[gen] 8 targets -> 29 chunks in 110 ms (13.8 ms/chunk) cache=121
-[gen] 8 targets -> 28 chunks in 66 ms (8.3 ms/chunk) cache=121
-[gen] 8 targets -> 32 chunks in 119 ms (14.9 ms/chunk) cache=132
-[gen] 8 targets -> 24 chunks in 145 ms (18.1 ms/chunk) cache=152
-[gen] 8 targets -> 27 chunks in 158 ms (19.8 ms/chunk) cache=169
-[gen] 8 targets -> 37 chunks in 86 ms (10.8 ms/chunk) cache=169
-[gen] 8 targets -> 28 chunks in 65 ms (8.1 ms/chunk) cache=169
-[gen] 8 targets -> 32 chunks in 247 ms (30.9 ms/chunk) cache=210
-[gen] 8 targets -> 25 chunks in 157 ms (19.6 ms/chunk) cache=225
-[gen] 8 targets -> 36 chunks in 95 ms (11.9 ms/chunk) cache=225
-[gen] 8 targets -> 28 chunks in 79 ms (9.9 ms/chunk) cache=225
-[gen] 8 targets -> 32 chunks in 90 ms (11.3 ms/chunk) cache=225
-[gen] 8 targets -> 27 chunks in 381 ms (47.6 ms/chunk) cache=289
-[gen] 8 targets -> 28 chunks in 98 ms (12.3 ms/chunk) cache=289
-[gen] 8 targets -> 36 chunks in 112 ms (14.0 ms/chunk) cache=289
-[gen] 8 targets -> 35 chunks in 103 ms (12.8 ms/chunk) cache=289
-[gen] 8 targets -> 36 chunks in 93 ms (11.6 ms/chunk) cache=289
-[gen] 8 targets -> 27 chunks in 84 ms (10.5 ms/chunk) cache=289
-[gen] 8 targets -> 27 chunks in 412 ms (51.5 ms/chunk) cache=361
-[gen] 8 targets -> 33 chunks in 95 ms (11.9 ms/chunk) cache=361
-[gen] 8 targets -> 35 chunks in 124 ms (15.6 ms/chunk) cache=361
+[gen] 8 targets -> 8 chunks in 144 ms (18.0 ms/chunk) cache=25
+[gen] 8 targets -> 16 chunks in 131 ms (16.4 ms/chunk) cache=49
+[gen] 8 targets -> 21 chunks in 37 ms (4.6 ms/chunk) cache=49
+[gen] 8 targets -> 21 chunks in 178 ms (22.2 ms/chunk) cache=81
+[gen] 8 targets -> 26 chunks in 48 ms (6.0 ms/chunk) cache=81
+[gen] 8 targets -> 26 chunks in 161 ms (20.1 ms/chunk) cache=110
+[gen] 8 targets -> 29 chunks in 106 ms (13.2 ms/chunk) cache=121
+[gen] 8 targets -> 28 chunks in 58 ms (7.2 ms/chunk) cache=121
+[gen] 8 targets -> 32 chunks in 107 ms (13.4 ms/chunk) cache=132
+[gen] 8 targets -> 24 chunks in 133 ms (16.6 ms/chunk) cache=152
+[gen] 8 targets -> 27 chunks in 138 ms (17.2 ms/chunk) cache=169
+[gen] 8 targets -> 37 chunks in 81 ms (10.1 ms/chunk) cache=169
+[gen] 8 targets -> 28 chunks in 64 ms (8.1 ms/chunk) cache=169
+[gen] 8 targets -> 32 chunks in 239 ms (29.9 ms/chunk) cache=210
+[gen] 8 targets -> 25 chunks in 143 ms (17.9 ms/chunk) cache=225
+[gen] 8 targets -> 36 chunks in 84 ms (10.5 ms/chunk) cache=225
+[gen] 8 targets -> 28 chunks in 78 ms (9.8 ms/chunk) cache=225
+[gen] 8 targets -> 32 chunks in 88 ms (11.0 ms/chunk) cache=225
+[gen] 8 targets -> 27 chunks in 345 ms (43.1 ms/chunk) cache=289
+[gen] 8 targets -> 28 chunks in 96 ms (12.0 ms/chunk) cache=289
+[gen] 8 targets -> 36 chunks in 105 ms (13.1 ms/chunk) cache=289
+[gen] 8 targets -> 35 chunks in 106 ms (13.3 ms/chunk) cache=289
+[gen] 8 targets -> 36 chunks in 92 ms (11.6 ms/chunk) cache=289
+[gen] 8 targets -> 27 chunks in 80 ms (10.1 ms/chunk) cache=289
+[gen] 8 targets -> 27 chunks in 404 ms (50.5 ms/chunk) cache=361
+[gen] 8 targets -> 33 chunks in 89 ms (11.2 ms/chunk) cache=361
 [gen] 8 targets -> 35 chunks in 121 ms (15.2 ms/chunk) cache=361
-[gen] 8 targets -> 32 chunks in 112 ms (14.0 ms/chunk) cache=361
-[gen] 8 targets -> 32 chunks in 109 ms (13.7 ms/chunk) cache=361
-[gen] 8 targets -> 36 chunks in 113 ms (14.1 ms/chunk) cache=361
-[gen] 8 targets -> 26 chunks in 497 ms (62.2 ms/chunk) cache=441
-[gen] 8 targets -> 31 chunks in 181 ms (22.6 ms/chunk) cache=441
-[gen] 8 targets -> 32 chunks in 100 ms (12.5 ms/chunk) cache=441
-[gen] 8 targets -> 36 chunks in 123 ms (15.4 ms/chunk) cache=441
-[gen] 8 targets -> 36 chunks in 148 ms (18.5 ms/chunk) cache=441
-[gen] 8 targets -> 35 chunks in 188 ms (23.5 ms/chunk) cache=441
-[gen] 8 targets -> 35 chunks in 191 ms (23.9 ms/chunk) cache=441
-[gen] 8 targets -> 31 chunks in 360 ms (44.9 ms/chunk) cache=502
-[gen] 8 targets -> 31 chunks in 290 ms (36.3 ms/chunk) cache=524
-[gen] 8 targets -> 31 chunks in 274 ms (34.2 ms/chunk) cache=529
-[gen] 8 targets -> 37 chunks in 186 ms (23.2 ms/chunk) cache=529
-[gen] 8 targets -> 38 chunks in 208 ms (26.0 ms/chunk) cache=529
-[gen] 8 targets -> 32 chunks in 184 ms (23.0 ms/chunk) cache=529
-[gen] 8 targets -> 30 chunks in 149 ms (18.6 ms/chunk) cache=522
-[gen] 8 targets -> 36 chunks in 245 ms (30.6 ms/chunk) cache=529
-[gen] 8 targets -> 35 chunks in 196 ms (24.5 ms/chunk) cache=529
-[gen] 8 targets -> 35 chunks in 201 ms (25.2 ms/chunk) cache=529
-[gen] 8 targets -> 29 chunks in 243 ms (30.3 ms/chunk) cache=529
-[gen] 8 targets -> 37 chunks in 235 ms (29.4 ms/chunk) cache=529
-[gen] 8 targets -> 28 chunks in 264 ms (33.0 ms/chunk) cache=529
-[gen] 8 targets -> 37 chunks in 242 ms (30.2 ms/chunk) cache=529
-[gen] 8 targets -> 27 chunks in 209 ms (26.1 ms/chunk) cache=529
-[gen] 8 targets -> 32 chunks in 356 ms (44.5 ms/chunk) cache=529
-[gen] 8 targets -> 25 chunks in 301 ms (37.6 ms/chunk) cache=529
+[gen] 8 targets -> 35 chunks in 121 ms (15.1 ms/chunk) cache=361
+[gen] 8 targets -> 32 chunks in 115 ms (14.3 ms/chunk) cache=361
+[gen] 8 targets -> 32 chunks in 102 ms (12.8 ms/chunk) cache=361
+[gen] 8 targets -> 36 chunks in 105 ms (13.1 ms/chunk) cache=361
+[gen] 8 targets -> 26 chunks in 448 ms (56.0 ms/chunk) cache=441
+[gen] 8 targets -> 31 chunks in 170 ms (21.2 ms/chunk) cache=441
+[gen] 8 targets -> 32 chunks in 103 ms (12.9 ms/chunk) cache=441
+[gen] 8 targets -> 36 chunks in 125 ms (15.6 ms/chunk) cache=441
+[gen] 8 targets -> 36 chunks in 144 ms (17.9 ms/chunk) cache=441
+[gen] 8 targets -> 35 chunks in 184 ms (23.0 ms/chunk) cache=441
+[gen] 8 targets -> 35 chunks in 173 ms (21.7 ms/chunk) cache=441
+[gen] 8 targets -> 31 chunks in 359 ms (44.9 ms/chunk) cache=502
+[gen] 8 targets -> 31 chunks in 260 ms (32.5 ms/chunk) cache=524
+[gen] 8 targets -> 31 chunks in 273 ms (34.2 ms/chunk) cache=529
+[gen] 8 targets -> 37 chunks in 185 ms (23.1 ms/chunk) cache=529
+[gen] 8 targets -> 38 chunks in 191 ms (23.9 ms/chunk) cache=529
+[gen] 8 targets -> 32 chunks in 182 ms (22.7 ms/chunk) cache=529
+[gen] 8 targets -> 30 chunks in 143 ms (17.9 ms/chunk) cache=522
+[gen] 8 targets -> 36 chunks in 240 ms (29.9 ms/chunk) cache=529
+[gen] 8 targets -> 35 chunks in 169 ms (21.2 ms/chunk) cache=529
+[gen] 8 targets -> 35 chunks in 194 ms (24.2 ms/chunk) cache=529
+[gen] 8 targets -> 29 chunks in 247 ms (30.8 ms/chunk) cache=529
+[gen] 8 targets -> 37 chunks in 226 ms (28.3 ms/chunk) cache=529
+[gen] 8 targets -> 28 chunks in 240 ms (30.0 ms/chunk) cache=529
+[gen] 8 targets -> 37 chunks in 225 ms (28.1 ms/chunk) cache=529
+[gen] 8 targets -> 27 chunks in 209 ms (26.2 ms/chunk) cache=529
+[gen] 8 targets -> 32 chunks in 342 ms (42.7 ms/chunk) cache=529
+[gen] 8 targets -> 25 chunks in 299 ms (37.4 ms/chunk) cache=529
 [gen] 1 targets -> 4 chunks in 10 ms (9.9 ms/chunk) cache=504
-[1797728691.890] [boot] initial worldgen: 441 chunks ready in 10410 ms
+[1797736369.029] [boot] initial worldgen: 441 chunks ready in 9904 ms
 [spawn] land candidate [32.5, 129.62, -116.5] yaw 0 score 145 (land 421, flat 60)
-[1797728692.044] [spawn] pos [32.5, 129.62, -116.5] pitch -0.18 yaw 0
+[1797736369.183] [spawn] pos [32.5, 129.62, -116.5] pitch -0.18 yaw 0
 [pond] candidate score 1154 at (79, -119) top=grass
 [pond] candidate score -300 at (43, -155) top=stone
 [pond] candidate score -300 at (31, -149) top=stone
@@ -80,593 +80,1095 @@
 [pond] candidate score -300 at (37, -155) top=stone
 [pond] valley: 735 trees, 58 river pts, 600 rail pts, 23 houses, 3 paths
 [pond] Swiss lake at (79, -119), water level 157, 175 chunks reshaped, spawn [52.5, 161.62, -139.5]
-[spawn] CAM override -> [79.5, 188.0, -62.0]
 [herd] spawned 28 animals
-[1797728693.115] [mesh] chunk (0,-4) took 44.6 ms
-[1797728693.671] [mesh] chunk (-2,-3) took 36.5 ms
-[1797728693.711] [mesh] chunk (10,-3) took 33.5 ms
-[1797728693.801] [mesh] chunk (-2,-5) took 31.8 ms
-[1797728696.454] [mesh] remeshed 441/441 chunks in 3802.7 ms
-[1797728696.456] [boot] initial meshing done in 3805 ms (441 chunks)
-[1797728696.456] [resize] to 2848x1616
-[1797728696.565] [resize] done in 108.9 ms
-[1797728696.566] [resize] to 1280x720
-[1797728696.681] [resize] done in 115.1 ms
-[1797728696.682] [resize] to 1280x720
-[1797728696.799] [resize] done in 117.0 ms
-[1797728696.809] [resize] to 1280x720
-[1797728697.058] [resize] done in 248.7 ms
-[1797728697.063] [stream] entering chunk (4,-4) from (-2147483648,-2147483648)
-[1797728697.063] [stream] chunk (4,-4) stream 0.1 ms, chunks=400 meshes=400
+[1797736372.585] [mesh] chunk (-10,2) took 31.0 ms
+[1797736373.135] [mesh] remeshed 441/441 chunks in 3345.1 ms
+[1797736373.135] [boot] initial meshing done in 3345 ms (441 chunks)
+[1797736373.136] [resize] to 2848x1616
+[1797736373.235] [resize] done in 99.7 ms
+[1797736373.236] [resize] to 1280x720
+[1797736373.335] [resize] done in 98.6 ms
+[1797736373.335] [resize] to 1280x720
+[1797736373.434] [resize] done in 98.3 ms
+[1797736373.435] [stream] entering chunk (3,-9) from (-2147483648,-2147483648)
+[1797736373.436] [stream] chunk (3,-9) stream 0.2 ms, chunks=315 meshes=315
+[gen] 8 targets -> 15 chunks in 146 ms (18.2 ms/chunk) cache=440
 [dlss] DLSS feature created (853x480 -> 1280x720)
-[1797728697.284] [frame] animal_mesh 0.36 ms total 220.47 ms
-[1797728697.289] [frame] animal_mesh 0.33 ms total 4.03 ms
-[1797728697.292] [frame] animal_mesh 0.29 ms total 3.14 ms
-[gen] 8 targets -> 20 chunks in 274 ms (34.3 ms/chunk) cache=456
-[1797728697.447] [frame] animal_mesh 0.27 ms total 154.17 ms
-[1797728697.524] [mesh] remeshed 1/20 chunks in 7.9 ms
-[1797728697.529] [frame] animal_mesh 0.24 ms total 4.82 ms
-[1797728697.538] [mesh] remeshed 1/19 chunks in 8.3 ms
-[1797728697.541] [frame] animal_mesh 0.21 ms total 2.92 ms
-[1797728697.551] [mesh] remeshed 1/18 chunks in 9.1 ms
-[1797728697.553] [frame] animal_mesh 0.19 ms total 2.35 ms
-[1797728697.561] [mesh] remeshed 1/17 chunks in 7.8 ms
-[1797728697.564] [frame] animal_mesh 0.20 ms total 2.06 ms
-[1797728697.572] [mesh] remeshed 1/16 chunks in 8.1 ms
-[1797728697.577] [frame] animal_mesh 0.26 ms total 4.76 ms
-[1797728697.586] [mesh] remeshed 1/15 chunks in 8.8 ms
-[1797728697.589] [frame] animal_mesh 0.19 ms total 2.75 ms
-[1797728697.600] [mesh] remeshed 1/14 chunks in 9.9 ms
-[1797728697.603] [frame] animal_mesh 0.22 ms total 3.21 ms
-[gen] 8 targets -> 30 chunks in 265 ms (33.2 ms/chunk) cache=474
-[1797728697.612] [mesh] remeshed 1/13 chunks in 8.2 ms
-[1797728697.616] [frame] animal_mesh 0.29 ms total 3.98 ms
-[1797728697.730] [mesh] remeshed 1/30 chunks in 8.8 ms
-[1797728697.734] [frame] animal_mesh 0.23 ms total 3.62 ms
-[1797728697.742] [mesh] remeshed 1/29 chunks in 7.5 ms
-[1797728697.744] [frame] animal_mesh 0.22 ms total 2.22 ms
-[1797728697.754] [mesh] remeshed 1/28 chunks in 9.5 ms
-[1797728697.757] [frame] animal_mesh 0.25 ms total 2.72 ms
-[1797728697.765] [mesh] remeshed 1/27 chunks in 8.1 ms
-[1797728697.768] [frame] animal_mesh 0.19 ms total 2.41 ms
-[gen] 8 targets -> 33 chunks in 161 ms (20.1 ms/chunk) cache=478
-[1797728697.778] [mesh] remeshed 1/26 chunks in 9.9 ms
-[1797728697.782] [frame] animal_mesh 0.30 ms total 3.33 ms
-[gen] 8 targets -> 28 chunks in 109 ms (13.6 ms/chunk) cache=465
-[1797728697.989] [mesh] remeshed 1/45 chunks in 7.5 ms
-[1797728697.994] [frame] animal_mesh 0.28 ms total 4.07 ms
-[1797728698.003] [mesh] remeshed 1/44 chunks in 8.4 ms
-[1797728698.007] [frame] animal_mesh 0.26 ms total 4.04 ms
-[1797728698.016] [mesh] remeshed 1/43 chunks in 8.6 ms
-[1797728698.020] [frame] animal_mesh 0.21 ms total 3.23 ms
-[1797728698.030] [mesh] remeshed 1/42 chunks in 10.0 ms
-[1797728698.033] [frame] animal_mesh 0.21 ms total 2.65 ms
-[1797728698.042] [mesh] remeshed 1/41 chunks in 8.4 ms
-[1797728698.046] [frame] animal_mesh 0.31 ms total 3.54 ms
-[gen] 8 targets -> 29 chunks in 172 ms (21.5 ms/chunk) cache=469
-[1797728698.054] [mesh] remeshed 1/40 chunks in 8.2 ms
-[1797728698.059] [frame] animal_mesh 0.27 ms total 2.67 ms
-[1797728698.150] [mesh] remeshed 1/50 chunks in 10.7 ms
-[1797728698.154] [frame] animal_mesh 0.24 ms total 3.72 ms
-[1797728698.162] [mesh] remeshed 1/49 chunks in 7.7 ms
-[1797728698.165] [frame] animal_mesh 0.23 ms total 2.74 ms
-[1797728698.175] [mesh] remeshed 1/48 chunks in 9.3 ms
-[1797728698.179] [frame] animal_mesh 0.23 ms total 3.76 ms
-[1797728698.189] [mesh] remeshed 1/47 chunks in 10.3 ms
-[1797728698.193] [frame] animal_mesh 0.23 ms total 3.19 ms
-[1797728698.204] [mesh] remeshed 1/46 chunks in 10.7 ms
-[1797728698.208] [frame] animal_mesh 0.24 ms total 3.94 ms
-[1797728698.217] [mesh] remeshed 1/45 chunks in 8.3 ms
-[1797728698.222] [frame] animal_mesh 0.33 ms total 4.11 ms
-[1797728698.231] [mesh] remeshed 1/44 chunks in 8.6 ms
-[1797728698.236] [frame] animal_mesh 0.26 ms total 4.29 ms
-[1797728698.244] [mesh] remeshed 1/43 chunks in 8.0 ms
-[1797728698.249] [frame] animal_mesh 0.25 ms total 3.94 ms
-[1797728698.259] [mesh] remeshed 1/42 chunks in 9.7 ms
-[1797728698.263] [frame] animal_mesh 0.21 ms total 3.51 ms
-[1797728698.273] [mesh] remeshed 1/41 chunks in 9.6 ms
-[1797728698.275] [frame] animal_mesh 0.21 ms total 2.18 ms
-[1797728698.283] [mesh] remeshed 1/40 chunks in 7.9 ms
-[1797728698.286] [frame] animal_mesh 0.20 ms total 2.12 ms
-[1797728698.299] [mesh] remeshed 1/39 chunks in 13.0 ms
-[1797728698.302] [frame] animal_mesh 0.24 ms total 2.62 ms
-[gen] 8 targets -> 20 chunks in 253 ms (31.7 ms/chunk) cache=488
-[1797728698.313] [mesh] remeshed 1/38 chunks in 10.8 ms
-[1797728698.316] [frame] animal_mesh 0.23 ms total 3.10 ms
-[1797728698.390] [mesh] remeshed 1/46 chunks in 12.6 ms
-[1797728698.394] [frame] animal_mesh 0.28 ms total 4.02 ms
-[1797728698.404] [mesh] remeshed 1/45 chunks in 9.3 ms
-[1797728698.407] [frame] animal_mesh 0.21 ms total 2.63 ms
-[1797728698.417] [mesh] remeshed 1/44 chunks in 9.2 ms
-[1797728698.421] [frame] animal_mesh 0.23 ms total 4.27 ms
-[1797728698.433] [mesh] remeshed 1/43 chunks in 11.0 ms
-[1797728698.438] [frame] animal_mesh 0.27 ms total 4.70 ms
-[1797728698.447] [mesh] remeshed 1/42 chunks in 7.8 ms
-[1797728698.451] [frame] animal_mesh 0.26 ms total 3.80 ms
-[1797728698.459] [mesh] remeshed 1/41 chunks in 7.4 ms
-[1797728698.463] [frame] animal_mesh 0.23 ms total 3.54 ms
-[1797728698.470] [mesh] remeshed 1/40 chunks in 7.0 ms
-[1797728698.474] [frame] animal_mesh 0.26 ms total 3.66 ms
-[1797728698.485] [mesh] remeshed 1/39 chunks in 11.0 ms
-[1797728698.489] [frame] animal_mesh 0.21 ms total 3.63 ms
-[1797728698.502] [mesh] remeshed 1/38 chunks in 12.4 ms
-[1797728698.507] [frame] animal_mesh 0.24 ms total 4.38 ms
-[gen] 8 targets -> 33 chunks in 197 ms (24.6 ms/chunk) cache=495
-[1797728698.517] [mesh] remeshed 1/37 chunks in 10.0 ms
-[1797728698.523] [frame] animal_mesh 0.55 ms total 4.87 ms
-[1797728698.612] [mesh] remeshed 1/48 chunks in 7.6 ms
-[1797728698.618] [frame] animal_mesh 0.40 ms total 4.94 ms
-[1797728698.626] [mesh] remeshed 1/47 chunks in 8.1 ms
-[1797728698.629] [frame] animal_mesh 0.27 ms total 2.90 ms
-[gen] 8 targets -> 28 chunks in 124 ms (15.4 ms/chunk) cache=485
-[1797728698.641] [mesh] remeshed 1/46 chunks in 10.6 ms
-[1797728698.644] [frame] animal_mesh 0.23 ms total 3.56 ms
-[1797728698.724] [mesh] remeshed 1/53 chunks in 11.7 ms
-[1797728698.728] [frame] animal_mesh 0.26 ms total 3.80 ms
-[1797728698.737] [mesh] remeshed 1/52 chunks in 8.3 ms
-[1797728698.740] [frame] animal_mesh 0.26 ms total 2.90 ms
-[1797728698.748] [mesh] remeshed 1/51 chunks in 7.4 ms
-[1797728698.753] [frame] animal_mesh 0.23 ms total 4.32 ms
-[1797728698.764] [mesh] remeshed 1/50 chunks in 11.5 ms
-[1797728698.769] [frame] animal_mesh 0.28 ms total 3.91 ms
-[1797728698.777] [mesh] remeshed 1/49 chunks in 8.3 ms
-[1797728698.782] [frame] animal_mesh 0.30 ms total 4.20 ms
-[1797728698.796] [mesh] remeshed 1/48 chunks in 13.7 ms
-[1797728698.801] [frame] animal_mesh 0.61 ms total 4.37 ms
-[1797728698.815] [mesh] remeshed 1/47 chunks in 13.5 ms
-[1797728698.819] [frame] animal_mesh 0.34 ms total 3.71 ms
-[1797728698.828] [mesh] remeshed 1/46 chunks in 7.6 ms
-[1797728698.831] [frame] animal_mesh 0.25 ms total 3.49 ms
-[1797728698.846] [mesh] remeshed 1/45 chunks in 14.0 ms
-[1797728698.851] [frame] animal_mesh 0.23 ms total 4.36 ms
-[1797728698.862] [mesh] remeshed 1/44 chunks in 10.9 ms
-[1797728698.867] [frame] animal_mesh 0.25 ms total 4.52 ms
-[1797728698.876] [mesh] remeshed 1/43 chunks in 8.1 ms
-[1797728698.880] [frame] animal_mesh 0.25 ms total 3.99 ms
-[1797728698.896] [mesh] remeshed 1/42 chunks in 15.6 ms
-[1797728698.900] [frame] animal_mesh 0.28 ms total 3.95 ms
-[1797728698.909] [mesh] remeshed 1/41 chunks in 8.1 ms
-[1797728698.915] [frame] animal_mesh 0.33 ms total 5.12 ms
-[1797728698.926] [mesh] remeshed 1/40 chunks in 10.3 ms
-[1797728698.930] [frame] animal_mesh 0.27 ms total 3.61 ms
-[1797728698.936] [mesh] remeshed 1/39 chunks in 6.6 ms
-[1797728698.940] [frame] animal_mesh 0.40 ms total 2.99 ms
-[1797728698.953] [mesh] remeshed 1/38 chunks in 12.6 ms
-[1797728698.956] [frame] animal_mesh 0.21 ms total 3.21 ms
-[1797728698.966] [mesh] remeshed 1/37 chunks in 9.2 ms
-[1797728698.968] [frame] animal_mesh 0.25 ms total 2.59 ms
-[1797728698.977] [mesh] remeshed 1/36 chunks in 8.5 ms
-[1797728698.981] [frame] animal_mesh 0.26 ms total 3.81 ms
-[1797728698.997] [mesh] remeshed 1/35 chunks in 15.2 ms
-[1797728699.002] [frame] animal_mesh 0.28 ms total 4.77 ms
-[1797728699.013] [mesh] remeshed 1/34 chunks in 10.0 ms
-[1797728699.018] [frame] animal_mesh 0.26 ms total 4.49 ms
-[gen] 8 targets -> 31 chunks in 381 ms (47.7 ms/chunk) cache=522
-[1797728699.026] [mesh] remeshed 1/33 chunks in 7.3 ms
-[1797728699.030] [frame] animal_mesh 0.23 ms total 4.01 ms
-[1797728699.118] [mesh] remeshed 1/46 chunks in 8.6 ms
-[1797728699.122] [frame] animal_mesh 0.21 ms total 4.18 ms
-[1797728699.134] [mesh] remeshed 1/45 chunks in 10.9 ms
-[1797728699.138] [frame] animal_mesh 0.26 ms total 4.28 ms
-[1797728699.152] [mesh] remeshed 1/44 chunks in 13.3 ms
-[1797728699.156] [frame] animal_mesh 0.28 ms total 4.01 ms
-[1797728699.164] [mesh] remeshed 1/43 chunks in 7.5 ms
-[1797728699.169] [frame] animal_mesh 0.23 ms total 4.02 ms
-[1797728699.180] [mesh] remeshed 1/42 chunks in 10.5 ms
-[1797728699.186] [frame] animal_mesh 0.35 ms total 4.76 ms
-[1797728699.195] [mesh] remeshed 1/41 chunks in 8.5 ms
-[1797728699.199] [frame] animal_mesh 0.25 ms total 4.00 ms
-[1797728699.212] [mesh] remeshed 1/40 chunks in 12.4 ms
-[1797728699.216] [frame] animal_mesh 0.30 ms total 4.01 ms
-[1797728699.230] [mesh] remeshed 1/39 chunks in 13.0 ms
-[1797728699.234] [frame] animal_mesh 0.22 ms total 3.67 ms
-[1797728699.242] [mesh] remeshed 1/38 chunks in 8.1 ms
-[gen] 8 targets -> 27 chunks in 224 ms (28.0 ms/chunk) cache=541
-[1797728699.246] [frame] animal_mesh 0.21 ms total 3.37 ms
-[1797728699.311] [mesh] remeshed 1/46 chunks in 10.3 ms
-[1797728699.315] [frame] animal_mesh 0.21 ms total 3.61 ms
-[1797728699.322] [mesh] remeshed 1/45 chunks in 7.1 ms
-[1797728699.325] [frame] animal_mesh 0.20 ms total 2.68 ms
-[1797728699.334] [mesh] remeshed 1/44 chunks in 8.9 ms
-[1797728699.337] [frame] animal_mesh 0.20 ms total 2.84 ms
-[1797728699.348] [mesh] remeshed 1/43 chunks in 11.0 ms
-[1797728699.351] [frame] animal_mesh 0.21 ms total 2.67 ms
-[1797728699.363] [mesh] remeshed 1/42 chunks in 11.3 ms
-[1797728699.366] [frame] animal_mesh 0.25 ms total 3.02 ms
-[1797728699.376] [mesh] remeshed 1/41 chunks in 9.5 ms
-[1797728699.380] [frame] animal_mesh 0.25 ms total 3.66 ms
-[1797728699.390] [mesh] remeshed 1/40 chunks in 9.3 ms
-[gen] 8 targets -> 34 chunks in 144 ms (18.0 ms/chunk) cache=527
-[1797728699.394] [frame] animal_mesh 0.24 ms total 3.75 ms
-[1797728699.479] [mesh] remeshed 1/51 chunks in 11.7 ms
-[1797728699.483] [frame] animal_mesh 0.20 ms total 3.69 ms
-[1797728699.491] [mesh] remeshed 1/50 chunks in 7.4 ms
-[1797728699.494] [frame] animal_mesh 0.22 ms total 2.38 ms
-[1797728699.506] [mesh] remeshed 1/49 chunks in 11.8 ms
-[1797728699.510] [frame] animal_mesh 0.31 ms total 3.91 ms
-[1797728699.520] [mesh] remeshed 1/48 chunks in 9.1 ms
-[1797728699.524] [frame] animal_mesh 0.26 ms total 3.95 ms
-[1797728699.535] [mesh] remeshed 1/47 chunks in 10.2 ms
-[1797728699.539] [frame] animal_mesh 0.29 ms total 4.05 ms
-[1797728699.546] [mesh] remeshed 1/46 chunks in 6.7 ms
-[1797728699.551] [frame] animal_mesh 0.26 ms total 4.04 ms
-[1797728699.559] [mesh] remeshed 1/45 chunks in 8.0 ms
-[1797728699.564] [frame] animal_mesh 0.28 ms total 4.44 ms
-[1797728699.574] [mesh] remeshed 1/44 chunks in 9.2 ms
-[1797728699.578] [frame] animal_mesh 0.22 ms total 3.61 ms
-[1797728699.590] [mesh] remeshed 1/43 chunks in 12.1 ms
-[1797728699.594] [frame] animal_mesh 0.21 ms total 3.55 ms
-[1797728699.602] [mesh] remeshed 1/42 chunks in 7.5 ms
-[1797728699.606] [frame] animal_mesh 0.22 ms total 3.81 ms
-[1797728699.618] [mesh] remeshed 1/41 chunks in 11.7 ms
-[1797728699.622] [frame] animal_mesh 0.27 ms total 3.76 ms
-[1797728699.630] [mesh] remeshed 1/40 chunks in 7.3 ms
-[1797728699.635] [frame] animal_mesh 0.29 ms total 4.50 ms
-[1797728699.645] [mesh] remeshed 1/39 chunks in 9.2 ms
-[1797728699.649] [frame] animal_mesh 0.29 ms total 4.02 ms
-[1797728699.661] [mesh] remeshed 1/38 chunks in 11.4 ms
-[1797728699.666] [frame] animal_mesh 0.29 ms total 4.46 ms
-[1797728699.675] [mesh] remeshed 1/37 chunks in 8.5 ms
-[1797728699.680] [frame] animal_mesh 0.27 ms total 4.49 ms
-[1797728699.691] [mesh] remeshed 1/36 chunks in 10.8 ms
-[1797728699.695] [frame] animal_mesh 0.26 ms total 3.84 ms
-[1797728699.704] [mesh] remeshed 1/35 chunks in 8.2 ms
-[1797728699.708] [frame] animal_mesh 0.29 ms total 3.61 ms
-[1797728699.716] [mesh] remeshed 1/34 chunks in 7.4 ms
-[1797728699.720] [frame] animal_mesh 0.25 ms total 3.77 ms
-[1797728699.731] [mesh] remeshed 1/33 chunks in 11.1 ms
-[1797728699.736] [frame] animal_mesh 0.31 ms total 4.13 ms
-[1797728699.749] [mesh] remeshed 1/32 chunks in 12.3 ms
-[1797728699.753] [frame] animal_mesh 0.32 ms total 4.16 ms
-[1797728699.767] [mesh] remeshed 1/31 chunks in 13.5 ms
-[gen] 8 targets -> 32 chunks in 377 ms (47.1 ms/chunk) cache=574
-[1797728699.771] [frame] animal_mesh 0.21 ms total 3.97 ms
-[1797728699.852] [mesh] remeshed 1/47 chunks in 6.9 ms
-[1797728699.856] [frame] animal_mesh 0.23 ms total 3.87 ms
-[1797728699.869] [mesh] remeshed 1/46 chunks in 12.5 ms
-[1797728699.873] [frame] animal_mesh 0.29 ms total 3.76 ms
-[1797728699.884] [mesh] remeshed 1/45 chunks in 11.2 ms
-[1797728699.888] [frame] animal_mesh 0.21 ms total 3.40 ms
-[1797728699.897] [mesh] remeshed 1/44 chunks in 9.0 ms
-[1797728699.900] [frame] animal_mesh 0.23 ms total 2.54 ms
-[1797728699.908] [mesh] remeshed 1/43 chunks in 7.9 ms
-[1797728699.912] [frame] animal_mesh 0.23 ms total 3.58 ms
-[1797728699.924] [mesh] remeshed 1/42 chunks in 11.1 ms
-[1797728699.928] [frame] animal_mesh 0.26 ms total 3.67 ms
-[1797728699.939] [mesh] remeshed 1/41 chunks in 11.4 ms
-[1797728699.943] [frame] animal_mesh 0.23 ms total 3.44 ms
-[1797728699.953] [mesh] remeshed 1/40 chunks in 9.3 ms
-[1797728699.956] [frame] animal_mesh 0.22 ms total 3.27 ms
-[1797728699.964] [mesh] remeshed 1/39 chunks in 7.3 ms
-[1797728699.967] [frame] animal_mesh 0.23 ms total 2.71 ms
-[gen] 8 targets -> 34 chunks in 201 ms (25.1 ms/chunk) cache=573
-[1797728699.980] [mesh] remeshed 1/38 chunks in 13.3 ms
-[1797728699.985] [frame] animal_mesh 0.31 ms total 3.92 ms
-[1797728700.073] [mesh] remeshed 1/52 chunks in 11.9 ms
-[1797728700.077] [frame] animal_mesh 0.23 ms total 4.07 ms
-[1797728700.089] [mesh] remeshed 1/51 chunks in 10.8 ms
-[1797728700.093] [frame] animal_mesh 0.25 ms total 3.74 ms
-[1797728700.101] [mesh] remeshed 1/50 chunks in 8.1 ms
-[1797728700.106] [frame] animal_mesh 0.25 ms total 4.45 ms
-[1797728700.118] [mesh] remeshed 1/49 chunks in 11.3 ms
-[1797728700.122] [frame] animal_mesh 0.30 ms total 4.28 ms
-[1797728700.138] [mesh] remeshed 1/48 chunks in 14.7 ms
-[1797728700.142] [frame] animal_mesh 0.29 ms total 3.89 ms
-[1797728700.152] [mesh] remeshed 1/47 chunks in 9.4 ms
-[1797728700.156] [frame] animal_mesh 0.22 ms total 3.84 ms
-[gen] 8 targets -> 31 chunks in 190 ms (23.7 ms/chunk) cache=574
-[1797728700.168] [mesh] remeshed 1/46 chunks in 11.5 ms
-[1797728700.172] [frame] animal_mesh 0.31 ms total 3.92 ms
-[1797728700.241] [mesh] remeshed 1/55 chunks in 11.0 ms
-[1797728700.245] [frame] animal_mesh 0.24 ms total 4.10 ms
-[1797728700.257] [mesh] remeshed 1/54 chunks in 11.6 ms
-[1797728700.261] [frame] animal_mesh 0.27 ms total 3.69 ms
-[1797728700.270] [mesh] remeshed 1/53 chunks in 8.4 ms
-[1797728700.274] [frame] animal_mesh 0.24 ms total 3.54 ms
-[1797728700.282] [mesh] remeshed 1/52 chunks in 8.0 ms
-[1797728700.287] [frame] animal_mesh 0.25 ms total 3.90 ms
-[1797728700.299] [mesh] remeshed 1/51 chunks in 11.4 ms
-[1797728700.303] [frame] animal_mesh 0.29 ms total 4.20 ms
-[1797728700.312] [mesh] remeshed 1/50 chunks in 8.1 ms
-[1797728700.316] [frame] animal_mesh 0.22 ms total 4.00 ms
-[1797728700.324] [mesh] remeshed 1/49 chunks in 6.8 ms
-[1797728700.328] [frame] animal_mesh 0.25 ms total 4.22 ms
-[1797728700.339] [mesh] remeshed 1/48 chunks in 10.3 ms
-[1797728700.343] [frame] animal_mesh 0.28 ms total 4.04 ms
-[1797728700.356] [mesh] remeshed 1/47 chunks in 11.7 ms
-[1797728700.360] [frame] animal_mesh 0.25 ms total 3.72 ms
-[1797728700.371] [mesh] remeshed 1/46 chunks in 11.3 ms
-[1797728700.375] [frame] animal_mesh 0.22 ms total 3.71 ms
-[1797728700.386] [mesh] remeshed 1/45 chunks in 10.0 ms
-[1797728700.390] [frame] animal_mesh 0.27 ms total 3.77 ms
-[1797728700.398] [mesh] remeshed 1/44 chunks in 8.0 ms
-[1797728700.402] [frame] animal_mesh 0.23 ms total 3.60 ms
-[1797728700.409] [mesh] remeshed 1/43 chunks in 6.6 ms
-[1797728700.413] [frame] animal_mesh 0.23 ms total 3.64 ms
-[1797728700.423] [mesh] remeshed 1/42 chunks in 9.4 ms
-[1797728700.427] [frame] animal_mesh 0.22 ms total 3.32 ms
-[1797728700.437] [mesh] remeshed 1/41 chunks in 9.9 ms
-[1797728700.447] [frame] animal_mesh 0.34 ms total 9.61 ms
-[1797728700.456] [mesh] remeshed 1/40 chunks in 8.6 ms
-[1797728700.460] [frame] animal_mesh 0.24 ms total 3.84 ms
-[1797728700.476] [mesh] remeshed 1/39 chunks in 15.4 ms
-[1797728700.481] [frame] animal_mesh 0.29 ms total 4.85 ms
-[1797728700.491] [mesh] remeshed 1/38 chunks in 9.6 ms
-[1797728700.496] [frame] animal_mesh 0.26 ms total 4.17 ms
-[1797728700.511] [mesh] remeshed 1/37 chunks in 15.0 ms
-[1797728700.519] [frame] animal_mesh 1.02 ms total 7.03 ms
-[1797728700.532] [mesh] remeshed 1/36 chunks in 12.4 ms
-[1797728700.537] [frame] animal_mesh 0.25 ms total 4.75 ms
-[1797728700.551] [mesh] remeshed 1/35 chunks in 12.8 ms
-[1797728700.555] [frame] animal_mesh 0.20 ms total 4.32 ms
-[1797728700.566] [mesh] remeshed 1/34 chunks in 10.1 ms
-[1797728700.570] [frame] animal_mesh 0.21 ms total 3.71 ms
-[1797728700.583] [mesh] remeshed 1/33 chunks in 12.5 ms
-[1797728700.587] [frame] animal_mesh 0.22 ms total 3.51 ms
-[1797728700.595] [mesh] remeshed 1/32 chunks in 8.5 ms
-[1797728700.600] [frame] animal_mesh 0.25 ms total 3.83 ms
-[1797728700.609] [mesh] remeshed 1/31 chunks in 8.8 ms
-[1797728700.614] [frame] animal_mesh 0.31 ms total 4.79 ms
-[1797728700.628] [mesh] remeshed 1/30 chunks in 13.7 ms
-[1797728700.633] [frame] animal_mesh 0.25 ms total 4.71 ms
-[1797728700.641] [mesh] remeshed 1/29 chunks in 7.1 ms
-[1797728700.646] [frame] animal_mesh 0.26 ms total 5.14 ms
-[1797728700.657] [mesh] remeshed 1/28 chunks in 9.8 ms
-[1797728700.661] [frame] animal_mesh 0.30 ms total 4.08 ms
-[1797728700.674] [mesh] remeshed 1/27 chunks in 13.0 ms
-[1797728700.679] [frame] animal_mesh 0.35 ms total 4.09 ms
-[gen] 8 targets -> 34 chunks in 512 ms (64.0 ms/chunk) cache=607
-[1797728700.692] [mesh] remeshed 1/26 chunks in 12.6 ms
-[1797728700.696] [frame] animal_mesh 0.30 ms total 3.97 ms
-[1797728700.772] [mesh] remeshed 1/42 chunks in 9.8 ms
-[1797728700.776] [frame] animal_mesh 0.32 ms total 4.01 ms
-[1797728700.786] [mesh] remeshed 1/41 chunks in 9.8 ms
-[1797728700.790] [frame] animal_mesh 0.25 ms total 3.12 ms
-[1797728700.798] [mesh] remeshed 1/40 chunks in 8.0 ms
-[1797728700.801] [frame] animal_mesh 0.21 ms total 2.50 ms
-[1797728700.807] [mesh] remeshed 1/39 chunks in 6.5 ms
-[1797728700.810] [frame] animal_mesh 0.22 ms total 2.62 ms
-[1797728700.820] [mesh] remeshed 1/38 chunks in 9.1 ms
-[1797728700.823] [frame] animal_mesh 0.23 ms total 2.89 ms
-[1797728700.831] [mesh] remeshed 1/37 chunks in 7.6 ms
-[1797728700.835] [frame] animal_mesh 0.25 ms total 3.84 ms
-[1797728700.845] [mesh] remeshed 1/36 chunks in 9.3 ms
-[1797728700.849] [frame] animal_mesh 0.28 ms total 4.06 ms
-[1797728700.859] [mesh] remeshed 1/35 chunks in 9.6 ms
-[1797728700.863] [frame] animal_mesh 0.23 ms total 3.69 ms
-[1797728700.873] [mesh] remeshed 1/34 chunks in 9.5 ms
-[1797728700.876] [frame] animal_mesh 0.21 ms total 2.59 ms
-[1797728700.886] [mesh] remeshed 1/33 chunks in 9.9 ms
-[1797728700.890] [frame] animal_mesh 0.26 ms total 3.30 ms
-[1797728700.897] [mesh] remeshed 1/32 chunks in 6.8 ms
-[1797728700.900] [frame] animal_mesh 0.24 ms total 2.69 ms
-[1797728700.910] [mesh] remeshed 1/31 chunks in 10.2 ms
-[1797728700.915] [frame] animal_mesh 0.28 ms total 4.10 ms
-[1797728700.922] [mesh] remeshed 1/30 chunks in 6.7 ms
-[1797728700.926] [frame] animal_mesh 0.23 ms total 3.50 ms
-[gen] 8 targets -> 28 chunks in 246 ms (30.7 ms/chunk) cache=608
-[1797728700.937] [mesh] remeshed 1/29 chunks in 10.9 ms
-[1797728700.940] [frame] animal_mesh 0.26 ms total 3.05 ms
-[1797728700.987] [mesh] remeshed 1/42 chunks in 9.3 ms
-[1797728700.991] [frame] animal_mesh 0.26 ms total 4.37 ms
-[1797728701.001] [mesh] remeshed 1/41 chunks in 9.0 ms
-[1797728701.006] [frame] animal_mesh 0.30 ms total 4.89 ms
-[1797728701.017] [mesh] remeshed 1/40 chunks in 10.6 ms
-[1797728701.022] [frame] animal_mesh 0.23 ms total 4.31 ms
-[1797728701.030] [mesh] remeshed 1/39 chunks in 7.0 ms
-[1797728701.034] [frame] animal_mesh 0.24 ms total 4.43 ms
-[1797728701.042] [mesh] remeshed 1/38 chunks in 6.8 ms
-[1797728701.047] [frame] animal_mesh 0.32 ms total 5.01 ms
-[1797728701.059] [mesh] remeshed 1/37 chunks in 11.3 ms
-[1797728701.064] [frame] animal_mesh 0.26 ms total 4.39 ms
-[1797728701.074] [mesh] remeshed 1/36 chunks in 9.7 ms
-[1797728701.079] [frame] animal_mesh 0.23 ms total 4.46 ms
-[1797728701.090] [mesh] remeshed 1/35 chunks in 11.1 ms
-[1797728701.094] [frame] animal_mesh 0.37 ms total 3.24 ms
-[1797728701.103] [mesh] remeshed 1/34 chunks in 9.1 ms
-[1797728701.107] [frame] animal_mesh 0.22 ms total 3.28 ms
-[1797728701.121] [mesh] remeshed 1/33 chunks in 13.4 ms
-[1797728701.124] [frame] animal_mesh 0.27 ms total 3.03 ms
-[1797728701.137] [mesh] remeshed 1/32 chunks in 12.2 ms
-[1797728701.140] [frame] animal_mesh 0.21 ms total 2.93 ms
-[1797728701.148] [mesh] remeshed 1/31 chunks in 8.3 ms
-[1797728701.152] [frame] animal_mesh 0.21 ms total 3.23 ms
-[1797728701.160] [mesh] remeshed 1/30 chunks in 8.1 ms
-[1797728701.166] [frame] animal_mesh 0.31 ms total 4.77 ms
-[1797728701.173] [mesh] remeshed 1/29 chunks in 7.6 ms
-[1797728701.178] [frame] animal_mesh 0.20 ms total 4.23 ms
-[1797728701.188] [mesh] remeshed 1/28 chunks in 9.3 ms
-[1797728701.192] [frame] animal_mesh 0.24 ms total 4.06 ms
-[1797728701.203] [mesh] remeshed 1/27 chunks in 10.7 ms
-[1797728701.208] [frame] animal_mesh 0.27 ms total 3.84 ms
-[1797728701.214] [mesh] remeshed 1/26 chunks in 6.2 ms
-[1797728701.217] [frame] animal_mesh 0.20 ms total 2.51 ms
-[1797728701.228] [mesh] remeshed 1/25 chunks in 11.1 ms
-[1797728701.232] [frame] animal_mesh 0.27 ms total 3.70 ms
-[1797728701.246] [mesh] remeshed 1/24 chunks in 13.4 ms
-[1797728701.250] [frame] animal_mesh 0.23 ms total 3.25 ms
-[1797728701.260] [mesh] remeshed 1/23 chunks in 10.1 ms
-[1797728701.266] [frame] animal_mesh 0.33 ms total 5.06 ms
-[1797728701.275] [mesh] remeshed 1/22 chunks in 9.4 ms
-[1797728701.281] [frame] animal_mesh 0.29 ms total 5.33 ms
-[1797728701.289] [mesh] remeshed 1/21 chunks in 7.4 ms
-[1797728701.293] [frame] animal_mesh 0.23 ms total 4.09 ms
-[1797728701.305] [mesh] remeshed 1/20 chunks in 11.0 ms
-[1797728701.311] [frame] animal_mesh 0.70 ms total 5.31 ms
-[1797728701.324] [mesh] remeshed 1/19 chunks in 12.6 ms
-[1797728701.329] [frame] animal_mesh 0.29 ms total 4.69 ms
-[1797728701.342] [mesh] remeshed 1/18 chunks in 12.9 ms
-[1797728701.348] [frame] animal_mesh 0.21 ms total 5.10 ms
-[1797728701.369] [mesh] remeshed 1/17 chunks in 21.4 ms
-[1797728701.374] [frame] animal_mesh 0.40 ms total 4.50 ms
-[gen] 8 targets -> 35 chunks in 448 ms (56.0 ms/chunk) cache=630
-[1797728701.385] [mesh] remeshed 1/16 chunks in 9.7 ms
-[1797728701.390] [frame] animal_mesh 0.33 ms total 4.57 ms
-[1797728701.434] [mesh] remeshed 1/35 chunks in 8.5 ms
-[1797728701.439] [frame] animal_mesh 0.25 ms total 4.62 ms
-[1797728701.449] [mesh] remeshed 1/34 chunks in 9.2 ms
-[1797728701.453] [frame] animal_mesh 0.24 ms total 3.83 ms
-[1797728701.462] [mesh] remeshed 1/33 chunks in 9.0 ms
-[1797728701.465] [frame] animal_mesh 0.24 ms total 3.18 ms
-[1797728701.477] [mesh] remeshed 1/32 chunks in 11.3 ms
-[1797728701.481] [frame] animal_mesh 0.26 ms total 3.60 ms
-[1797728701.493] [mesh] remeshed 1/31 chunks in 12.0 ms
-[1797728701.497] [frame] animal_mesh 0.29 ms total 3.85 ms
-[1797728701.504] [mesh] remeshed 1/30 chunks in 6.4 ms
-[1797728701.509] [frame] animal_mesh 0.30 ms total 4.77 ms
-[1797728701.517] [mesh] remeshed 1/29 chunks in 7.3 ms
-[1797728701.522] [frame] animal_mesh 0.21 ms total 4.29 ms
-[1797728701.533] [mesh] remeshed 1/28 chunks in 10.6 ms
-[1797728701.538] [frame] animal_mesh 0.27 ms total 4.50 ms
-[1797728701.550] [mesh] remeshed 1/27 chunks in 11.9 ms
-[1797728701.558] [frame] animal_mesh 2.85 ms total 7.05 ms
-[1797728701.570] [mesh] remeshed 1/26 chunks in 11.8 ms
-[1797728701.575] [frame] animal_mesh 0.27 ms total 4.14 ms
-[1797728701.592] [mesh] remeshed 1/25 chunks in 17.0 ms
-[1797728701.599] [frame] animal_mesh 0.38 ms total 5.88 ms
-[1797728701.609] [mesh] remeshed 1/24 chunks in 9.8 ms
-[1797728701.614] [frame] animal_mesh 0.31 ms total 5.24 ms
-[1797728701.623] [mesh] remeshed 1/23 chunks in 7.6 ms
-[1797728701.626] [frame] animal_mesh 0.26 ms total 3.44 ms
-[1797728701.637] [mesh] remeshed 1/22 chunks in 10.2 ms
-[1797728701.642] [frame] animal_mesh 0.66 ms total 4.23 ms
-[1797728701.653] [mesh] remeshed 1/21 chunks in 11.5 ms
-[1797728701.660] [frame] animal_mesh 0.55 ms total 6.50 ms
-[1797728701.676] [mesh] remeshed 1/20 chunks in 14.7 ms
-[1797728701.683] [frame] animal_mesh 0.36 ms total 6.20 ms
-[1797728701.693] [mesh] remeshed 1/19 chunks in 10.2 ms
-[1797728701.699] [frame] animal_mesh 0.44 ms total 5.14 ms
-[1797728701.706] [mesh] remeshed 1/18 chunks in 6.5 ms
-[1797728701.711] [frame] animal_mesh 0.23 ms total 4.74 ms
-[1797728701.721] [mesh] remeshed 1/17 chunks in 9.1 ms
-[1797728701.726] [frame] animal_mesh 0.26 ms total 4.44 ms
-[1797728701.733] [mesh] remeshed 1/16 chunks in 6.7 ms
-[1797728701.737] [frame] animal_mesh 0.26 ms total 4.02 ms
-[1797728701.745] [mesh] remeshed 1/15 chunks in 6.9 ms
-[1797728701.749] [frame] animal_mesh 0.23 ms total 4.20 ms
-[1797728701.772] [mesh] remeshed 1/14 chunks in 22.8 ms
-[1797728701.777] [frame] animal_mesh 0.33 ms total 4.48 ms
-[1797728701.790] [mesh] remeshed 1/13 chunks in 11.6 ms
-[gen] 8 targets -> 29 chunks in 413 ms (51.6 ms/chunk) cache=630
-[1797728701.795] [frame] animal_mesh 0.32 ms total 4.62 ms
-[1797728701.825] [mesh] remeshed 1/31 chunks in 11.1 ms
-[1797728701.830] [frame] animal_mesh 0.33 ms total 4.57 ms
-[1797728701.848] [mesh] remeshed 1/30 chunks in 17.6 ms
-[1797728701.854] [frame] animal_mesh 0.38 ms total 4.47 ms
-[1797728701.864] [mesh] remeshed 1/29 chunks in 9.8 ms
-[1797728701.867] [frame] animal_mesh 0.22 ms total 2.56 ms
-[1797728701.874] [mesh] remeshed 1/28 chunks in 7.0 ms
-[1797728701.877] [frame] animal_mesh 0.21 ms total 2.47 ms
-[1797728701.885] [mesh] remeshed 1/27 chunks in 8.0 ms
-[1797728701.890] [frame] animal_mesh 0.24 ms total 4.02 ms
-[1797728701.900] [mesh] remeshed 1/26 chunks in 9.9 ms
-[1797728701.906] [frame] animal_mesh 0.29 ms total 5.44 ms
-[1797728701.918] [mesh] remeshed 2/25 chunks in 11.5 ms
-[1797728701.923] [frame] animal_mesh 0.33 ms total 4.75 ms
-[1797728701.931] [mesh] remeshed 1/23 chunks in 6.8 ms
-[1797728701.935] [frame] animal_mesh 0.21 ms total 4.00 ms
-[1797728701.945] [mesh] remeshed 1/22 chunks in 9.8 ms
-[1797728701.950] [frame] animal_mesh 0.27 ms total 4.30 ms
-[1797728701.960] [mesh] remeshed 1/21 chunks in 9.2 ms
-[1797728701.964] [frame] animal_mesh 0.24 ms total 3.99 ms
-[1797728701.975] [mesh] remeshed 1/20 chunks in 10.1 ms
-[1797728701.979] [frame] animal_mesh 0.23 ms total 3.97 ms
-[1797728701.991] [mesh] remeshed 1/19 chunks in 11.3 ms
-[1797728701.995] [frame] animal_mesh 0.25 ms total 4.16 ms
-[1797728702.009] [mesh] remeshed 1/18 chunks in 13.2 ms
-[1797728702.013] [frame] animal_mesh 0.27 ms total 4.28 ms
-[1797728702.021] [mesh] remeshed 1/17 chunks in 6.7 ms
-[1797728702.025] [frame] animal_mesh 0.21 ms total 3.74 ms
-[1797728702.035] [mesh] remeshed 1/16 chunks in 10.2 ms
-[1797728702.041] [frame] animal_mesh 0.48 ms total 4.97 ms
-[1797728702.049] [mesh] remeshed 1/15 chunks in 8.4 ms
-[1797728702.054] [frame] animal_mesh 0.23 ms total 4.06 ms
-[1797728702.066] [mesh] remeshed 1/14 chunks in 12.4 ms
-[1797728702.071] [frame] animal_mesh 0.23 ms total 4.00 ms
-[1797728702.080] [mesh] remeshed 1/13 chunks in 8.6 ms
-[1797728702.084] [frame] animal_mesh 0.23 ms total 3.81 ms
-[gen] 8 targets -> 22 chunks in 294 ms (36.8 ms/chunk) cache=630
-[1797728702.091] [mesh] remeshed 1/12 chunks in 7.0 ms
-[1797728702.096] [frame] animal_mesh 0.25 ms total 4.31 ms
-[1797728702.109] [mesh] remeshed 1/24 chunks in 6.6 ms
-[1797728702.113] [frame] animal_mesh 0.26 ms total 4.15 ms
-[1797728702.123] [mesh] remeshed 1/23 chunks in 9.7 ms
-[1797728702.126] [frame] animal_mesh 0.27 ms total 2.71 ms
-[1797728702.136] [mesh] remeshed 1/22 chunks in 9.5 ms
-[1797728702.141] [frame] animal_mesh 0.27 ms total 5.06 ms
-[1797728702.152] [mesh] remeshed 1/21 chunks in 10.4 ms
-[1797728702.157] [frame] animal_mesh 0.39 ms total 4.21 ms
-[1797728702.170] [mesh] remeshed 1/20 chunks in 12.1 ms
-[1797728702.174] [frame] animal_mesh 0.28 ms total 3.78 ms
-[1797728702.181] [mesh] remeshed 1/19 chunks in 6.5 ms
-[1797728702.186] [frame] animal_mesh 0.26 ms total 4.80 ms
-[1797728702.193] [mesh] remeshed 1/18 chunks in 6.4 ms
-[1797728702.198] [frame] animal_mesh 0.23 ms total 4.13 ms
-[1797728702.208] [mesh] remeshed 1/17 chunks in 9.8 ms
-[1797728702.213] [frame] animal_mesh 0.21 ms total 4.34 ms
-[1797728702.223] [mesh] remeshed 1/16 chunks in 9.7 ms
-[1797728702.229] [frame] animal_mesh 0.32 ms total 5.71 ms
-[1797728702.239] [mesh] remeshed 1/15 chunks in 9.4 ms
-[1797728702.244] [frame] animal_mesh 0.25 ms total 4.99 ms
-[1797728702.258] [mesh] remeshed 1/14 chunks in 12.7 ms
-[1797728702.262] [frame] animal_mesh 0.29 ms total 3.96 ms
-[1797728702.270] [mesh] remeshed 1/13 chunks in 7.2 ms
-[1797728702.272] [frame] animal_mesh 0.20 ms total 2.39 ms
-[1797728702.282] [mesh] remeshed 1/12 chunks in 9.8 ms
-[1797728702.286] [frame] animal_mesh 0.28 ms total 3.12 ms
-[1797728702.293] [mesh] remeshed 1/11 chunks in 7.0 ms
-[1797728702.297] [frame] animal_mesh 0.24 ms total 3.76 ms
-[1797728702.312] [mesh] remeshed 1/10 chunks in 14.6 ms
-[1797728702.318] [frame] animal_mesh 0.30 ms total 4.86 ms
-[1797728702.333] [mesh] remeshed 1/9 chunks in 14.5 ms
-[1797728702.338] [frame] animal_mesh 0.28 ms total 4.50 ms
-[1797728702.352] [mesh] remeshed 1/8 chunks in 13.0 ms
-[1797728702.356] [frame] animal_mesh 0.29 ms total 4.21 ms
-[1797728702.363] [mesh] remeshed 1/7 chunks in 6.6 ms
-[1797728702.368] [frame] animal_mesh 0.25 ms total 4.04 ms
-[1797728702.380] [mesh] remeshed 1/6 chunks in 11.6 ms
-[1797728702.385] [frame] animal_mesh 0.32 ms total 4.61 ms
-[1797728702.393] [mesh] remeshed 1/5 chunks in 7.4 ms
-[1797728702.396] [frame] animal_mesh 0.23 ms total 3.04 ms
-[1797728702.409] [mesh] remeshed 1/4 chunks in 12.8 ms
-[1797728702.413] [frame] animal_mesh 0.23 ms total 3.74 ms
-[1797728702.424] [mesh] remeshed 1/3 chunks in 9.9 ms
-[1797728702.429] [frame] animal_mesh 0.24 ms total 4.98 ms
-[1797728702.443] [mesh] remeshed 1/2 chunks in 13.8 ms
-[1797728702.447] [frame] animal_mesh 0.25 ms total 3.64 ms
-[1797728702.459] [mesh] remeshed 1/1 chunks in 11.5 ms
-[1797728702.462] [frame] animal_mesh 0.22 ms total 3.03 ms
-screenshot written to view_valley_station.png
-[1797728702.485] [frame] animal_mesh 0.37 ms total 5.52 ms
-[1797728702.489] [frame] animal_mesh 0.36 ms total 3.69 ms
-[1797728702.492] [frame] animal_mesh 0.29 ms total 2.89 ms
-[1797728702.496] [frame] animal_mesh 0.25 ms total 3.30 ms
-[1797728702.500] [frame] animal_mesh 0.28 ms total 3.25 ms
-[1797728702.503] [frame] animal_mesh 0.27 ms total 3.18 ms
-[1797728702.508] [frame] animal_mesh 0.29 ms total 3.76 ms
-[1797728702.512] [frame] animal_mesh 0.35 ms total 3.60 ms
-[1797728702.516] [frame] animal_mesh 0.26 ms total 3.69 ms
-[1797728702.520] [frame] animal_mesh 0.44 ms total 3.26 ms
-[1797728702.523] [frame] animal_mesh 0.46 ms total 3.14 ms
-[1797728702.526] [frame] animal_mesh 0.22 ms total 2.92 ms
-[1797728702.530] [frame] animal_mesh 0.25 ms total 2.74 ms
-[1797728702.533] [frame] animal_mesh 0.43 ms total 3.45 ms
-[1797728702.537] [frame] animal_mesh 0.31 ms total 3.72 ms
-[1797728702.541] [frame] animal_mesh 0.29 ms total 3.16 ms
-[1797728702.545] [frame] animal_mesh 0.26 ms total 3.06 ms
-[1797728702.549] [frame] animal_mesh 0.33 ms total 3.88 ms
-[1797728702.553] [frame] animal_mesh 0.35 ms total 3.40 ms
-[1797728702.556] [frame] animal_mesh 0.24 ms total 3.04 ms
-[1797728702.564] [frame] animal_mesh 0.31 ms total 7.09 ms
-[1797728702.569] [frame] animal_mesh 0.37 ms total 4.53 ms
-[1797728702.576] [frame] animal_mesh 0.42 ms total 6.75 ms
-[1797728702.581] [frame] animal_mesh 0.37 ms total 4.27 ms
-[1797728702.587] [frame] animal_mesh 0.37 ms total 5.31 ms
-[1797728702.592] [frame] animal_mesh 0.35 ms total 4.70 ms
-[1797728702.598] [frame] animal_mesh 0.37 ms total 5.59 ms
-[1797728702.605] [frame] animal_mesh 0.46 ms total 5.94 ms
-[1797728702.610] [frame] animal_mesh 0.32 ms total 4.58 ms
-[1797728702.616] [frame] animal_mesh 0.29 ms total 5.09 ms
-[1797728702.622] [frame] animal_mesh 0.33 ms total 5.36 ms
-[1797728702.627] [frame] animal_mesh 0.30 ms total 4.59 ms
-[1797728702.632] [frame] animal_mesh 0.31 ms total 4.87 ms
+[1797736373.645] [frame] animal_mesh 0.56 ms total 194.55 ms
+[gen] 8 targets -> 21 chunks in 139 ms (17.4 ms/chunk) cache=453
+[1797736373.727] [mesh] remeshed 1/15 chunks in 12.0 ms
+[1797736373.731] [frame] animal_mesh 0.23 ms total 4.16 ms
+[1797736373.837] [mesh] remeshed 1/24 chunks in 13.0 ms
+[1797736373.841] [frame] animal_mesh 0.23 ms total 3.68 ms
+[1797736373.849] [mesh] remeshed 1/23 chunks in 7.7 ms
+[gen] 8 targets -> 24 chunks in 176 ms (22.0 ms/chunk) cache=457
+[1797736373.938] [frame] animal_mesh 0.39 ms total 88.44 ms
+[gen] 8 targets -> 24 chunks in 130 ms (16.3 ms/chunk) cache=452
+[gen] 8 targets -> 24 chunks in 121 ms (15.1 ms/chunk) cache=465
+[1797736374.164] [mesh] remeshed 1/42 chunks in 9.3 ms
+[1797736374.168] [frame] animal_mesh 0.21 ms total 3.58 ms
+[1797736374.255] [mesh] remeshed 1/49 chunks in 8.3 ms
+[1797736374.259] [frame] animal_mesh 0.21 ms total 3.37 ms
+[1797736374.267] [mesh] remeshed 1/48 chunks in 8.4 ms
+[1797736374.271] [frame] animal_mesh 0.21 ms total 3.14 ms
+[1797736374.286] [mesh] remeshed 1/47 chunks in 14.5 ms
+[1797736374.291] [frame] animal_mesh 0.47 ms total 4.40 ms
+[1797736374.299] [mesh] remeshed 1/46 chunks in 7.9 ms
+[1797736374.303] [frame] animal_mesh 0.27 ms total 3.02 ms
+[gen] 8 targets -> 27 chunks in 148 ms (18.4 ms/chunk) cache=448
+[1797736374.315] [mesh] remeshed 1/45 chunks in 11.9 ms
+[1797736374.321] [frame] animal_mesh 0.28 ms total 4.29 ms
+[1797736374.455] [mesh] remeshed 1/54 chunks in 11.3 ms
+[1797736374.458] [frame] animal_mesh 0.26 ms total 3.41 ms
+[1797736374.468] [mesh] remeshed 1/53 chunks in 8.9 ms
+[1797736374.473] [frame] animal_mesh 0.44 ms total 4.42 ms
+[1797736374.483] [mesh] remeshed 1/52 chunks in 10.0 ms
+[1797736374.486] [frame] animal_mesh 0.20 ms total 2.99 ms
+[1797736374.494] [mesh] remeshed 1/51 chunks in 7.4 ms
+[1797736374.496] [frame] animal_mesh 0.18 ms total 1.92 ms
+[1797736374.505] [mesh] remeshed 1/50 chunks in 8.7 ms
+[gen] 8 targets -> 28 chunks in 198 ms (24.7 ms/chunk) cache=463
+[1797736374.508] [frame] animal_mesh 0.18 ms total 2.06 ms
+[1797736374.646] [mesh] remeshed 1/57 chunks in 9.6 ms
+[1797736374.650] [frame] animal_mesh 0.22 ms total 3.20 ms
+[1797736374.659] [mesh] remeshed 1/56 chunks in 8.9 ms
+[1797736374.662] [frame] animal_mesh 0.24 ms total 3.01 ms
+[gen] 8 targets -> 30 chunks in 153 ms (19.1 ms/chunk) cache=455
+[1797736374.670] [mesh] remeshed 1/55 chunks in 7.4 ms
+[1797736374.673] [frame] animal_mesh 0.22 ms total 2.42 ms
+[1797736374.779] [mesh] remeshed 1/63 chunks in 12.2 ms
+[1797736374.783] [frame] animal_mesh 0.29 ms total 3.75 ms
+[1797736374.791] [mesh] remeshed 1/62 chunks in 7.4 ms
+[1797736374.793] [frame] animal_mesh 0.19 ms total 2.25 ms
+[1797736374.802] [mesh] remeshed 1/61 chunks in 9.0 ms
+[1797736374.805] [frame] animal_mesh 0.21 ms total 2.11 ms
+[gen] 8 targets -> 27 chunks in 150 ms (18.7 ms/chunk) cache=461
+[1797736374.816] [mesh] remeshed 1/60 chunks in 11.1 ms
+[1797736374.820] [frame] animal_mesh 0.35 ms total 2.81 ms
+[1797736374.929] [mesh] remeshed 1/67 chunks in 9.4 ms
+[1797736374.934] [frame] animal_mesh 0.33 ms total 4.20 ms
+[1797736374.945] [mesh] remeshed 1/66 chunks in 10.1 ms
+[1797736374.949] [frame] animal_mesh 0.28 ms total 4.08 ms
+[1797736374.961] [mesh] remeshed 1/65 chunks in 11.6 ms
+[1797736374.965] [frame] animal_mesh 0.29 ms total 3.63 ms
+[1797736374.977] [mesh] remeshed 1/64 chunks in 11.3 ms
+[1797736374.982] [frame] animal_mesh 0.34 ms total 4.32 ms
+[1797736374.993] [mesh] remeshed 1/63 chunks in 10.4 ms
+[1797736374.997] [frame] animal_mesh 0.28 ms total 3.47 ms
+[1797736375.011] [mesh] remeshed 1/62 chunks in 13.5 ms
+[1797736375.015] [frame] animal_mesh 0.27 ms total 3.88 ms
+[1797736375.024] [mesh] remeshed 1/61 chunks in 8.6 ms
+[1797736375.028] [frame] animal_mesh 0.28 ms total 3.69 ms
+[1797736375.040] [mesh] remeshed 1/60 chunks in 11.0 ms
+[1797736375.042] [frame] animal_mesh 0.22 ms total 2.24 ms
+[1797736375.053] [mesh] remeshed 1/59 chunks in 10.8 ms
+[1797736375.056] [frame] animal_mesh 0.19 ms total 2.52 ms
+[1797736375.069] [mesh] remeshed 1/58 chunks in 12.4 ms
+[1797736375.072] [frame] animal_mesh 0.27 ms total 3.17 ms
+[1797736375.084] [mesh] remeshed 1/57 chunks in 11.7 ms
+[1797736375.087] [frame] animal_mesh 0.19 ms total 1.97 ms
+[1797736375.095] [mesh] remeshed 1/56 chunks in 8.2 ms
+[1797736375.097] [frame] animal_mesh 0.23 ms total 2.03 ms
+[1797736375.106] [mesh] remeshed 1/55 chunks in 8.1 ms
+[1797736375.108] [frame] animal_mesh 0.18 ms total 1.78 ms
+[1797736375.116] [mesh] remeshed 1/54 chunks in 7.6 ms
+[1797736375.118] [frame] animal_mesh 0.17 ms total 1.85 ms
+[gen] 8 targets -> 25 chunks in 307 ms (38.4 ms/chunk) cache=494
+[1797736375.131] [mesh] remeshed 1/53 chunks in 12.7 ms
+[1797736375.134] [frame] animal_mesh 0.33 ms total 2.68 ms
+[1797736375.219] [mesh] remeshed 1/62 chunks in 6.9 ms
+[1797736375.222] [frame] animal_mesh 0.21 ms total 2.89 ms
+[1797736375.230] [mesh] remeshed 1/61 chunks in 7.4 ms
+[1797736375.232] [frame] animal_mesh 0.20 ms total 2.23 ms
+[1797736375.243] [mesh] remeshed 1/60 chunks in 10.2 ms
+[1797736375.246] [frame] animal_mesh 0.30 ms total 2.85 ms
+[1797736375.255] [mesh] remeshed 1/59 chunks in 8.3 ms
+[1797736375.258] [frame] animal_mesh 0.25 ms total 2.98 ms
+[1797736375.269] [mesh] remeshed 1/58 chunks in 10.7 ms
+[1797736375.272] [frame] animal_mesh 0.24 ms total 2.94 ms
+[1797736375.282] [mesh] remeshed 1/57 chunks in 9.0 ms
+[1797736375.284] [frame] animal_mesh 0.20 ms total 2.01 ms
+[1797736375.293] [mesh] remeshed 1/56 chunks in 8.5 ms
+[1797736375.296] [frame] animal_mesh 0.25 ms total 2.86 ms
+[1797736375.306] [mesh] remeshed 1/55 chunks in 9.9 ms
+[1797736375.308] [frame] animal_mesh 0.22 ms total 2.01 ms
+[1797736375.317] [mesh] remeshed 1/54 chunks in 8.4 ms
+[gen] 8 targets -> 31 chunks in 192 ms (24.0 ms/chunk) cache=502
+[1797736375.320] [frame] animal_mesh 0.24 ms total 2.60 ms
+[1797736375.434] [mesh] remeshed 1/63 chunks in 9.5 ms
+[1797736375.438] [frame] animal_mesh 0.21 ms total 3.22 ms
+[1797736375.446] [mesh] remeshed 1/62 chunks in 7.2 ms
+[1797736375.449] [frame] animal_mesh 0.19 ms total 2.95 ms
+[1797736375.458] [mesh] remeshed 1/61 chunks in 8.8 ms
+[1797736375.462] [frame] animal_mesh 0.21 ms total 3.10 ms
+[1797736375.471] [mesh] remeshed 1/60 chunks in 9.5 ms
+[1797736375.476] [frame] animal_mesh 0.28 ms total 4.40 ms
+[1797736375.491] [mesh] remeshed 1/59 chunks in 13.9 ms
+[1797736375.495] [frame] animal_mesh 0.28 ms total 3.36 ms
+[gen] 8 targets -> 32 chunks in 179 ms (22.4 ms/chunk) cache=499
+[1797736375.504] [mesh] remeshed 1/58 chunks in 9.1 ms
+[1797736375.508] [frame] animal_mesh 0.24 ms total 3.18 ms
+[1797736375.607] [mesh] remeshed 1/67 chunks in 8.5 ms
+[gen] 8 targets -> 29 chunks in 107 ms (13.4 ms/chunk) cache=499
+[1797736375.611] [frame] animal_mesh 0.24 ms total 3.41 ms
+[1797736375.707] [mesh] remeshed 1/74 chunks in 6.8 ms
+[1797736375.711] [frame] animal_mesh 0.21 ms total 3.40 ms
+[1797736375.719] [mesh] remeshed 1/73 chunks in 7.8 ms
+[1797736375.725] [frame] animal_mesh 0.25 ms total 4.90 ms
+[1797736375.738] [mesh] remeshed 1/72 chunks in 12.5 ms
+[1797736375.743] [frame] animal_mesh 0.34 ms total 4.51 ms
+[1797736375.753] [mesh] remeshed 1/71 chunks in 9.3 ms
+[1797736375.756] [frame] animal_mesh 0.23 ms total 3.10 ms
+[1797736375.764] [mesh] remeshed 1/70 chunks in 7.1 ms
+[1797736375.767] [frame] animal_mesh 0.20 ms total 3.19 ms
+[1797736375.776] [mesh] remeshed 1/69 chunks in 8.3 ms
+[1797736375.780] [frame] animal_mesh 0.20 ms total 3.26 ms
+[1797736375.791] [mesh] remeshed 1/68 chunks in 11.0 ms
+[1797736375.795] [frame] animal_mesh 0.22 ms total 3.13 ms
+[1797736375.806] [mesh] remeshed 1/67 chunks in 11.1 ms
+[1797736375.810] [frame] animal_mesh 0.31 ms total 3.67 ms
+[1797736375.821] [mesh] remeshed 1/66 chunks in 10.6 ms
+[1797736375.826] [frame] animal_mesh 0.27 ms total 4.60 ms
+[1797736375.839] [mesh] remeshed 1/65 chunks in 12.1 ms
+[1797736375.844] [frame] animal_mesh 0.28 ms total 4.67 ms
+[1797736375.856] [mesh] remeshed 1/64 chunks in 11.2 ms
+[1797736375.860] [frame] animal_mesh 0.22 ms total 3.34 ms
+[1797736375.867] [mesh] remeshed 1/63 chunks in 6.8 ms
+[1797736375.871] [frame] animal_mesh 0.22 ms total 3.24 ms
+[1797736375.881] [mesh] remeshed 1/62 chunks in 9.7 ms
+[1797736375.885] [frame] animal_mesh 0.20 ms total 3.88 ms
+[1797736375.897] [mesh] remeshed 1/61 chunks in 10.7 ms
+[1797736375.900] [frame] animal_mesh 0.22 ms total 2.71 ms
+[1797736375.907] [mesh] remeshed 1/60 chunks in 7.3 ms
+[1797736375.910] [frame] animal_mesh 0.20 ms total 2.56 ms
+[1797736375.919] [mesh] remeshed 1/59 chunks in 8.2 ms
+[1797736375.922] [frame] animal_mesh 0.21 ms total 3.12 ms
+[1797736375.931] [mesh] remeshed 1/58 chunks in 8.1 ms
+[1797736375.934] [frame] animal_mesh 0.20 ms total 3.02 ms
+[1797736375.942] [mesh] remeshed 1/57 chunks in 7.1 ms
+[1797736375.944] [frame] animal_mesh 0.20 ms total 2.24 ms
+[1797736375.952] [mesh] remeshed 1/56 chunks in 7.9 ms
+[1797736375.955] [frame] animal_mesh 0.19 ms total 2.37 ms
+[1797736375.962] [mesh] remeshed 1/55 chunks in 7.1 ms
+[1797736375.964] [frame] animal_mesh 0.19 ms total 1.89 ms
+[1797736375.973] [mesh] remeshed 1/54 chunks in 8.3 ms
+[1797736375.976] [frame] animal_mesh 0.21 ms total 3.00 ms
+[1797736375.985] [mesh] remeshed 1/53 chunks in 8.0 ms
+[1797736375.988] [frame] animal_mesh 0.21 ms total 3.34 ms
+[1797736375.995] [mesh] remeshed 1/52 chunks in 6.6 ms
+[1797736375.999] [frame] animal_mesh 0.22 ms total 3.26 ms
+[farlod] built 384x384 cells in 2554 ms
+[1797736376.006] [mesh] remeshed 1/51 chunks in 7.1 ms
+[gen] 8 targets -> 25 chunks in 429 ms (53.7 ms/chunk) cache=544
+[1797736376.082] [frame] animal_mesh 0.34 ms total 3.59 ms
+[1797736376.153] [mesh] remeshed 1/60 chunks in 7.4 ms
+[1797736376.156] [frame] animal_mesh 0.22 ms total 3.30 ms
+[1797736376.166] [mesh] remeshed 1/59 chunks in 9.3 ms
+[1797736376.169] [frame] animal_mesh 0.24 ms total 2.81 ms
+[1797736376.178] [mesh] remeshed 1/58 chunks in 9.2 ms
+[gen] 8 targets -> 29 chunks in 135 ms (16.9 ms/chunk) cache=544
+[1797736376.181] [frame] animal_mesh 0.21 ms total 2.33 ms
+[1797736376.253] [mesh] remeshed 1/65 chunks in 9.0 ms
+[1797736376.256] [frame] animal_mesh 0.21 ms total 3.36 ms
+[1797736376.265] [mesh] remeshed 1/64 chunks in 8.1 ms
+[1797736376.268] [frame] animal_mesh 0.22 ms total 3.25 ms
+[1797736376.277] [mesh] remeshed 1/63 chunks in 7.8 ms
+[1797736376.279] [frame] animal_mesh 0.19 ms total 2.07 ms
+[1797736376.287] [mesh] remeshed 1/62 chunks in 7.9 ms
+[1797736376.290] [frame] animal_mesh 0.23 ms total 2.41 ms
+[1797736376.297] [mesh] remeshed 1/61 chunks in 6.6 ms
+[1797736376.299] [frame] animal_mesh 0.20 ms total 1.96 ms
+[1797736376.308] [mesh] remeshed 1/60 chunks in 8.7 ms
+[1797736376.310] [frame] animal_mesh 0.20 ms total 2.00 ms
+[1797736376.318] [mesh] remeshed 1/59 chunks in 7.2 ms
+[1797736376.320] [frame] animal_mesh 0.21 ms total 1.94 ms
+[1797736376.328] [mesh] remeshed 1/58 chunks in 7.9 ms
+[1797736376.330] [frame] animal_mesh 0.20 ms total 2.06 ms
+[1797736376.339] [mesh] remeshed 1/57 chunks in 8.4 ms
+[1797736376.341] [frame] animal_mesh 0.21 ms total 2.04 ms
+[1797736376.348] [mesh] remeshed 1/56 chunks in 6.4 ms
+[1797736376.350] [frame] animal_mesh 0.19 ms total 2.07 ms
+[1797736376.358] [mesh] remeshed 1/55 chunks in 7.2 ms
+[gen] 8 targets -> 32 chunks in 176 ms (22.0 ms/chunk) cache=546
+[1797736376.361] [frame] animal_mesh 0.20 ms total 3.35 ms
+[1797736376.423] [mesh] remeshed 1/63 chunks in 10.1 ms
+[1797736376.427] [frame] animal_mesh 0.30 ms total 3.81 ms
+[1797736376.435] [mesh] remeshed 1/62 chunks in 7.5 ms
+[1797736376.439] [frame] animal_mesh 0.25 ms total 3.42 ms
+[1797736376.446] [mesh] remeshed 1/61 chunks in 6.6 ms
+[1797736376.449] [frame] animal_mesh 0.23 ms total 3.17 ms
+[1797736376.459] [mesh] remeshed 1/60 chunks in 9.2 ms
+[1797736376.462] [frame] animal_mesh 0.23 ms total 3.10 ms
+[1797736376.472] [mesh] remeshed 1/59 chunks in 9.7 ms
+[1797736376.476] [frame] animal_mesh 0.25 ms total 3.39 ms
+[1797736376.487] [mesh] remeshed 1/58 chunks in 10.4 ms
+[1797736376.491] [frame] animal_mesh 0.23 ms total 3.21 ms
+[1797736376.499] [mesh] remeshed 1/57 chunks in 8.3 ms
+[1797736376.502] [frame] animal_mesh 0.20 ms total 2.32 ms
+[1797736376.512] [mesh] remeshed 1/56 chunks in 10.2 ms
+[1797736376.515] [frame] animal_mesh 0.21 ms total 2.51 ms
+[1797736376.524] [mesh] remeshed 1/55 chunks in 8.3 ms
+[1797736376.526] [frame] animal_mesh 0.32 ms total 2.37 ms
+[gen] 8 targets -> 31 chunks in 167 ms (20.8 ms/chunk) cache=542
+[1797736376.533] [mesh] remeshed 1/54 chunks in 6.8 ms
+[1797736376.537] [frame] animal_mesh 0.23 ms total 3.00 ms
+[1797736376.597] [mesh] remeshed 1/61 chunks in 8.0 ms
+[1797736376.602] [frame] animal_mesh 0.24 ms total 3.69 ms
+[1797736376.608] [mesh] remeshed 1/60 chunks in 6.3 ms
+[1797736376.612] [frame] animal_mesh 0.21 ms total 3.22 ms
+[1797736376.626] [mesh] remeshed 2/59 chunks in 13.6 ms
+[1797736376.630] [frame] animal_mesh 0.23 ms total 3.41 ms
+[1797736376.639] [mesh] remeshed 1/57 chunks in 8.5 ms
+[1797736376.643] [frame] animal_mesh 0.26 ms total 3.62 ms
+[1797736376.652] [mesh] remeshed 1/56 chunks in 9.0 ms
+[1797736376.656] [frame] animal_mesh 0.27 ms total 3.39 ms
+[1797736376.665] [mesh] remeshed 1/55 chunks in 8.0 ms
+[1797736376.668] [frame] animal_mesh 0.32 ms total 3.51 ms
+[1797736376.677] [mesh] remeshed 1/54 chunks in 8.3 ms
+[1797736376.681] [frame] animal_mesh 0.24 ms total 3.46 ms
+[1797736376.696] [mesh] remeshed 2/53 chunks in 14.6 ms
+[1797736376.700] [frame] animal_mesh 0.21 ms total 3.37 ms
+[1797736376.706] [mesh] remeshed 1/51 chunks in 6.1 ms
+[1797736376.710] [frame] animal_mesh 0.23 ms total 3.32 ms
+[1797736376.720] [mesh] remeshed 1/50 chunks in 9.8 ms
+[1797736376.724] [frame] animal_mesh 0.23 ms total 3.51 ms
+[1797736376.734] [mesh] remeshed 1/49 chunks in 9.8 ms
+[1797736376.738] [frame] animal_mesh 0.23 ms total 3.72 ms
+[1797736376.749] [mesh] remeshed 1/48 chunks in 9.6 ms
+[1797736376.752] [frame] animal_mesh 0.25 ms total 3.47 ms
+[1797736376.761] [mesh] remeshed 1/47 chunks in 8.6 ms
+[1797736376.765] [frame] animal_mesh 0.22 ms total 3.55 ms
+[1797736376.780] [mesh] remeshed 2/46 chunks in 14.5 ms
+[1797736376.784] [frame] animal_mesh 0.22 ms total 3.37 ms
+[1797736376.798] [mesh] remeshed 2/44 chunks in 13.3 ms
+[1797736376.801] [frame] animal_mesh 0.21 ms total 2.73 ms
+[1797736376.809] [mesh] remeshed 1/42 chunks in 7.3 ms
+[1797736376.811] [frame] animal_mesh 0.21 ms total 2.52 ms
+[1797736376.822] [mesh] remeshed 1/41 chunks in 10.3 ms
+[1797736376.825] [frame] animal_mesh 0.22 ms total 2.49 ms
+[1797736376.832] [mesh] remeshed 1/40 chunks in 6.6 ms
+[1797736376.834] [frame] animal_mesh 0.20 ms total 2.39 ms
+[1797736376.844] [mesh] remeshed 1/39 chunks in 9.7 ms
+[1797736376.847] [frame] animal_mesh 0.22 ms total 2.48 ms
+[1797736376.857] [mesh] remeshed 1/38 chunks in 9.3 ms
+[1797736376.860] [frame] animal_mesh 0.34 ms total 3.28 ms
+[1797736376.868] [mesh] remeshed 1/37 chunks in 7.7 ms
+[1797736376.872] [frame] animal_mesh 0.21 ms total 3.20 ms
+[1797736376.886] [mesh] remeshed 2/36 chunks in 14.1 ms
+[1797736376.890] [frame] animal_mesh 0.21 ms total 3.51 ms
+[1797736376.903] [mesh] remeshed 1/34 chunks in 12.2 ms
+[gen] 8 targets -> 29 chunks in 373 ms (46.6 ms/chunk) cache=587
+[1797736376.906] [frame] animal_mesh 0.27 ms total 3.43 ms
+[1797736376.967] [mesh] remeshed 1/46 chunks in 10.1 ms
+[1797736376.971] [frame] animal_mesh 0.33 ms total 3.79 ms
+[1797736376.985] [mesh] remeshed 2/45 chunks in 13.9 ms
+[1797736376.990] [frame] animal_mesh 0.26 ms total 3.95 ms
+[1797736377.000] [mesh] remeshed 1/43 chunks in 9.8 ms
+[1797736377.005] [frame] animal_mesh 0.32 ms total 3.94 ms
+[1797736377.012] [mesh] remeshed 1/42 chunks in 6.3 ms
+[1797736377.016] [frame] animal_mesh 0.34 ms total 3.89 ms
+[1797736377.032] [mesh] remeshed 2/41 chunks in 15.2 ms
+[1797736377.036] [frame] animal_mesh 0.28 ms total 3.80 ms
+[1797736377.044] [mesh] remeshed 1/39 chunks in 7.3 ms
+[1797736377.048] [frame] animal_mesh 0.26 ms total 3.76 ms
+[1797736377.061] [mesh] remeshed 1/38 chunks in 12.5 ms
+[1797736377.065] [frame] animal_mesh 0.28 ms total 3.67 ms
+[1797736377.076] [mesh] remeshed 1/37 chunks in 10.5 ms
+[1797736377.080] [frame] animal_mesh 0.26 ms total 3.89 ms
+[1797736377.088] [mesh] remeshed 1/36 chunks in 7.1 ms
+[1797736377.092] [frame] animal_mesh 0.38 ms total 3.72 ms
+[gen] 8 targets -> 27 chunks in 187 ms (23.3 ms/chunk) cache=560
+[1797736377.099] [mesh] remeshed 1/35 chunks in 6.5 ms
+[1797736377.103] [frame] animal_mesh 0.26 ms total 4.09 ms
+[1797736377.151] [mesh] remeshed 1/50 chunks in 9.6 ms
+[1797736377.155] [frame] animal_mesh 0.29 ms total 3.83 ms
+[1797736377.161] [mesh] remeshed 1/49 chunks in 6.0 ms
+[1797736377.165] [frame] animal_mesh 0.25 ms total 3.41 ms
+[1797736377.180] [mesh] remeshed 2/48 chunks in 14.0 ms
+[1797736377.183] [frame] animal_mesh 0.23 ms total 3.54 ms
+[1797736377.190] [mesh] remeshed 1/46 chunks in 6.3 ms
+[1797736377.193] [frame] animal_mesh 0.20 ms total 2.27 ms
+[1797736377.203] [mesh] remeshed 1/45 chunks in 10.1 ms
+[1797736377.206] [frame] animal_mesh 0.21 ms total 2.49 ms
+[1797736377.215] [mesh] remeshed 1/44 chunks in 8.7 ms
+[1797736377.217] [frame] animal_mesh 0.25 ms total 2.48 ms
+[1797736377.230] [mesh] remeshed 1/43 chunks in 12.3 ms
+[1797736377.233] [frame] animal_mesh 0.22 ms total 2.35 ms
+[1797736377.242] [mesh] remeshed 1/42 chunks in 9.4 ms
+[1797736377.245] [frame] animal_mesh 0.23 ms total 2.21 ms
+[1797736377.262] [mesh] remeshed 2/41 chunks in 16.6 ms
+[1797736377.264] [frame] animal_mesh 0.20 ms total 2.30 ms
+[1797736377.273] [mesh] remeshed 1/39 chunks in 8.6 ms
+[1797736377.276] [frame] animal_mesh 0.21 ms total 2.39 ms
+[1797736377.284] [mesh] remeshed 1/38 chunks in 8.2 ms
+[1797736377.287] [frame] animal_mesh 0.21 ms total 2.33 ms
+[1797736377.294] [mesh] remeshed 1/37 chunks in 6.5 ms
+[1797736377.296] [frame] animal_mesh 0.20 ms total 2.01 ms
+[1797736377.305] [mesh] remeshed 1/36 chunks in 8.4 ms
+[1797736377.307] [frame] animal_mesh 0.21 ms total 2.17 ms
+[1797736377.319] [mesh] remeshed 1/35 chunks in 11.9 ms
+[1797736377.322] [frame] animal_mesh 0.21 ms total 2.21 ms
+[1797736377.335] [mesh] remeshed 1/34 chunks in 12.6 ms
+[1797736377.337] [frame] animal_mesh 0.19 ms total 2.20 ms
+[gen] 8 targets -> 33 chunks in 248 ms (31.0 ms/chunk) cache=560
+[1797736377.345] [mesh] remeshed 1/33 chunks in 7.4 ms
+[1797736377.348] [frame] animal_mesh 0.22 ms total 2.96 ms
+[1797736377.402] [mesh] remeshed 1/49 chunks in 9.6 ms
+[1797736377.406] [frame] animal_mesh 0.24 ms total 3.64 ms
+[1797736377.416] [mesh] remeshed 1/48 chunks in 9.2 ms
+[1797736377.418] [frame] animal_mesh 0.20 ms total 2.28 ms
+[1797736377.426] [mesh] remeshed 1/47 chunks in 7.2 ms
+[1797736377.429] [frame] animal_mesh 0.19 ms total 3.03 ms
+[1797736377.445] [mesh] remeshed 2/46 chunks in 16.0 ms
+[1797736377.448] [frame] animal_mesh 0.24 ms total 2.52 ms
+[1797736377.464] [mesh] remeshed 2/44 chunks in 15.3 ms
+[1797736377.467] [frame] animal_mesh 0.21 ms total 3.17 ms
+[1797736377.478] [mesh] remeshed 1/42 chunks in 10.3 ms
+[1797736377.480] [frame] animal_mesh 0.21 ms total 2.47 ms
+[1797736377.487] [mesh] remeshed 1/41 chunks in 6.1 ms
+[1797736377.489] [frame] animal_mesh 0.22 ms total 2.03 ms
+[1797736377.496] [mesh] remeshed 1/40 chunks in 6.2 ms
+[1797736377.499] [frame] animal_mesh 0.23 ms total 2.46 ms
+[1797736377.509] [mesh] remeshed 1/39 chunks in 9.6 ms
+[1797736377.513] [frame] animal_mesh 0.28 ms total 3.74 ms
+[1797736377.521] [mesh] remeshed 1/38 chunks in 7.6 ms
+[1797736377.524] [frame] animal_mesh 0.22 ms total 3.26 ms
+[1797736377.539] [mesh] remeshed 2/37 chunks in 14.5 ms
+[1797736377.543] [frame] animal_mesh 0.25 ms total 3.42 ms
+[1797736377.558] [mesh] remeshed 1/35 chunks in 14.5 ms
+[1797736377.562] [frame] animal_mesh 0.26 ms total 4.09 ms
+[1797736377.576] [mesh] remeshed 1/34 chunks in 13.2 ms
+[1797736377.581] [frame] animal_mesh 0.29 ms total 4.26 ms
+[1797736377.594] [mesh] remeshed 1/33 chunks in 12.9 ms
+[1797736377.599] [frame] animal_mesh 0.28 ms total 3.98 ms
+[1797736377.606] [mesh] remeshed 1/32 chunks in 6.9 ms
+[1797736377.610] [frame] animal_mesh 0.23 ms total 3.62 ms
+[1797736377.621] [mesh] remeshed 1/31 chunks in 10.3 ms
+[gen] 8 targets -> 31 chunks in 280 ms (35.0 ms/chunk) cache=590
+[1797736377.625] [frame] animal_mesh 0.26 ms total 3.85 ms
+[1797736377.687] [mesh] remeshed 1/50 chunks in 6.9 ms
+[1797736377.691] [frame] animal_mesh 0.20 ms total 3.63 ms
+[1797736377.698] [mesh] remeshed 1/49 chunks in 6.3 ms
+[1797736377.701] [frame] animal_mesh 0.21 ms total 2.82 ms
+[1797736377.712] [mesh] remeshed 1/48 chunks in 10.8 ms
+[1797736377.715] [frame] animal_mesh 0.25 ms total 2.95 ms
+[1797736377.727] [mesh] remeshed 1/47 chunks in 11.4 ms
+[1797736377.730] [frame] animal_mesh 0.21 ms total 2.47 ms
+[1797736377.739] [mesh] remeshed 1/46 chunks in 8.4 ms
+[1797736377.742] [frame] animal_mesh 0.21 ms total 2.75 ms
+[1797736377.751] [mesh] remeshed 1/45 chunks in 8.6 ms
+[1797736377.754] [frame] animal_mesh 0.21 ms total 2.83 ms
+[1797736377.761] [mesh] remeshed 1/44 chunks in 7.3 ms
+[1797736377.764] [frame] animal_mesh 0.21 ms total 2.18 ms
+[1797736377.776] [mesh] remeshed 1/43 chunks in 11.7 ms
+[1797736377.778] [frame] animal_mesh 0.21 ms total 2.47 ms
+[1797736377.789] [mesh] remeshed 1/42 chunks in 10.7 ms
+[1797736377.793] [frame] animal_mesh 0.25 ms total 3.09 ms
+[1797736377.805] [mesh] remeshed 1/41 chunks in 12.2 ms
+[1797736377.809] [frame] animal_mesh 0.21 ms total 3.40 ms
+[1797736377.819] [mesh] remeshed 1/40 chunks in 10.2 ms
+[1797736377.823] [frame] animal_mesh 0.21 ms total 2.93 ms
+[1797736377.832] [mesh] remeshed 1/39 chunks in 9.1 ms
+[1797736377.836] [frame] animal_mesh 0.24 ms total 3.31 ms
+[1797736377.848] [mesh] remeshed 1/38 chunks in 12.2 ms
+[1797736377.853] [frame] animal_mesh 0.25 ms total 3.71 ms
+[1797736377.862] [mesh] remeshed 1/37 chunks in 9.0 ms
+[1797736377.864] [frame] animal_mesh 0.22 ms total 2.38 ms
+[1797736377.875] [mesh] remeshed 1/36 chunks in 10.2 ms
+[1797736377.878] [frame] animal_mesh 0.21 ms total 2.36 ms
+[1797736377.884] [mesh] remeshed 1/35 chunks in 6.3 ms
+[1797736377.886] [frame] animal_mesh 0.19 ms total 2.12 ms
+[1797736377.897] [mesh] remeshed 1/34 chunks in 10.5 ms
+[1797736377.900] [frame] animal_mesh 0.20 ms total 2.86 ms
+[1797736377.912] [mesh] remeshed 1/33 chunks in 11.6 ms
+[1797736377.915] [frame] animal_mesh 0.19 ms total 2.22 ms
+[1797736377.922] [mesh] remeshed 1/32 chunks in 6.6 ms
+[1797736377.924] [frame] animal_mesh 0.19 ms total 2.15 ms
+[1797736377.937] [mesh] remeshed 1/31 chunks in 12.3 ms
+[1797736377.941] [frame] animal_mesh 0.24 ms total 3.94 ms
+[1797736377.953] [mesh] remeshed 1/30 chunks in 11.2 ms
+[1797736377.957] [frame] animal_mesh 0.28 ms total 3.93 ms
+[gen] 8 targets -> 35 chunks in 331 ms (41.3 ms/chunk) cache=585
+[1797736377.966] [mesh] remeshed 1/29 chunks in 8.8 ms
+[1797736377.971] [frame] animal_mesh 0.28 ms total 4.18 ms
+[1797736378.008] [mesh] remeshed 1/50 chunks in 6.8 ms
+[1797736378.012] [frame] animal_mesh 0.25 ms total 4.32 ms
+[1797736378.023] [mesh] remeshed 1/49 chunks in 9.9 ms
+[1797736378.028] [frame] animal_mesh 0.34 ms total 4.12 ms
+[1797736378.036] [mesh] remeshed 1/48 chunks in 7.8 ms
+[1797736378.040] [frame] animal_mesh 0.23 ms total 3.72 ms
+[1797736378.054] [mesh] remeshed 2/47 chunks in 13.2 ms
+[1797736378.057] [frame] animal_mesh 0.24 ms total 3.04 ms
+[1797736378.068] [mesh] remeshed 1/45 chunks in 11.0 ms
+[1797736378.071] [frame] animal_mesh 0.24 ms total 2.85 ms
+[1797736378.082] [mesh] remeshed 1/44 chunks in 10.2 ms
+[1797736378.085] [frame] animal_mesh 0.20 ms total 2.79 ms
+[1797736378.095] [mesh] remeshed 1/43 chunks in 9.7 ms
+[1797736378.098] [frame] animal_mesh 0.22 ms total 2.43 ms
+[1797736378.113] [mesh] remeshed 2/42 chunks in 14.8 ms
+[1797736378.115] [frame] animal_mesh 0.23 ms total 2.60 ms
+[1797736378.124] [mesh] remeshed 1/40 chunks in 8.2 ms
+[1797736378.127] [frame] animal_mesh 0.27 ms total 2.88 ms
+[1797736378.137] [mesh] remeshed 1/39 chunks in 9.7 ms
+[1797736378.140] [frame] animal_mesh 0.22 ms total 2.29 ms
+[1797736378.150] [mesh] remeshed 1/38 chunks in 9.8 ms
+[1797736378.152] [frame] animal_mesh 0.20 ms total 2.19 ms
+[1797736378.159] [mesh] remeshed 1/37 chunks in 6.5 ms
+[1797736378.162] [frame] animal_mesh 0.22 ms total 2.97 ms
+[1797736378.169] [mesh] remeshed 1/36 chunks in 6.3 ms
+[1797736378.171] [frame] animal_mesh 0.20 ms total 2.04 ms
+[1797736378.184] [mesh] remeshed 1/35 chunks in 12.7 ms
+[1797736378.187] [frame] animal_mesh 0.21 ms total 2.20 ms
+[gen] 8 targets -> 33 chunks in 233 ms (29.1 ms/chunk) cache=589
+[1797736378.195] [mesh] remeshed 1/34 chunks in 8.3 ms
+[1797736378.199] [frame] animal_mesh 0.26 ms total 2.85 ms
+[1797736378.249] [mesh] remeshed 1/51 chunks in 10.2 ms
+[1797736378.254] [frame] animal_mesh 0.28 ms total 4.04 ms
+[1797736378.265] [mesh] remeshed 1/50 chunks in 10.7 ms
+[1797736378.269] [frame] animal_mesh 0.24 ms total 3.67 ms
+[1797736378.279] [mesh] remeshed 1/49 chunks in 10.2 ms
+[1797736378.284] [frame] animal_mesh 0.29 ms total 4.05 ms
+[1797736378.291] [mesh] remeshed 1/48 chunks in 6.1 ms
+[1797736378.295] [frame] animal_mesh 0.24 ms total 3.78 ms
+[1797736378.305] [mesh] remeshed 1/47 chunks in 9.6 ms
+[1797736378.309] [frame] animal_mesh 0.25 ms total 3.97 ms
+[1797736378.319] [mesh] remeshed 1/46 chunks in 9.2 ms
+[1797736378.323] [frame] animal_mesh 0.28 ms total 3.99 ms
+[1797736378.334] [mesh] remeshed 1/45 chunks in 10.3 ms
+[1797736378.339] [frame] animal_mesh 0.26 ms total 3.99 ms
+[1797736378.346] [mesh] remeshed 1/44 chunks in 6.8 ms
+[1797736378.350] [frame] animal_mesh 0.24 ms total 3.84 ms
+[1797736378.360] [mesh] remeshed 1/43 chunks in 9.5 ms
+[1797736378.364] [frame] animal_mesh 0.31 ms total 4.01 ms
+[1797736378.375] [mesh] remeshed 1/42 chunks in 10.1 ms
+[1797736378.379] [frame] animal_mesh 0.29 ms total 3.99 ms
+[1797736378.398] [mesh] remeshed 2/41 chunks in 18.1 ms
+[1797736378.402] [frame] animal_mesh 0.28 ms total 3.95 ms
+[1797736378.423] [mesh] remeshed 2/39 chunks in 19.8 ms
+[1797736378.427] [frame] animal_mesh 0.27 ms total 4.20 ms
+[1797736378.443] [mesh] remeshed 2/37 chunks in 14.9 ms
+[1797736378.447] [frame] animal_mesh 0.27 ms total 4.01 ms
+[1797736378.455] [mesh] remeshed 1/35 chunks in 7.0 ms
+[1797736378.459] [frame] animal_mesh 0.24 ms total 3.69 ms
+[gen] 8 targets -> 29 chunks in 267 ms (33.4 ms/chunk) cache=606
+[1797736378.473] [mesh] remeshed 1/34 chunks in 13.5 ms
+[1797736378.477] [frame] animal_mesh 0.25 ms total 3.99 ms
+[1797736378.513] [mesh] remeshed 1/48 chunks in 9.5 ms
+[1797736378.518] [frame] animal_mesh 0.32 ms total 4.35 ms
+[1797736378.529] [mesh] remeshed 1/47 chunks in 10.6 ms
+[1797736378.534] [frame] animal_mesh 0.29 ms total 4.21 ms
+[1797736378.545] [mesh] remeshed 1/46 chunks in 10.2 ms
+[1797736378.549] [frame] animal_mesh 0.26 ms total 4.11 ms
+[1797736378.560] [mesh] remeshed 1/45 chunks in 10.0 ms
+[1797736378.564] [frame] animal_mesh 0.27 ms total 4.01 ms
+[1797736378.572] [mesh] remeshed 1/44 chunks in 6.9 ms
+[1797736378.576] [frame] animal_mesh 0.26 ms total 3.89 ms
+[1797736378.583] [mesh] remeshed 1/43 chunks in 6.6 ms
+[1797736378.587] [frame] animal_mesh 0.23 ms total 4.03 ms
+[1797736378.597] [mesh] remeshed 1/42 chunks in 8.8 ms
+[1797736378.601] [frame] animal_mesh 0.25 ms total 3.99 ms
+[1797736378.612] [mesh] remeshed 1/41 chunks in 10.2 ms
+[1797736378.616] [frame] animal_mesh 0.28 ms total 4.12 ms
+[1797736378.623] [mesh] remeshed 1/40 chunks in 6.4 ms
+[1797736378.627] [frame] animal_mesh 0.24 ms total 3.71 ms
+[1797736378.634] [mesh] remeshed 1/39 chunks in 6.5 ms
+[1797736378.639] [frame] animal_mesh 0.23 ms total 4.49 ms
+[1797736378.650] [mesh] remeshed 1/38 chunks in 10.7 ms
+[1797736378.653] [frame] animal_mesh 0.21 ms total 3.05 ms
+[1797736378.669] [mesh] remeshed 2/37 chunks in 15.5 ms
+[1797736378.672] [frame] animal_mesh 0.21 ms total 2.83 ms
+[1797736378.682] [mesh] remeshed 1/35 chunks in 9.4 ms
+[1797736378.685] [frame] animal_mesh 0.21 ms total 2.31 ms
+[1797736378.696] [mesh] remeshed 1/34 chunks in 11.2 ms
+[1797736378.698] [frame] animal_mesh 0.20 ms total 2.12 ms
+[1797736378.705] [mesh] remeshed 1/33 chunks in 6.6 ms
+[1797736378.707] [frame] animal_mesh 0.20 ms total 2.01 ms
+[1797736378.716] [mesh] remeshed 1/32 chunks in 8.5 ms
+[1797736378.718] [frame] animal_mesh 0.20 ms total 2.03 ms
+[1797736378.729] [mesh] remeshed 1/31 chunks in 9.8 ms
+[1797736378.732] [frame] animal_mesh 0.22 ms total 2.88 ms
+[1797736378.742] [mesh] remeshed 1/30 chunks in 10.1 ms
+[1797736378.745] [frame] animal_mesh 0.19 ms total 2.33 ms
+[gen] 8 targets -> 31 chunks in 282 ms (35.3 ms/chunk) cache=624
+[1797736378.752] [mesh] remeshed 1/29 chunks in 7.2 ms
+[1797736378.756] [frame] animal_mesh 0.34 ms total 3.49 ms
+[1797736378.785] [mesh] remeshed 1/42 chunks in 8.8 ms
+[1797736378.789] [frame] animal_mesh 0.30 ms total 3.65 ms
+[1797736378.799] [mesh] remeshed 1/41 chunks in 10.1 ms
+[1797736378.802] [frame] animal_mesh 0.21 ms total 2.43 ms
+[1797736378.808] [mesh] remeshed 1/40 chunks in 6.2 ms
+[1797736378.811] [frame] animal_mesh 0.20 ms total 2.08 ms
+[1797736378.821] [mesh] remeshed 1/39 chunks in 10.5 ms
+[1797736378.824] [frame] animal_mesh 0.21 ms total 2.31 ms
+[1797736378.835] [mesh] remeshed 1/38 chunks in 10.3 ms
+[1797736378.839] [frame] animal_mesh 0.34 ms total 3.80 ms
+[1797736378.847] [mesh] remeshed 1/37 chunks in 7.8 ms
+[1797736378.850] [frame] animal_mesh 0.21 ms total 2.54 ms
+[1797736378.862] [mesh] remeshed 1/36 chunks in 11.7 ms
+[1797736378.864] [frame] animal_mesh 0.21 ms total 2.52 ms
+[1797736378.875] [mesh] remeshed 1/35 chunks in 10.2 ms
+[1797736378.878] [frame] animal_mesh 0.22 ms total 2.81 ms
+[1797736378.885] [mesh] remeshed 1/34 chunks in 6.7 ms
+[1797736378.888] [frame] animal_mesh 0.21 ms total 2.69 ms
+[1797736378.900] [mesh] remeshed 1/33 chunks in 11.5 ms
+[1797736378.902] [frame] animal_mesh 0.20 ms total 2.28 ms
+[1797736378.910] [mesh] remeshed 1/32 chunks in 7.2 ms
+[1797736378.912] [frame] animal_mesh 0.20 ms total 2.14 ms
+[1797736378.924] [mesh] remeshed 1/31 chunks in 12.0 ms
+[1797736378.929] [frame] animal_mesh 0.28 ms total 4.09 ms
+[1797736378.939] [mesh] remeshed 1/30 chunks in 10.2 ms
+[1797736378.944] [frame] animal_mesh 0.25 ms total 3.88 ms
+[1797736378.955] [mesh] remeshed 1/29 chunks in 11.2 ms
+[1797736378.960] [frame] animal_mesh 0.26 ms total 3.89 ms
+[gen] 8 targets -> 31 chunks in 212 ms (26.5 ms/chunk) cache=623
+[1797736378.967] [mesh] remeshed 1/28 chunks in 6.9 ms
+[1797736378.971] [frame] animal_mesh 0.29 ms total 4.20 ms
+[1797736378.993] [mesh] remeshed 1/39 chunks in 9.6 ms
+[1797736378.998] [frame] animal_mesh 0.37 ms total 3.93 ms
+[1797736379.012] [mesh] remeshed 1/38 chunks in 13.9 ms
+[1797736379.016] [frame] animal_mesh 0.33 ms total 3.92 ms
+[1797736379.027] [mesh] remeshed 1/37 chunks in 10.3 ms
+[1797736379.031] [frame] animal_mesh 0.26 ms total 3.91 ms
+[1797736379.043] [mesh] remeshed 1/36 chunks in 11.4 ms
+[1797736379.048] [frame] animal_mesh 0.29 ms total 4.22 ms
+[1797736379.055] [mesh] remeshed 1/35 chunks in 6.8 ms
+[1797736379.060] [frame] animal_mesh 0.25 ms total 4.05 ms
+[1797736379.073] [mesh] remeshed 1/34 chunks in 12.8 ms
+[1797736379.077] [frame] animal_mesh 0.35 ms total 4.19 ms
+[1797736379.086] [mesh] remeshed 1/33 chunks in 8.0 ms
+[1797736379.090] [frame] animal_mesh 0.26 ms total 4.15 ms
+[1797736379.100] [mesh] remeshed 1/32 chunks in 8.9 ms
+[1797736379.104] [frame] animal_mesh 0.25 ms total 4.06 ms
+[1797736379.117] [mesh] remeshed 1/31 chunks in 11.8 ms
+[1797736379.121] [frame] animal_mesh 0.28 ms total 4.25 ms
+[1797736379.130] [mesh] remeshed 1/30 chunks in 7.7 ms
+[1797736379.134] [frame] animal_mesh 0.23 ms total 3.57 ms
+[1797736379.148] [mesh] remeshed 1/29 chunks in 13.7 ms
+[1797736379.151] [frame] animal_mesh 0.23 ms total 2.62 ms
+[1797736379.163] [mesh] remeshed 1/28 chunks in 11.9 ms
+[1797736379.166] [frame] animal_mesh 0.25 ms total 2.72 ms
+[1797736379.178] [mesh] remeshed 1/27 chunks in 11.7 ms
+[1797736379.181] [frame] animal_mesh 0.25 ms total 2.70 ms
+[1797736379.188] [mesh] remeshed 1/26 chunks in 6.7 ms
+[1797736379.190] [frame] animal_mesh 0.20 ms total 2.65 ms
+[1797736379.201] [mesh] remeshed 1/25 chunks in 10.6 ms
+[1797736379.206] [frame] animal_mesh 0.28 ms total 4.02 ms
+[1797736379.221] [mesh] remeshed 1/24 chunks in 14.4 ms
+[1797736379.225] [frame] animal_mesh 0.29 ms total 4.10 ms
+[1797736379.236] [mesh] remeshed 1/23 chunks in 10.2 ms
+[1797736379.240] [frame] animal_mesh 0.28 ms total 3.98 ms
+[1797736379.250] [mesh] remeshed 1/22 chunks in 10.0 ms
+[1797736379.255] [frame] animal_mesh 0.29 ms total 3.99 ms
+[1797736379.266] [mesh] remeshed 1/21 chunks in 10.3 ms
+[1797736379.270] [frame] animal_mesh 0.28 ms total 3.99 ms
+[1797736379.278] [mesh] remeshed 1/20 chunks in 7.3 ms
+[1797736379.282] [frame] animal_mesh 0.22 ms total 3.67 ms
+[1797736379.289] [mesh] remeshed 1/19 chunks in 7.2 ms
+[1797736379.293] [frame] animal_mesh 0.23 ms total 3.78 ms
+[1797736379.306] [mesh] remeshed 1/18 chunks in 12.5 ms
+[1797736379.311] [frame] animal_mesh 0.25 ms total 4.13 ms
+[1797736379.319] [mesh] remeshed 1/17 chunks in 7.6 ms
+[1797736379.323] [frame] animal_mesh 0.22 ms total 3.91 ms
+[gen] 8 targets -> 28 chunks in 360 ms (45.0 ms/chunk) cache=641
+[1797736379.338] [mesh] remeshed 1/16 chunks in 14.0 ms
+[1797736379.342] [frame] animal_mesh 0.25 ms total 4.22 ms
+[1797736379.358] [mesh] remeshed 1/30 chunks in 11.8 ms
+[1797736379.362] [frame] animal_mesh 0.28 ms total 3.90 ms
+[1797736379.377] [mesh] remeshed 1/29 chunks in 14.4 ms
+[1797736379.382] [frame] animal_mesh 0.30 ms total 4.25 ms
+[1797736379.393] [mesh] remeshed 1/28 chunks in 10.2 ms
+[1797736379.397] [frame] animal_mesh 0.28 ms total 4.16 ms
+[1797736379.408] [mesh] remeshed 1/27 chunks in 10.0 ms
+[1797736379.412] [frame] animal_mesh 0.29 ms total 4.14 ms
+[1797736379.423] [mesh] remeshed 1/26 chunks in 10.4 ms
+[1797736379.428] [frame] animal_mesh 0.33 ms total 4.52 ms
+[1797736379.436] [mesh] remeshed 1/25 chunks in 7.3 ms
+[1797736379.440] [frame] animal_mesh 0.24 ms total 4.11 ms
+[1797736379.455] [mesh] remeshed 1/24 chunks in 13.8 ms
+[1797736379.459] [frame] animal_mesh 0.32 ms total 4.20 ms
+[1797736379.468] [mesh] remeshed 1/23 chunks in 7.9 ms
+[1797736379.472] [frame] animal_mesh 0.24 ms total 4.08 ms
+[1797736379.483] [mesh] remeshed 1/22 chunks in 9.7 ms
+[1797736379.487] [frame] animal_mesh 0.28 ms total 4.15 ms
+[1797736379.495] [mesh] remeshed 1/21 chunks in 7.1 ms
+[1797736379.499] [frame] animal_mesh 0.25 ms total 4.07 ms
+[1797736379.511] [mesh] remeshed 1/20 chunks in 11.9 ms
+[1797736379.516] [frame] animal_mesh 0.29 ms total 3.81 ms
+[1797736379.523] [mesh] remeshed 1/19 chunks in 7.1 ms
+[1797736379.526] [frame] animal_mesh 0.20 ms total 2.86 ms
+[1797736379.537] [mesh] remeshed 1/18 chunks in 10.1 ms
+[1797736379.540] [frame] animal_mesh 0.27 ms total 3.46 ms
+[1797736379.553] [mesh] remeshed 1/17 chunks in 12.2 ms
+[1797736379.557] [frame] animal_mesh 0.28 ms total 3.92 ms
+[1797736379.571] [mesh] remeshed 1/16 chunks in 13.7 ms
+[1797736379.575] [frame] animal_mesh 0.23 ms total 3.34 ms
+[1797736379.586] [mesh] remeshed 1/15 chunks in 10.2 ms
+[1797736379.589] [frame] animal_mesh 0.24 ms total 2.92 ms
+[1797736379.596] [mesh] remeshed 1/14 chunks in 7.2 ms
+[1797736379.600] [frame] animal_mesh 0.29 ms total 2.89 ms
+[1797736379.607] [mesh] remeshed 1/13 chunks in 7.0 ms
+[1797736379.612] [frame] animal_mesh 0.35 ms total 4.48 ms
+[1797736379.627] [mesh] remeshed 1/12 chunks in 14.6 ms
+[1797736379.632] [frame] animal_mesh 0.31 ms total 4.43 ms
+[1797736379.646] [mesh] remeshed 1/11 chunks in 13.0 ms
+[1797736379.650] [frame] animal_mesh 0.28 ms total 4.14 ms
+[1797736379.666] [mesh] remeshed 1/10 chunks in 15.2 ms
+[1797736379.671] [frame] animal_mesh 0.30 ms total 4.22 ms
+[1797736379.679] [mesh] remeshed 1/9 chunks in 8.2 ms
+[1797736379.684] [frame] animal_mesh 0.25 ms total 4.11 ms
+[gen] 8 targets -> 22 chunks in 365 ms (45.6 ms/chunk) cache=641
+[1797736379.700] [mesh] remeshed 1/8 chunks in 15.7 ms
+[1797736379.704] [frame] animal_mesh 0.25 ms total 4.30 ms
+[gen] 1 targets -> 4 chunks in 16 ms (16.4 ms/chunk) cache=566
+[1797736379.714] [mesh] remeshed 1/23 chunks in 9.5 ms
+[1797736379.717] [frame] animal_mesh 0.20 ms total 2.65 ms
+[1797736379.725] [mesh] remeshed 1/23 chunks in 6.8 ms
+[1797736379.728] [frame] animal_mesh 0.21 ms total 2.29 ms
+[1797736379.739] [mesh] remeshed 1/22 chunks in 10.9 ms
+[1797736379.742] [frame] animal_mesh 0.22 ms total 2.44 ms
+[1797736379.752] [mesh] remeshed 1/21 chunks in 9.9 ms
+[1797736379.755] [frame] animal_mesh 0.23 ms total 2.81 ms
+[1797736379.767] [mesh] remeshed 1/20 chunks in 11.9 ms
+[1797736379.770] [frame] animal_mesh 0.23 ms total 2.80 ms
+[1797736379.781] [mesh] remeshed 1/19 chunks in 10.8 ms
+[1797736379.784] [frame] animal_mesh 0.21 ms total 2.26 ms
+[1797736379.801] [mesh] remeshed 2/18 chunks in 16.7 ms
+[1797736379.804] [frame] animal_mesh 0.20 ms total 3.15 ms
+[1797736379.816] [mesh] remeshed 1/16 chunks in 11.8 ms
+[1797736379.819] [frame] animal_mesh 0.20 ms total 2.28 ms
+[1797736379.832] [mesh] remeshed 1/15 chunks in 13.2 ms
+[1797736379.835] [frame] animal_mesh 0.25 ms total 2.55 ms
+[1797736379.843] [mesh] remeshed 1/14 chunks in 7.4 ms
+[1797736379.845] [frame] animal_mesh 0.21 ms total 2.18 ms
+[1797736379.856] [mesh] remeshed 1/13 chunks in 10.3 ms
+[1797736379.858] [frame] animal_mesh 0.20 ms total 2.30 ms
+[1797736379.871] [mesh] remeshed 1/12 chunks in 12.4 ms
+[1797736379.874] [frame] animal_mesh 0.22 ms total 2.42 ms
+[1797736379.882] [mesh] remeshed 1/11 chunks in 7.9 ms
+[1797736379.885] [frame] animal_mesh 0.22 ms total 3.10 ms
+[1797736379.897] [mesh] remeshed 1/10 chunks in 11.1 ms
+[1797736379.899] [frame] animal_mesh 0.21 ms total 2.52 ms
+[1797736379.912] [mesh] remeshed 1/9 chunks in 12.6 ms
+[1797736379.915] [frame] animal_mesh 0.24 ms total 2.52 ms
+[1797736379.923] [mesh] remeshed 1/8 chunks in 7.3 ms
+[1797736379.925] [frame] animal_mesh 0.23 ms total 2.32 ms
+[1797736379.938] [mesh] remeshed 1/7 chunks in 12.8 ms
+[1797736379.941] [frame] animal_mesh 0.20 ms total 2.37 ms
+[1797736379.948] [mesh] remeshed 1/6 chunks in 7.2 ms
+[1797736379.951] [frame] animal_mesh 0.19 ms total 2.17 ms
+[1797736379.963] [mesh] remeshed 1/5 chunks in 12.0 ms
+[1797736379.965] [frame] animal_mesh 0.23 ms total 2.37 ms
+[1797736379.978] [mesh] remeshed 1/4 chunks in 12.5 ms
+[1797736379.983] [frame] animal_mesh 0.29 ms total 4.09 ms
+[1797736379.998] [mesh] remeshed 1/3 chunks in 14.8 ms
+[1797736380.003] [frame] animal_mesh 0.32 ms total 4.31 ms
+[1797736380.012] [mesh] remeshed 1/2 chunks in 9.1 ms
+[1797736380.017] [frame] animal_mesh 0.28 ms total 4.32 ms
+[1797736380.030] [mesh] remeshed 1/1 chunks in 12.9 ms
+[1797736380.035] [frame] animal_mesh 0.23 ms total 3.85 ms
+screenshot written to far_spawn
+[1797736380.057] [frame] animal_mesh 0.38 ms total 5.21 ms
+[1797736380.062] [frame] animal_mesh 0.39 ms total 4.30 ms
+[1797736380.067] [frame] animal_mesh 0.34 ms total 4.25 ms
+[1797736380.072] [frame] animal_mesh 0.36 ms total 4.26 ms
+[1797736380.076] [frame] animal_mesh 0.31 ms total 3.78 ms
+[1797736380.080] [frame] animal_mesh 0.26 ms total 2.87 ms
+[1797736380.083] [frame] animal_mesh 0.30 ms total 2.83 ms
+[1797736380.087] [frame] animal_mesh 0.23 ms total 3.20 ms
+[1797736380.092] [frame] animal_mesh 0.22 ms total 4.68 ms
+[1797736380.097] [frame] animal_mesh 0.21 ms total 4.84 ms
+[1797736380.102] [frame] animal_mesh 0.25 ms total 4.70 ms
+[1797736380.108] [frame] animal_mesh 0.25 ms total 5.29 ms
+[1797736380.113] [frame] animal_mesh 0.28 ms total 5.22 ms
+[1797736380.119] [frame] animal_mesh 0.35 ms total 4.83 ms
+[1797736380.124] [frame] animal_mesh 0.28 ms total 4.55 ms
+[1797736380.129] [frame] animal_mesh 0.37 ms total 5.24 ms
+[1797736380.133] [frame] animal_mesh 0.26 ms total 3.60 ms
+[1797736380.139] [frame] animal_mesh 0.32 ms total 4.98 ms
+[1797736380.143] [frame] animal_mesh 0.28 ms total 4.00 ms
+[1797736380.148] [frame] animal_mesh 0.22 ms total 4.63 ms
+[1797736380.153] [frame] animal_mesh 0.20 ms total 4.73 ms
+[1797736380.159] [frame] animal_mesh 0.20 ms total 4.92 ms
+[1797736380.163] [frame] animal_mesh 0.22 ms total 4.51 ms
+[1797736380.169] [frame] animal_mesh 0.21 ms total 4.80 ms
+[1797736380.175] [frame] animal_mesh 0.25 ms total 5.90 ms
+[1797736380.179] [frame] animal_mesh 0.28 ms total 4.23 ms
+[1797736380.185] [frame] animal_mesh 0.26 ms total 4.94 ms
+[1797736380.190] [frame] animal_mesh 0.31 ms total 4.85 ms
+[1797736380.195] [frame] animal_mesh 0.26 ms total 4.15 ms
+[1797736380.200] [frame] animal_mesh 0.28 ms total 5.06 ms
+[1797736380.205] [frame] animal_mesh 0.29 ms total 4.85 ms
+[1797736380.210] [frame] animal_mesh 0.28 ms total 4.33 ms
+[1797736380.215] [frame] animal_mesh 0.28 ms total 5.11 ms
+[1797736380.221] [frame] animal_mesh 0.31 ms total 5.07 ms
+[1797736380.226] [frame] animal_mesh 0.30 ms total 4.89 ms
+[1797736380.232] [frame] animal_mesh 0.33 ms total 4.79 ms
+[1797736380.237] [frame] animal_mesh 0.36 ms total 4.88 ms
+[1797736380.242] [frame] animal_mesh 0.34 ms total 4.30 ms
+[1797736380.247] [frame] animal_mesh 0.38 ms total 4.67 ms
+[1797736380.252] [frame] animal_mesh 0.35 ms total 3.89 ms
+[1797736380.256] [frame] animal_mesh 0.29 ms total 4.34 ms
+[1797736380.261] [frame] animal_mesh 0.26 ms total 4.54 ms
+[1797736380.266] [frame] animal_mesh 0.26 ms total 4.56 ms
+[1797736380.271] [frame] animal_mesh 0.26 ms total 4.80 ms
+[1797736380.277] [frame] animal_mesh 0.25 ms total 5.51 ms
+[1797736380.282] [frame] animal_mesh 0.32 ms total 3.98 ms
+[1797736380.285] [frame] animal_mesh 0.25 ms total 3.02 ms
+[1797736380.288] [frame] animal_mesh 0.26 ms total 2.74 ms
+[1797736380.291] [frame] animal_mesh 0.23 ms total 2.58 ms
+[1797736380.294] [frame] animal_mesh 0.25 ms total 2.70 ms
+[1797736380.297] [frame] animal_mesh 0.23 ms total 2.43 ms
+[1797736380.300] [frame] animal_mesh 0.23 ms total 2.53 ms
+[1797736380.303] [frame] animal_mesh 0.25 ms total 2.48 ms
+[1797736380.306] [frame] animal_mesh 0.24 ms total 2.51 ms
+[1797736380.309] [frame] animal_mesh 0.24 ms total 2.58 ms
+[1797736380.311] [frame] animal_mesh 0.21 ms total 2.48 ms
+[1797736380.314] [frame] animal_mesh 0.25 ms total 2.56 ms
+[1797736380.318] [frame] animal_mesh 0.24 ms total 2.90 ms
+[1797736380.322] [frame] animal_mesh 0.26 ms total 4.35 ms
+[1797736380.328] [frame] animal_mesh 0.28 ms total 5.20 ms
+[1797736380.334] [frame] animal_mesh 0.27 ms total 5.21 ms
+[1797736380.339] [frame] animal_mesh 0.26 ms total 5.33 ms
+[1797736380.343] [frame] animal_mesh 0.24 ms total 3.22 ms
+[1797736380.347] [frame] animal_mesh 0.26 ms total 3.76 ms
+[1797736380.351] [frame] animal_mesh 0.25 ms total 3.87 ms
+[1797736380.355] [frame] animal_mesh 0.23 ms total 3.79 ms
+[1797736380.360] [frame] animal_mesh 0.27 ms total 3.67 ms
+[1797736380.363] [frame] animal_mesh 0.25 ms total 3.30 ms
+[1797736380.367] [frame] animal_mesh 0.24 ms total 3.38 ms
+[1797736380.371] [frame] animal_mesh 0.23 ms total 3.84 ms
+[1797736380.375] [frame] animal_mesh 0.24 ms total 3.22 ms
+[1797736380.379] [frame] animal_mesh 0.26 ms total 3.82 ms
+[1797736380.383] [frame] animal_mesh 0.32 ms total 3.25 ms
+[1797736380.386] [frame] animal_mesh 0.21 ms total 3.05 ms
+[1797736380.390] [frame] animal_mesh 0.21 ms total 3.41 ms
+[1797736380.393] [frame] animal_mesh 0.21 ms total 3.40 ms
+[1797736380.397] [frame] animal_mesh 0.21 ms total 3.47 ms
+[1797736380.402] [frame] animal_mesh 0.26 ms total 4.10 ms
+[1797736380.405] [frame] animal_mesh 0.25 ms total 3.48 ms
+[1797736380.409] [frame] animal_mesh 0.25 ms total 3.40 ms
+[1797736380.413] [frame] animal_mesh 0.24 ms total 3.43 ms
+[1797736380.417] [frame] animal_mesh 0.26 ms total 3.36 ms
+[1797736380.421] [frame] animal_mesh 0.23 ms total 3.42 ms
+[1797736380.425] [frame] animal_mesh 0.26 ms total 3.49 ms
+[1797736380.429] [frame] animal_mesh 0.25 ms total 3.89 ms
+[1797736380.434] [frame] animal_mesh 0.29 ms total 4.15 ms
+[1797736380.437] [frame] animal_mesh 0.31 ms total 3.10 ms
+[1797736380.441] [frame] animal_mesh 0.28 ms total 3.70 ms
+[1797736380.446] [frame] animal_mesh 0.34 ms total 4.28 ms
+[1797736380.451] [frame] animal_mesh 0.34 ms total 4.15 ms
+[1797736380.455] [frame] animal_mesh 0.32 ms total 3.89 ms
+[1797736380.460] [frame] animal_mesh 0.32 ms total 3.71 ms
+[1797736380.463] [frame] animal_mesh 0.26 ms total 2.73 ms
+[1797736380.466] [frame] animal_mesh 0.26 ms total 2.96 ms
+[1797736380.469] [frame] animal_mesh 0.26 ms total 2.47 ms
+[1797736380.472] [frame] animal_mesh 0.27 ms total 2.73 ms
+[1797736380.476] [frame] animal_mesh 0.23 ms total 3.17 ms
+[1797736380.481] [frame] animal_mesh 0.38 ms total 4.94 ms
+[1797736380.485] [frame] animal_mesh 0.30 ms total 3.15 ms
+[1797736380.487] [frame] animal_mesh 0.21 ms total 2.34 ms
+[1797736380.491] [frame] animal_mesh 0.20 ms total 3.72 ms
+[1797736380.496] [frame] animal_mesh 0.25 ms total 4.31 ms
+[1797736380.500] [frame] animal_mesh 0.25 ms total 3.43 ms
+[1797736380.504] [frame] animal_mesh 0.27 ms total 3.55 ms
+[1797736380.508] [frame] animal_mesh 0.24 ms total 3.43 ms
+[1797736380.512] [frame] animal_mesh 0.25 ms total 3.48 ms
+[1797736380.516] [frame] animal_mesh 0.26 ms total 3.80 ms
+[1797736380.519] [frame] animal_mesh 0.24 ms total 3.28 ms
+[1797736380.523] [frame] animal_mesh 0.24 ms total 3.64 ms
+[1797736380.528] [frame] animal_mesh 0.28 ms total 3.84 ms
+[1797736380.531] [frame] animal_mesh 0.27 ms total 3.10 ms
+[1797736380.535] [frame] animal_mesh 0.26 ms total 3.83 ms
+[1797736380.539] [frame] animal_mesh 0.26 ms total 3.08 ms
+[1797736380.543] [frame] animal_mesh 0.26 ms total 3.18 ms
+[1797736380.547] [frame] animal_mesh 0.29 ms total 3.67 ms
+[1797736380.552] [frame] animal_mesh 0.31 ms total 4.00 ms
+[1797736380.555] [frame] animal_mesh 0.29 ms total 3.05 ms
+[1797736380.559] [frame] animal_mesh 0.24 ms total 3.13 ms
+[1797736380.562] [frame] animal_mesh 0.22 ms total 3.31 ms
+[1797736380.567] [frame] animal_mesh 0.25 ms total 4.36 ms
+[1797736380.572] [frame] animal_mesh 0.33 ms total 4.41 ms
+[1797736380.577] [frame] animal_mesh 0.33 ms total 3.98 ms
+[1797736380.581] [frame] animal_mesh 0.32 ms total 3.73 ms
+[1797736380.585] [frame] animal_mesh 0.32 ms total 3.92 ms
+[1797736380.589] [frame] animal_mesh 0.31 ms total 3.45 ms
+[1797736380.592] [frame] animal_mesh 0.23 ms total 2.44 ms
+[1797736380.595] [frame] animal_mesh 0.21 ms total 2.30 ms
+[1797736380.598] [frame] animal_mesh 0.23 ms total 2.54 ms
+[1797736380.602] [frame] animal_mesh 0.25 ms total 4.00 ms
+[1797736380.606] [frame] animal_mesh 0.27 ms total 3.30 ms
+[1797736380.610] [frame] animal_mesh 0.25 ms total 3.51 ms
+[1797736380.614] [frame] animal_mesh 0.27 ms total 3.99 ms
+[1797736380.618] [frame] animal_mesh 0.26 ms total 3.32 ms
+[1797736380.622] [frame] animal_mesh 0.28 ms total 3.64 ms
+[1797736380.626] [frame] animal_mesh 0.23 ms total 3.44 ms
+[1797736380.630] [frame] animal_mesh 0.28 ms total 3.29 ms
+[1797736380.634] [frame] animal_mesh 0.30 ms total 3.74 ms
+[1797736380.638] [frame] animal_mesh 0.30 ms total 3.35 ms
+[1797736380.642] [frame] animal_mesh 0.26 ms total 3.53 ms
+[1797736380.647] [frame] animal_mesh 0.32 ms total 4.06 ms
+[1797736380.651] [frame] animal_mesh 0.24 ms total 3.47 ms
+[1797736380.654] [frame] animal_mesh 0.31 ms total 3.05 ms
+[1797736380.658] [frame] animal_mesh 0.26 ms total 3.20 ms
+[1797736380.662] [frame] animal_mesh 0.29 ms total 3.20 ms
+[1797736380.666] [frame] animal_mesh 0.25 ms total 3.45 ms
+[1797736380.669] [frame] animal_mesh 0.29 ms total 2.79 ms
+[1797736380.673] [frame] animal_mesh 0.26 ms total 3.72 ms
+[1797736380.677] [frame] animal_mesh 0.27 ms total 3.38 ms
+[1797736380.681] [frame] animal_mesh 0.24 ms total 3.51 ms
+[1797736380.684] [frame] animal_mesh 0.24 ms total 3.20 ms
+[1797736380.688] [frame] animal_mesh 0.24 ms total 3.74 ms
+[1797736380.692] [frame] animal_mesh 0.26 ms total 3.31 ms
+[1797736380.696] [frame] animal_mesh 0.23 ms total 3.81 ms
+[1797736380.700] [frame] animal_mesh 0.23 ms total 3.06 ms
+[1797736380.704] [frame] animal_mesh 0.27 ms total 3.79 ms
+[1797736380.708] [frame] animal_mesh 0.21 ms total 3.67 ms
+[1797736380.712] [frame] animal_mesh 0.24 ms total 3.89 ms
+[1797736380.716] [frame] animal_mesh 0.24 ms total 3.86 ms
+[1797736380.720] [frame] animal_mesh 0.25 ms total 3.09 ms
+[1797736380.724] [frame] animal_mesh 0.25 ms total 3.63 ms
+[1797736380.728] [frame] animal_mesh 0.28 ms total 3.50 ms
+[1797736380.732] [frame] animal_mesh 0.26 ms total 3.61 ms
+[1797736380.736] [frame] animal_mesh 0.23 ms total 3.46 ms
+[1797736380.740] [frame] animal_mesh 0.25 ms total 3.71 ms
+[1797736380.744] [frame] animal_mesh 0.24 ms total 3.55 ms
+[1797736380.748] [frame] animal_mesh 0.23 ms total 3.50 ms
+[1797736380.752] [frame] animal_mesh 0.23 ms total 3.36 ms
+[1797736380.755] [frame] animal_mesh 0.23 ms total 3.51 ms
+[1797736380.760] [frame] animal_mesh 0.24 ms total 3.76 ms
+[1797736380.763] [frame] animal_mesh 0.24 ms total 3.43 ms
+[1797736380.767] [frame] animal_mesh 0.25 ms total 3.69 ms
+[1797736380.771] [frame] animal_mesh 0.26 ms total 3.49 ms
+[1797736380.775] [frame] animal_mesh 0.24 ms total 3.60 ms
+[1797736380.779] [frame] animal_mesh 0.23 ms total 3.67 ms
+[1797736380.783] [frame] animal_mesh 0.24 ms total 3.44 ms
+[1797736380.787] [frame] animal_mesh 0.25 ms total 3.73 ms
+[1797736380.791] [frame] animal_mesh 0.25 ms total 3.61 ms
+[1797736380.795] [frame] animal_mesh 0.31 ms total 3.76 ms
+[1797736380.800] [frame] animal_mesh 0.33 ms total 4.78 ms
+[1797736380.804] [frame] animal_mesh 0.28 ms total 3.07 ms
+[1797736380.806] [frame] animal_mesh 0.20 ms total 2.29 ms
+[1797736380.811] [frame] animal_mesh 0.25 ms total 4.65 ms
+[1797736380.816] [frame] animal_mesh 0.27 ms total 3.74 ms
+[1797736380.819] [frame] animal_mesh 0.31 ms total 2.99 ms
+[1797736380.823] [frame] animal_mesh 0.24 ms total 3.10 ms
+[1797736380.826] [frame] animal_mesh 0.23 ms total 3.47 ms
+[1797736380.830] [frame] animal_mesh 0.22 ms total 3.67 ms
+[1797736380.834] [frame] animal_mesh 0.22 ms total 3.49 ms
+[1797736380.838] [frame] animal_mesh 0.24 ms total 3.67 ms
+[1797736380.842] [frame] animal_mesh 0.23 ms total 3.64 ms
+[1797736380.846] [frame] animal_mesh 0.21 ms total 3.44 ms
+[1797736380.850] [frame] animal_mesh 0.22 ms total 3.68 ms
+[1797736380.854] [frame] animal_mesh 0.21 ms total 3.97 ms
+[1797736380.858] [frame] animal_mesh 0.23 ms total 3.35 ms
+[1797736380.862] [frame] animal_mesh 0.21 ms total 3.54 ms
+[1797736380.866] [frame] animal_mesh 0.22 ms total 3.61 ms
+[1797736380.870] [frame] animal_mesh 0.21 ms total 3.54 ms
+[1797736380.874] [frame] animal_mesh 0.21 ms total 3.73 ms
+[1797736380.878] [frame] animal_mesh 0.22 ms total 3.69 ms
+[1797736380.882] [frame] animal_mesh 0.25 ms total 3.78 ms
+[1797736380.887] [frame] animal_mesh 0.32 ms total 5.09 ms
+[1797736380.891] [frame] animal_mesh 0.31 ms total 3.31 ms
+[1797736380.895] [frame] animal_mesh 0.25 ms total 3.38 ms
+[1797736380.899] [frame] animal_mesh 0.34 ms total 4.04 ms
+[1797736380.903] [frame] animal_mesh 0.31 ms total 3.56 ms
+[1797736380.907] [frame] animal_mesh 0.29 ms total 3.30 ms
+[1797736380.911] [frame] animal_mesh 0.27 ms total 3.06 ms
+[1797736380.915] [frame] animal_mesh 0.29 ms total 3.45 ms
+[1797736380.918] [frame] animal_mesh 0.33 ms total 3.49 ms
+[1797736380.922] [frame] animal_mesh 0.29 ms total 2.97 ms
+[1797736380.926] [frame] animal_mesh 0.26 ms total 3.63 ms
+[1797736380.930] [frame] animal_mesh 0.31 ms total 3.74 ms
+[1797736380.934] [frame] animal_mesh 0.26 ms total 3.58 ms
+[1797736380.938] [frame] animal_mesh 0.26 ms total 3.27 ms
+[1797736380.941] [frame] animal_mesh 0.23 ms total 3.03 ms
+[1797736380.946] [frame] animal_mesh 0.25 ms total 4.04 ms
+[1797736380.949] [frame] animal_mesh 0.26 ms total 3.21 ms
+[1797736380.953] [frame] animal_mesh 0.26 ms total 3.49 ms
+[1797736380.957] [frame] animal_mesh 0.23 ms total 3.53 ms
+[1797736380.961] [frame] animal_mesh 0.24 ms total 3.77 ms
+[1797736380.965] [frame] animal_mesh 0.23 ms total 3.40 ms
+[1797736380.969] [frame] animal_mesh 0.24 ms total 3.52 ms
+[1797736380.973] [frame] animal_mesh 0.23 ms total 3.66 ms
+[1797736380.977] [frame] animal_mesh 0.27 ms total 3.91 ms
+[1797736380.981] [frame] animal_mesh 0.24 ms total 3.60 ms
+[1797736380.985] [frame] animal_mesh 0.24 ms total 3.21 ms
+[1797736380.990] [frame] animal_mesh 0.27 ms total 4.56 ms
+[1797736380.996] [frame] animal_mesh 0.29 ms total 5.25 ms
+[1797736380.999] [frame] animal_mesh 0.27 ms total 2.84 ms
+[1797736381.002] [frame] animal_mesh 0.22 ms total 2.66 ms
+[1797736381.005] [frame] animal_mesh 0.24 ms total 2.72 ms
+[1797736381.008] [frame] animal_mesh 0.25 ms total 3.04 ms
+[1797736381.013] [frame] animal_mesh 0.28 ms total 3.94 ms
+[1797736381.016] [frame] animal_mesh 0.23 ms total 3.03 ms
+[1797736381.020] [frame] animal_mesh 0.23 ms total 3.76 ms
+[1797736381.024] [frame] animal_mesh 0.22 ms total 3.77 ms
+[1797736381.028] [frame] animal_mesh 0.23 ms total 3.78 ms
+[1797736381.033] [frame] animal_mesh 0.27 ms total 3.78 ms
+[1797736381.036] [frame] animal_mesh 0.30 ms total 3.53 ms
+[1797736381.040] [frame] animal_mesh 0.24 ms total 3.47 ms
+[1797736381.044] [frame] animal_mesh 0.23 ms total 3.52 ms
+[1797736381.048] [frame] animal_mesh 0.21 ms total 3.48 ms
+[1797736381.052] [frame] animal_mesh 0.22 ms total 3.73 ms
+[1797736381.056] [frame] animal_mesh 0.24 ms total 3.39 ms
+[1797736381.060] [frame] animal_mesh 0.22 ms total 3.72 ms
+[1797736381.065] [frame] animal_mesh 0.20 ms total 4.57 ms
+[1797736381.069] [frame] animal_mesh 0.22 ms total 4.41 ms
+[1797736381.074] [frame] animal_mesh 0.21 ms total 4.40 ms
+[1797736381.079] [frame] animal_mesh 0.22 ms total 4.60 ms
+[1797736381.086] [frame] animal_mesh 0.30 ms total 6.03 ms
+[1797736381.091] [frame] animal_mesh 0.29 ms total 4.75 ms
+[1797736381.097] [frame] animal_mesh 0.37 ms total 5.54 ms
+[1797736381.101] [frame] animal_mesh 0.29 ms total 3.20 ms
+[1797736381.106] [frame] animal_mesh 0.22 ms total 4.78 ms
+[1797736381.111] [frame] animal_mesh 0.25 ms total 5.08 ms
+[1797736381.117] [frame] animal_mesh 0.21 ms total 4.99 ms
+[1797736381.123] [frame] animal_mesh 0.22 ms total 5.57 ms
+[1797736381.129] [frame] animal_mesh 0.20 ms total 6.00 ms
+[1797736381.135] [frame] animal_mesh 0.20 ms total 5.85 ms
+[1797736381.143] [frame] animal_mesh 0.29 ms total 7.35 ms
+[1797736381.150] [frame] animal_mesh 0.29 ms total 6.47 ms
+[1797736381.157] [frame] animal_mesh 0.34 ms total 6.88 ms
+[1797736381.165] [frame] animal_mesh 0.32 ms total 7.40 ms
+[1797736381.171] [frame] animal_mesh 0.28 ms total 4.87 ms
+[1797736381.177] [frame] animal_mesh 0.30 ms total 5.55 ms
+[1797736381.183] [frame] animal_mesh 0.28 ms total 5.75 ms
+[1797736381.188] [frame] animal_mesh 0.24 ms total 4.80 ms
+[1797736381.195] [frame] animal_mesh 0.34 ms total 6.77 ms
+[1797736381.199] [frame] animal_mesh 0.28 ms total 3.06 ms
+[1797736381.202] [frame] animal_mesh 0.33 ms total 3.01 ms
+[1797736381.206] [frame] animal_mesh 0.22 ms total 3.82 ms
+[1797736381.211] [frame] animal_mesh 0.23 ms total 4.48 ms
+[1797736381.217] [frame] animal_mesh 0.24 ms total 5.18 ms
+[1797736381.222] [frame] animal_mesh 0.23 ms total 4.68 ms
+[1797736381.227] [frame] animal_mesh 0.23 ms total 5.29 ms
+[1797736381.232] [frame] animal_mesh 0.23 ms total 4.31 ms
+[1797736381.238] [frame] animal_mesh 0.24 ms total 5.44 ms
+[1797736381.243] [frame] animal_mesh 0.26 ms total 4.38 ms
+[1797736381.249] [frame] animal_mesh 0.31 ms total 5.76 ms
+[1797736381.254] [frame] animal_mesh 0.31 ms total 3.55 ms
+[1797736381.257] [frame] animal_mesh 0.30 ms total 3.22 ms
+[1797736381.262] [frame] animal_mesh 0.22 ms total 3.97 ms
+[1797736381.266] [frame] animal_mesh 0.25 ms total 4.01 ms
+[1797736381.271] [frame] animal_mesh 0.26 ms total 4.12 ms
+[1797736381.275] [frame] animal_mesh 0.26 ms total 3.73 ms
+[1797736381.281] [frame] animal_mesh 0.32 ms total 5.75 ms
+[1797736381.285] [frame] animal_mesh 0.31 ms total 4.01 ms
+[1797736381.290] [frame] animal_mesh 0.26 ms total 3.74 ms
+[1797736381.295] [frame] animal_mesh 0.35 ms total 4.69 ms
+[1797736381.300] [frame] animal_mesh 0.32 ms total 3.70 ms
+[1797736381.303] [frame] animal_mesh 0.29 ms total 3.09 ms
+[1797736381.309] [frame] animal_mesh 0.40 ms total 5.10 ms
+[1797736381.316] [frame] animal_mesh 0.45 ms total 5.73 ms
+[1797736381.323] [frame] animal_mesh 0.40 ms total 5.53 ms
+[1797736381.326] [frame] animal_mesh 0.27 ms total 3.16 ms
+[1797736381.330] [frame] animal_mesh 0.26 ms total 3.00 ms
+[1797736381.334] [frame] animal_mesh 0.28 ms total 3.43 ms
+[1797736381.337] [frame] animal_mesh 0.25 ms total 3.00 ms
+[1797736381.340] [frame] animal_mesh 0.24 ms total 2.73 ms
+[1797736381.343] [frame] animal_mesh 0.22 ms total 2.73 ms
+[1797736381.347] [frame] animal_mesh 0.25 ms total 3.12 ms
+[1797736381.351] [frame] animal_mesh 0.25 ms total 4.31 ms
+[1797736381.356] [frame] animal_mesh 0.27 ms total 3.69 ms
+[1797736381.360] [frame] animal_mesh 0.28 ms total 4.01 ms
+[1797736381.364] [frame] animal_mesh 0.28 ms total 3.37 ms
+[1797736381.368] [frame] animal_mesh 0.26 ms total 3.89 ms
+[1797736381.372] [frame] animal_mesh 0.24 ms total 3.83 ms
+[1797736381.377] [frame] animal_mesh 0.32 ms total 4.08 ms
+[1797736381.381] [frame] animal_mesh 0.28 ms total 3.46 ms
+[1797736381.384] [frame] animal_mesh 0.24 ms total 3.06 ms
+[1797736381.390] [frame] animal_mesh 0.34 ms total 5.45 ms
+[1797736381.395] [frame] animal_mesh 0.31 ms total 4.01 ms
+[1797736381.399] [frame] animal_mesh 0.31 ms total 3.47 ms
+[1797736381.403] [frame] animal_mesh 0.29 ms total 3.40 ms
+[1797736381.406] [frame] animal_mesh 0.23 ms total 2.52 ms
+[1797736381.410] [frame] animal_mesh 0.23 ms total 4.58 ms
+[1797736381.414] [frame] animal_mesh 0.21 ms total 3.49 ms
+[1797736381.418] [frame] animal_mesh 0.22 ms total 3.33 ms
+[1797736381.422] [frame] animal_mesh 0.21 ms total 3.35 ms
+[1797736381.426] [frame] animal_mesh 0.21 ms total 3.73 ms
+[1797736381.430] [frame] animal_mesh 0.25 ms total 3.63 ms
+[1797736381.433] [frame] animal_mesh 0.22 ms total 3.27 ms
+[1797736381.437] [frame] animal_mesh 0.22 ms total 3.80 ms
+[1797736381.442] [frame] animal_mesh 0.21 ms total 4.41 ms
+[1797736381.447] [frame] animal_mesh 0.24 ms total 4.48 ms
+[1797736381.451] [frame] animal_mesh 0.23 ms total 3.89 ms
+[1797736381.455] [frame] animal_mesh 0.23 ms total 3.86 ms
+[1797736381.459] [frame] animal_mesh 0.22 ms total 3.82 ms
+[1797736381.464] [frame] animal_mesh 0.25 ms total 4.07 ms
+[1797736381.468] [frame] animal_mesh 0.22 ms total 3.45 ms
+[1797736381.472] [frame] animal_mesh 0.24 ms total 3.81 ms
+[1797736381.475] [frame] animal_mesh 0.22 ms total 3.14 ms
+[1797736381.479] [frame] animal_mesh 0.22 ms total 3.80 ms
+[1797736381.483] [frame] animal_mesh 0.21 ms total 3.47 ms
+[1797736381.487] [frame] animal_mesh 0.22 ms total 3.49 ms
+[1797736381.491] [frame] animal_mesh 0.21 ms total 3.63 ms
+[1797736381.496] [frame] animal_mesh 0.23 ms total 4.19 ms
+[1797736381.500] [frame] animal_mesh 0.27 ms total 4.33 ms
+[1797736381.504] [frame] animal_mesh 0.37 ms total 3.56 ms
+[1797736381.510] [frame] animal_mesh 0.34 ms total 4.82 ms
+[1797736381.515] [frame] animal_mesh 0.38 ms total 4.49 ms
+[1797736381.519] [frame] animal_mesh 0.34 ms total 3.85 ms
+[1797736381.524] [frame] animal_mesh 0.32 ms total 4.21 ms
+[1797736381.528] [frame] animal_mesh 0.31 ms total 3.90 ms
+[1797736381.532] [frame] animal_mesh 0.28 ms total 2.92 ms
+[1797736381.537] [frame] animal_mesh 0.37 ms total 4.33 ms
+[1797736381.540] [frame] animal_mesh 0.32 ms total 3.18 ms
+[1797736381.544] [frame] animal_mesh 0.27 ms total 3.14 ms
+[1797736381.547] [frame] animal_mesh 0.27 ms total 3.06 ms
+[1797736381.552] [frame] animal_mesh 0.32 ms total 4.33 ms
+[1797736381.556] [frame] animal_mesh 0.31 ms total 3.41 ms
+[1797736381.560] [frame] animal_mesh 0.24 ms total 2.99 ms
+[1797736381.563] [frame] animal_mesh 0.26 ms total 2.85 ms
+[1797736381.566] [frame] animal_mesh 0.26 ms total 3.08 ms
+[1797736381.570] [frame] animal_mesh 0.26 ms total 3.29 ms
+[1797736381.574] [frame] animal_mesh 0.26 ms total 2.90 ms
+[1797736381.577] [frame] animal_mesh 0.27 ms total 3.18 ms
+[1797736381.582] [frame] animal_mesh 0.30 ms total 4.85 ms
+[1797736381.587] [frame] animal_mesh 0.33 ms total 4.33 ms
+[1797736381.591] [frame] animal_mesh 0.32 ms total 3.39 ms
+[1797736381.594] [frame] animal_mesh 0.21 ms total 2.24 ms
+[1797736381.596] [frame] animal_mesh 0.21 ms total 2.35 ms
+[1797736381.602] [frame] animal_mesh 0.22 ms total 4.77 ms
+[1797736381.606] [frame] animal_mesh 0.34 ms total 3.65 ms
+[1797736381.609] [frame] animal_mesh 0.22 ms total 2.84 ms
+[1797736381.613] [frame] animal_mesh 0.24 ms total 3.58 ms
+[1797736381.617] [frame] animal_mesh 0.21 ms total 3.56 ms
+[1797736381.621] [frame] animal_mesh 0.20 ms total 3.40 ms
+[1797736381.625] [frame] animal_mesh 0.21 ms total 3.57 ms
+[1797736381.628] [frame] animal_mesh 0.21 ms total 3.53 ms
+[1797736381.633] [frame] animal_mesh 0.24 ms total 3.87 ms
+[1797736381.637] [frame] animal_mesh 0.26 ms total 4.02 ms
+[1797736381.641] [frame] animal_mesh 0.23 ms total 4.00 ms
+[1797736381.645] [frame] animal_mesh 0.21 ms total 3.39 ms
+[1797736381.649] [frame] animal_mesh 0.20 ms total 3.53 ms
+[1797736381.653] [frame] animal_mesh 0.23 ms total 3.73 ms
+[1797736381.657] [frame] animal_mesh 0.22 ms total 3.75 ms
+[1797736381.661] [frame] animal_mesh 0.25 ms total 3.45 ms
+[1797736381.664] [frame] animal_mesh 0.23 ms total 3.31 ms
+[1797736381.669] [frame] animal_mesh 0.26 ms total 4.17 ms
+[1797736381.673] [frame] animal_mesh 0.30 ms total 3.76 ms
+[1797736381.677] [frame] animal_mesh 0.26 ms total 3.24 ms
+[1797736381.681] [frame] animal_mesh 0.25 ms total 3.36 ms
+[1797736381.684] [frame] animal_mesh 0.23 ms total 2.97 ms
+[1797736381.688] [frame] animal_mesh 0.22 ms total 3.55 ms
+[1797736381.691] [frame] animal_mesh 0.21 ms total 3.42 ms
+[1797736381.695] [frame] animal_mesh 0.20 ms total 3.34 ms
+[1797736381.699] [frame] animal_mesh 0.20 ms total 4.06 ms
+[1797736381.703] [frame] animal_mesh 0.26 ms total 3.38 ms
+[1797736381.707] [frame] animal_mesh 0.23 ms total 2.85 ms
+[1797736381.711] [frame] animal_mesh 0.20 ms total 4.33 ms
+[1797736381.715] [frame] animal_mesh 0.22 ms total 3.43 ms
+[1797736381.718] [frame] animal_mesh 0.22 ms total 3.22 ms
+[1797736381.722] [frame] animal_mesh 0.21 ms total 3.19 ms
+[1797736381.726] [frame] animal_mesh 0.22 ms total 3.41 ms
+[1797736381.729] [frame] animal_mesh 0.23 ms total 3.53 ms
+[1797736381.733] [frame] animal_mesh 0.22 ms total 3.11 ms
+[1797736381.737] [frame] animal_mesh 0.21 ms total 3.35 ms
+[1797736381.740] [frame] animal_mesh 0.20 ms total 3.39 ms
+[1797736381.744] [frame] animal_mesh 0.20 ms total 3.65 ms
+[1797736381.748] [frame] animal_mesh 0.20 ms total 3.57 ms
+[1797736381.752] [frame] animal_mesh 0.22 ms total 3.50 ms
+[1797736381.756] [frame] animal_mesh 0.19 ms total 3.49 ms
+[1797736381.760] [frame] animal_mesh 0.20 ms total 3.67 ms
+[1797736381.763] [frame] animal_mesh 0.21 ms total 3.46 ms

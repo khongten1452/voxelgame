@@ -649,6 +649,19 @@ impl Pond {
         lake_r(theta)
     }
 
+    /// Terrain height (in blocks, before rounding) of the valley scene at
+    /// (x, z), or `None` outside the blend radius. Used by the far LOD terrain
+    /// and the minimap so they show the lake, river and mountains.
+    pub fn far_info(&self, x: f32, z: f32) -> Option<f32> {
+        let dx = x - self.center[0] as f32;
+        let dz = z - self.center[1] as f32;
+        let r = (dx * dx + dz * dz).sqrt();
+        if r >= BLEND {
+            return None;
+        }
+        Some(self.valley_h(x, z))
+    }
+
     fn push_block(&mut self, x: i32, y: i32, z: i32, b: Block) {
         if y < 1 || y >= WORLD_HEIGHT as i32 {
             return;

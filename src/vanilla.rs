@@ -1,4 +1,4 @@
-//! Vanilla Minecraft world generation via the vendored Soulshale crates
+﻿//! Vanilla Minecraft world generation via the vendored Soulshale crates
 //! (https://github.com/hthoene/soulshale, Apache-2.0).
 //!
 //! Soulshale implements Minecraft's real noise/density terrain, biomes, surface
@@ -181,7 +181,7 @@ fn hash_blocks(data: &[u8]) -> u64 {
 }
 
 pub struct VanillaWorld {
-    generator: TerrainGenerator,
+    generator: std::sync::Arc<TerrainGenerator>,
     cache: HashMap<(i32, i32), CachedChunk>,
 }
 
@@ -211,9 +211,32 @@ impl VanillaWorld {
             generator.sea_level()
         );
         Some(Self {
-            generator,
+            generator: std::sync::Arc::new(generator),
             cache: HashMap::new(),
         })
+    }
+
+    /// Shared handle to the same generator (safe to call from other threads;
+    /// used by the far-LOD height queries).
+    pub fn handle(&self) -> Self {
+        Self {
+            generator: std::sync::Arc::clone(&self.generator),
+            cache: HashMap::new(),
+        }
+    }
+
+    /// Approximate terrain surface height at a world column (no surface rules
+    /// or carvers): the noise column's top, in game y coordinates. Used for the
+    /// distant far-LOD heightmap. Returns `None` if the column is empty.
+    pub fn height_at(&self, x: i32, z: i32) -> Option<i32> {
+        // Sample the motion-blocking heightmap in the full generator dimension.
+        let level = soulshale_worldgen::structure::LevelHeight { min_y: -64, height: 384 };
+        let h = self
+            .generator
+            .base_height(x, z, soulshale_chunk::HeightmapKind::MotionBlocking, level);
+        // base_height returns the first free y above the topmost solid; the
+        // generator dimension starts at -64, game y 0 corresponds to -64.
+        Some(h - VANILLA_Y_OFFSET)
     }
 
     /// Number of chunks currently held in the generator cache.
@@ -260,7 +283,7 @@ impl VanillaWorld {
                 }
             }
             // Existing chunks dirtied by an earlier spill (e.g. queued before
-            // the spill arrived) also need refreshing — but only resend if the
+            // the spill arrived) also need refreshing â€” but only resend if the
             // extracted blocks actually changed.
             let dirty: Vec<(i32, i32)> = self
                 .cache

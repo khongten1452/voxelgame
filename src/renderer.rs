@@ -47,6 +47,9 @@ pub struct RenderResources {
     pub blit_bind_group: wgpu::BindGroup,
     /// A second blit bind group sampling the plain post output (DLSS-off path).
     pub blit_bind_group_post: wgpu::BindGroup,
+    /// Minimap texture (updated from the CPU) and its blit bind group.
+    pub minimap_texture: wgpu::Texture,
+    pub minimap_bind_group: wgpu::BindGroup,
     /// Dedicated post-process output target (post reads water_view, so it needs
     /// its own target to write into).
     pub post_texture: wgpu::Texture,
@@ -919,26 +922,70 @@ pub fn create_resources(
     });
     let hud_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("hud_bgl"),
-        entries: &[wgpu::BindGroupLayoutEntry {
-            binding: 0,
-            visibility: wgpu::ShaderStages::VERTEX,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
-                has_dynamic_offset: false,
-                min_binding_size: None,
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
             },
-            count: None,
-        }],
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+        ],
     });
     let hud_uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("hud_uniform"),
         contents: bytemuck::cast_slice(&[[0.0f32, 1.777, 0.0, 0.0]]),
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
     });
+    // Minimap: a small texture updated from the CPU heightmap and drawn over
+    // the frame with the blit pipeline/linear sampler.
+    const MINIMAP_TEX: u32 = 384;
+    let minimap_texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("minimap_texture"),
+        size: wgpu::Extent3d { width: MINIMAP_TEX, height: MINIMAP_TEX, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    let minimap_view = minimap_texture.create_view(&wgpu::TextureViewDescriptor::default());
+    let hud_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("hud_sampler"),
+        address_mode_u: wgpu::AddressMode::ClampToEdge,
+        address_mode_v: wgpu::AddressMode::ClampToEdge,
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        ..Default::default()
+    });
     let hud_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("hud_bind_group"),
         layout: &hud_bgl,
-        entries: &[wgpu::BindGroupEntry { binding: 0, resource: hud_uniform.as_entire_binding() }],
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: hud_uniform.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&minimap_view) },
+            wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(&hud_sampler) },
+        ],
     });
     let hud_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("hud_pl"),
@@ -952,12 +999,13 @@ pub fn create_resources(
             module: &hud_shader,
             entry_point: "vs_main",
             buffers: &[wgpu::VertexBufferLayout {
-                array_stride: std::mem::size_of::<[f32; 8]>() as u64,
+                array_stride: std::mem::size_of::<[f32; 12]>() as u64,
                 step_mode: wgpu::VertexStepMode::Instance,
                 attributes: &[
                     wgpu::VertexAttribute { offset: 0, shader_location: 0, format: wgpu::VertexFormat::Float32x2 },
                     wgpu::VertexAttribute { offset: 8, shader_location: 1, format: wgpu::VertexFormat::Float32x2 },
                     wgpu::VertexAttribute { offset: 16, shader_location: 2, format: wgpu::VertexFormat::Float32x4 },
+                    wgpu::VertexAttribute { offset: 32, shader_location: 3, format: wgpu::VertexFormat::Float32x4 },
                 ],
             }],
             compilation_options: wgpu::PipelineCompilationOptions::default(),
@@ -982,7 +1030,7 @@ pub fn create_resources(
     let hud_instance_capacity = 8192u32;
     let hud_instance_buffer = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("hud_instances"),
-        size: (hud_instance_capacity as usize * std::mem::size_of::<[f32; 8]>()) as u64,
+        size: (hud_instance_capacity as usize * std::mem::size_of::<[f32; 12]>()) as u64,
         usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
@@ -1113,6 +1161,15 @@ pub fn create_resources(
         ],
     });
 
+    let minimap_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("minimap_bind_group"),
+        layout: &blit_bgl,
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&minimap_view) },
+            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&blit_sampler) },
+        ],
+    });
+
     // --- Directional sun shadow map ---
     // (texture + sampler created earlier, before the scene bind group)
     // Shadow pass pipeline: depth-only, renders opaque geometry from the sun.
@@ -1208,6 +1265,8 @@ pub fn create_resources(
         blit_pipeline,
         blit_bind_group,
         blit_bind_group_post,
+        minimap_texture,
+        minimap_bind_group,
         post_texture,
         post_view,
         shadow_texture,

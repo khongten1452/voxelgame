@@ -1,9 +1,17 @@
-﻿//! Voxel world: terrain generation, chunk streaming, block editing and
+//! Voxel world: terrain generation, chunk streaming, block editing and
 //! raycasting.
 //!
 //! The world is *streamed*: chunks are generated on demand around the player and
 //! unloaded once they fall far behind, so walking in any direction keeps
 //! producing new terrain (the old fixed-radius world stopped at the edge).
+
+/// Far LOD terrain: coarse columns covering this many blocks per sample.
+/// Kept loaded out to `FAR_LOD_RADIUS_SAMPLES` around the player so the
+/// horizon shows real (if simplified) terrain instead of ending at the
+/// detailed chunk window. Disable with `VOXEL_NO_FAR=1`.
+pub const FAR_LOD_CELL: i32 = 4;
+pub const FAR_LOD_RADIUS_SAMPLES: i32 = 192;
+pub const FAR_LOD_VIEW_CHUNKS: i32 = 16;
 
 pub const CHUNK_SIZE: usize = 16;
 /// World height in blocks. This covers the whole Vanilla overworld dimension
@@ -348,12 +356,21 @@ pub struct World {
     /// on the worldgen worker thread). `false` falls back to the built-in
     /// procedural heightmap.
     vanilla_enabled: bool,
+    /// Shared handle to the Vanilla generator, for far-LOD height queries on
+    /// the helper thread (None in the procedural fallback).
+    vanilla_gen: Option<std::sync::Arc<crate::vanilla::VanillaWorld>>,
     worker: Option<GenWorker>,
     /// Hand-made Swiss alpine lake scene near spawn (None = pure procedural).
     pond: Option<crate::pond::Pond>,
     /// Chunks already rewritten by the pond scene (so chunks are only ever
     /// rewritten from *natural* data, never twice).
     pond_applied: std::collections::HashSet<(i32, i32)>,
+    /// Coarse far-LOD terrain heightmap (blocks per cell = `FAR_LOD_CELL`,
+    /// origin `(far_ox, far_oz)`). `None` until built; rebuilt around a new
+    /// center as the player travels.
+    far_lod: Option<FarLod>,
+    /// Building the far LOD on a helper thread (avoids a hitch on re-centers).
+    far_lod_pending: Option<std::sync::mpsc::Receiver<FarLod>>,
 }
 
 impl World {
@@ -364,6 +381,9 @@ impl World {
         let vanilla_seed = 12345i64;
         let vanilla = crate::vanilla::VanillaWorld::new(vanilla_seed);
         let vanilla_enabled = vanilla.is_some();
+        // Keep a shared handle for far-LOD height queries while the worker owns
+        // the generating instance.
+        let vanilla_gen = vanilla.as_ref().map(|v| std::sync::Arc::new(v.handle()));
         let worker = if let Some(mut gen) = vanilla {
             let log = std::env::var("VOXEL_LOG").is_ok();
             let (tx_job, rx_job) = std::sync::mpsc::channel::<GenJob>();
@@ -447,9 +467,12 @@ impl World {
             chunks: std::collections::HashMap::new(),
             seed,
             vanilla_enabled,
+            vanilla_gen,
             worker,
             pond: None,
             pond_applied: std::collections::HashSet::new(),
+            far_lod: None,
+            far_lod_pending: None,
         }
     }
 
@@ -661,6 +684,11 @@ impl World {
     #[inline]
     pub fn chunk_data(&self, cx: i32, cz: i32) -> Option<&[u8]> {
         self.chunks.get(&(cx, cz)).map(|v| v.as_slice())
+    }
+
+    #[inline]
+    pub fn chunk_loaded(&self, cx: i32, cz: i32) -> bool {
+        self.chunks.contains_key(&(cx, cz))
     }
 
     #[inline]
@@ -1075,6 +1103,375 @@ impl World {
         }
         best.unwrap_or(([8.0, SEA_LEVEL as f32 + 10.0, 8.0], -0.35))
     }
+}
+
+/// Coarse far-distance terrain heightmap used for the horizon LOD and the
+/// minimap. Built from the loaded detailed chunks (where present) and the
+/// generator's height field beyond them (+ the hand-made valley scene), so it
+/// covers a much larger area than the loaded chunk window.
+pub struct FarLod {
+    /// World block coordinate of cell (0, 0) (top-left corner of the grid).
+    pub origin: [i32; 2],
+    /// Grid width/height in cells.
+    pub size: usize,
+    /// Width of one cell in blocks.
+    pub cell: i32,
+    /// Terrain surface height (block y) per cell; `i16::MIN` = unknown/unloaded.
+    pub heights: Vec<i16>,
+    /// Water surface flag per cell (top block is water).
+    pub water: Vec<bool>,
+    /// Block id of the top non-air block per cell (0 = unknown/air) for colors.
+    pub top: Vec<u8>,
+}
+
+impl FarLod {
+    #[inline]
+    pub fn cell_at(&self, x: i32, z: i32) -> Option<(usize, usize)> {
+        let cx = (x - self.origin[0]).div_euclid(self.cell);
+        let cz = (z - self.origin[1]).div_euclid(self.cell);
+        if cx < 0 || cz < 0 || cx as usize >= self.size || cz as usize >= self.size {
+            return None;
+        }
+        Some((cx as usize, cz as usize))
+    }
+    #[inline]
+    pub fn idx(&self, cx: usize, cz: usize) -> usize {
+        cx + cz * self.size
+    }
+    /// Surface height at a world column (bilinear from the nearest cells' max
+    /// height is overkill; take the cell containing the column).
+    pub fn height_at(&self, x: i32, z: i32) -> Option<f32> {
+        let (cx, cz) = self.cell_at(x, z)?;
+        let i = self.idx(cx, cz);
+        let h = self.heights[i];
+        if h == i16::MIN {
+            None
+        } else {
+            Some(h as f32)
+        }
+    }
+    pub fn is_water_at(&self, x: i32, z: i32) -> bool {
+        self.cell_at(x, z).map_or(false, |(cx, cz)| self.water[self.idx(cx, cz)])
+    }
+}
+
+impl World {
+    /// Generate the coarse height field for the far LOD covering the area
+    /// around `center` (world block coords). Runs on a helper thread: the
+    /// result arrives via `poll_far_lod`. Uses the loaded chunks where they
+    /// exist and the terrain generator (or procedural heightmap) elsewhere.
+    pub fn request_far_lod(&mut self, center: [i32; 2]) {
+        if std::env::var("VOXEL_NO_FAR").is_ok() {
+            return;
+        }
+        const R: i32 = FAR_LOD_RADIUS_SAMPLES;
+        let want_origin = [
+            (center[0] - R * FAR_LOD_CELL).div_euclid(FAR_LOD_CELL) * FAR_LOD_CELL,
+            (center[1] - R * FAR_LOD_CELL).div_euclid(FAR_LOD_CELL) * FAR_LOD_CELL,
+        ];
+        if let Some(l) = &self.far_lod {
+            let dx = (want_origin[0] - l.origin[0]).abs();
+            let dz = (want_origin[1] - l.origin[1]).abs();
+            // Rebuild only once the player has moved a meaningful distance.
+            if dx < R * FAR_LOD_CELL && dz < R * FAR_LOD_CELL {
+                return;
+            }
+        }
+        if self.far_lod_pending.is_some() {
+            return;
+        }
+        // Snapshot the loaded chunk heights for the area.
+        let loaded: Vec<((i32, i32), Vec<u8>)> = self
+            .chunks
+            .iter()
+            .map(|(k, v)| (*k, v.clone()))
+            .collect();
+        let pond = self.pond.clone();
+        let seed = self.seed;
+        let vanilla = self.vanilla_handle();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let t0 = std::time::Instant::now();
+        let origin = want_origin;
+        let _ = std::thread::Builder::new()
+            .name("farlod".into())
+            .spawn(move || {
+                let size = (R * 2) as usize;
+                let mut heights = vec![i16::MIN; size * size];
+                let mut water = vec![false; size * size];
+                let mut top = vec![0u8; size * size];
+                // Detailed chunks first.
+                let mut chunk_top: std::collections::HashMap<(i32, i32), Vec<i16>> =
+                    std::collections::HashMap::new();
+                let mut chunk_water: std::collections::HashMap<(i32, i32), Vec<bool>> =
+                    std::collections::HashMap::new();
+                let mut chunk_topb: std::collections::HashMap<(i32, i32), Vec<u8>> =
+                    std::collections::HashMap::new();
+                for ((cx, cz), data) in loaded {
+                    let mut h = vec![i16::MIN; 256];
+                    let mut w = vec![false; 256];
+                    let mut tb = vec![0u8; 256];
+                    for lx in 0..16usize {
+                        for lz in 0..16usize {
+                            let i = lx + lz * 16;
+                            for y in (1..WORLD_HEIGHT).rev() {
+                                let b = data[i + y * 256];
+                                if b == 0 {
+                                    continue;
+                                }
+                                let bb = Block::from_u8(b);
+                                if bb.is_plant() || bb.is_leaves() || bb == Block::Water {
+                                    if bb == Block::Water && w[i] == false && h[i] == i16::MIN {
+                                        w[i] = true;
+                                        tb[i] = b;
+                                        h[i] = y as i16;
+                                    }
+                                    continue;
+                                }
+                                if !bb.is_solid() {
+                                    continue;
+                                }
+                                h[i] = y as i16;
+                                tb[i] = b;
+                                break;
+                            }
+                        }
+                    }
+                    chunk_top.insert((cx, cz), h);
+                    chunk_water.insert((cx, cz), w);
+                    chunk_topb.insert((cx, cz), tb);
+                }
+                // Parallelise the height sampling across cores: sampling the
+                // generator's density column is expensive (~0.2 ms each).
+                let nthreads = std::thread::available_parallelism()
+                    .map(|n| n.get())
+                    .unwrap_or(4)
+                    .clamp(1, 16);
+                let rows_per = (size + nthreads - 1) / nthreads;
+                let pond_ref = pond.as_ref();
+                let van_ref = vanilla.as_ref();
+                {
+                    let chunk_top = &chunk_top;
+                    let chunk_water = &chunk_water;
+                    let chunk_topb = &chunk_topb;
+                    let detailed = |wx: i32, wz: i32| -> Option<(i16, bool, u8)> {
+                        let ccx = wx >> 4;
+                        let ccz = wz >> 4;
+                        let h = chunk_top.get(&(ccx, ccz))?;
+                        let lx = (wx & 15) as usize;
+                        let lz = (wz & 15) as usize;
+                        let hv = h[lx + lz * 16];
+                        if hv == i16::MIN {
+                            return None;
+                        }
+                        Some((
+                            hv,
+                            chunk_water[&(ccx, ccz)][lx + lz * 16],
+                            chunk_topb[&(ccx, ccz)][lx + lz * 16],
+                        ))
+                    };
+                    let mut h_rows: Vec<&mut [i16]> = Vec::with_capacity(size);
+                    let mut w_rows: Vec<&mut [bool]> = Vec::with_capacity(size);
+                    let mut t_rows: Vec<&mut [u8]> = Vec::with_capacity(size);
+                    let mut h_rest: &mut [i16] = &mut heights;
+                    let mut w_rest: &mut [bool] = &mut water;
+                    let mut t_rest: &mut [u8] = &mut top;
+                    for _ in 0..size {
+                        let (a, r) = h_rest.split_at_mut(size);
+                        h_rest = r;
+                        h_rows.push(a);
+                        let (a, r) = w_rest.split_at_mut(size);
+                        w_rest = r;
+                        w_rows.push(a);
+                        let (a, r) = t_rest.split_at_mut(size);
+                        t_rest = r;
+                        t_rows.push(a);
+                    }
+                    let mut batches: Vec<(usize, Vec<&mut [i16]>, Vec<&mut [bool]>, Vec<&mut [u8]>)> =
+                        Vec::new();
+                    let mut hr = h_rows.into_iter();
+                    let mut wr = w_rows.into_iter();
+                    let mut tr = t_rows.into_iter();
+                    let mut r0 = 0usize;
+                    while r0 < size {
+                        let r1 = (r0 + rows_per).min(size);
+                        batches.push((
+                            r0,
+                            hr.by_ref().take(r1 - r0).collect(),
+                            wr.by_ref().take(r1 - r0).collect(),
+                            tr.by_ref().take(r1 - r0).collect(),
+                        ));
+                        r0 = r1;
+                    }
+                    std::thread::scope(|scope| {
+                        for (r0, mut hb, mut wb, mut tb) in batches {
+                            scope.spawn(move || {
+                                for (ri, ((hr, wr), tr)) in hb
+                                    .iter_mut()
+                                    .zip(wb.iter_mut())
+                                    .zip(tb.iter_mut())
+                                    .enumerate()
+                                {
+                                    let cz = (r0 + ri) as i32;
+                                    for cx in 0..size {
+                                        let wx = origin[0] + cx as i32 * FAR_LOD_CELL;
+                                        let wz = origin[1] + cz * FAR_LOD_CELL;
+                                        if let Some((h, w, t)) = detailed(wx, wz) {
+                                            hr[cx] = h;
+                                            wr[cx] = w;
+                                            tr[cx] = t;
+                                            continue;
+                                        }
+                                        if let Some(p) = pond_ref {
+                                            if let Some(h) = p.far_info(wx as f32 + 2.0, wz as f32 + 2.0) {
+                                                let wy = p.wy;
+                                                if h <= wy as f32 + 0.01 {
+                                                    hr[cx] = wy as i16;
+                                                    wr[cx] = true;
+                                                    tr[cx] = Block::Water as u8;
+                                                } else {
+                                                    hr[cx] = h.round() as i16;
+                                                    wr[cx] = false;
+                                                    tr[cx] = if h > wy as f32 + 42.0 {
+                                                        Block::Snow as u8
+                                                    } else {
+                                                        Block::Grass as u8
+                                                    };
+                                                }
+                                                continue;
+                                            }
+                                        }
+                                        let h = if let Some(v) = van_ref {
+                                            v.height_at(wx, wz).unwrap_or(SEA_LEVEL)
+                                        } else {
+                                            procedural_height(seed, wx, wz)
+                                        };
+                                        hr[cx] = h as i16;
+                                        wr[cx] = false;
+                                        tr[cx] = 0;
+                                        if h < SEA_LEVEL {
+                                            wr[cx] = true;
+                                            tr[cx] = Block::Water as u8;
+                                        }
+                                    }
+                                }
+                            });
+                        }
+                    });
+                }
+                let _ = tx.send(FarLod {
+                    origin,
+                    size,
+                    cell: FAR_LOD_CELL,
+                    heights,
+                    water,
+                    top,
+                });
+                eprintln!(
+                    "[farlod] built {}x{} cells in {:.0} ms",
+                    size,
+                    size,
+                    t0.elapsed().as_secs_f32() * 1000.0
+                );
+            });
+        self.far_lod_pending = Some(rx);
+    }
+
+    /// Collect a finished far-LOD build. Returns true when a new far LOD became
+    /// available (so the caller can re-upload the far terrain mesh).
+    pub fn poll_far_lod(&mut self) -> bool {
+        let Some(rx) = &self.far_lod_pending else { return false };
+        match rx.try_recv() {
+            Ok(lod) => {
+                self.far_lod = Some(lod);
+                self.far_lod_pending = None;
+                true
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => false,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.far_lod_pending = None;
+                false
+            }
+        }
+    }
+
+    pub fn far_lod(&self) -> Option<&FarLod> {
+        self.far_lod.as_ref()
+    }
+
+    /// Fresh far-LOD heights around a point shortly after a teleport, so the
+    /// minimap and far terrain don't show stale terrain while the new area
+    /// loads. Samples only the hand-made scene or the procedural heightmap
+    /// (cheap, no generator column sampling), so it completes in a few ms.
+    /// Returns true on success.
+    pub fn patch_far_lod_fast(&mut self, center: [i32; 2]) -> bool {
+        let Some(lod) = self.far_lod.as_mut() else { return false };
+        let n = lod.size;
+        let cell = lod.cell;
+        let pond = self.pond.clone();
+        let seed = self.seed;
+        // Fill only cells beyond the detailed chunk window around the player;
+        // loaded detailed columns are picked up on the next full rebuild.
+        let r_loaded = (VIEW_RADIUS_CHUNKS + 1) * 16;
+        for cz in 0..n {
+            let wz = lod.origin[1] + cz as i32 * cell;
+            if (wz - center[1]).abs() <= r_loaded {
+                // still check x for the margin? skip the whole row only if all
+                // cells are inside the loaded square
+            }
+            for cx in 0..n {
+                let wx = lod.origin[0] + cx as i32 * cell;
+                if (wx - center[0]).abs() <= r_loaded && (wz - center[1]).abs() <= r_loaded {
+                    continue;
+                }
+                let i = cx + cz * n;
+                let (h, w, t) = if let Some(p) = &pond {
+                    match p.far_info(wx as f32 + 2.0, wz as f32 + 2.0) {
+                        Some(h) => {
+                            let wy = p.wy;
+                            if h <= wy as f32 + 0.01 {
+                                (wy as i16, true, Block::Water as u8)
+                            } else {
+                                let hh = h.round() as i16;
+                                (
+                                    hh,
+                                    false,
+                                    if h > wy as f32 + 42.0 {
+                                        Block::Snow as u8
+                                    } else {
+                                        Block::Grass as u8
+                                    },
+                                )
+                            }
+                        }
+                        None => (procedural_height(seed, wx, wz) as i16, false, 0),
+                    }
+                } else {
+                    let h = procedural_height(seed, wx, wz);
+                    (h as i16, h < SEA_LEVEL, if h < SEA_LEVEL { Block::Water as u8 } else { 0 })
+                };
+                lod.heights[i] = h;
+                lod.water[i] = w;
+                lod.top[i] = t;
+            }
+        }
+        true
+    }
+    fn vanilla_handle(&self) -> Option<std::sync::Arc<crate::vanilla::VanillaWorld>> {
+        self.vanilla_gen.clone()
+    }
+}
+
+/// Procedural terrain height (mirror of `World::height_at` for the far LOD
+/// helper thread when the Vanilla generator isn't available).
+fn procedural_height(seed: u64, x: i32, z: i32) -> i32 {
+    let fx = x as f64;
+    let fz = z as f64;
+    let continent = value_noise(fx * 0.007, fz * 0.007, seed) * 14.0
+        + value_noise(fx * 0.018, fz * 0.018, seed ^ 0x9E37) * 5.0;
+    let base = SEA_LEVEL as f64 + 6.0 + continent;
+    let landness = ((base - SEA_LEVEL as f64 - 1.0) / 5.0).clamp(0.0, 1.0);
+    let detail = value_noise(fx * 0.06, fz * 0.06, seed ^ 0xCDAB) * 2.5 * landness;
+    (base + detail) as i32
 }
 
 /// Integer-lattice hash -> float in [-1, 1]. Deterministic, no float precision
