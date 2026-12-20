@@ -587,19 +587,22 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let is_grass_top = bt == 1.0 && input.normal.y > 0.5;
     let is_tall_grass = bt == 12.0 || bt == 37.0 || bt == 34.0;
     if (is_grass_top) {
+        // The grass tile is already a detailed lush green texture: keep its
+        // colour, just a touch of saturation and brightness so it reads vividly
+        // in sunlight instead of flattening into a tint mask.
         let luma = dot(tex.rgb, vec3<f32>(0.299, 0.587, 0.114));
-        let tinted = vec3<f32>(luma) * vec3<f32>(0.32, 0.50, 0.19) * 1.5;
-        albedo = mix(tex.rgb, tinted, 0.65);
+        let vivid = mix(vec3<f32>(luma), tex.rgb, 1.18) * 1.12;
+        albedo = mix(tex.rgb, vivid, 0.75);
     } else if (is_tall_grass) {
         // Keep the natural green of the texture, just pull it slightly toward
         // the lush grass tint so ground cover blends with the grass top.
         let luma = dot(tex.rgb, vec3<f32>(0.299, 0.587, 0.114));
-        let lush = vec3<f32>(0.19, 0.36, 0.13) * (0.42 + luma * 1.15);
+        let lush = vec3<f32>(0.21, 0.40, 0.14) * (0.42 + luma * 1.15);
         albedo = mix(tex.rgb, lush, 0.45);
     } else if (is_leaves) {
         // Slightly richer leaf colour, but keep the texture's own detail.
         let luma = dot(tex.rgb, vec3<f32>(0.299, 0.587, 0.114));
-        let lush = vec3<f32>(0.17, 0.36, 0.12) * (0.35 + luma * 1.25);
+        let lush = vec3<f32>(0.19, 0.40, 0.13) * (0.35 + luma * 1.25);
         albedo = mix(tex.rgb, lush, 0.35);
     }
 

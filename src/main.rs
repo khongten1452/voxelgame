@@ -3,6 +3,7 @@ mod pond;
 mod europe;
 mod worldmap;
 mod zermatt;
+mod paris;
 mod world;
 mod mesh;
 mod renderer;
@@ -81,6 +82,116 @@ use winit::{
     keyboard::{KeyCode, PhysicalKey},
     window::{CursorGrabMode, Window, WindowAttributes},
 };
+
+/// A chat/slash command entered with `/`: sets time, weather, water look,
+/// flight and travel. Parsed from the HUD input buffer when Enter is pressed.
+fn run_command(app: &mut VoxelApp, raw: &str) -> String {
+    let line = raw.trim().trim_start_matches('/').trim();
+    let parts: Vec<&str> = line.split_whitespace().collect();
+    if parts.is_empty() {
+        return "USAGE: /TIME <0-24|DAY|NOON|SUNSET|NIGHT> /WEATHER <CLEAR|CLOUDY|RAIN|STORM|SNOW> /WATER <TURQUOISE|GREEN> /FLY <ON|OFF> /TP <LAT> <LON> /HOME /PARIS /SWISS /ZERMATT /HELP".to_string();
+    }
+    match parts[0].to_lowercase().as_str() {
+        "time" | "t" => {
+            if parts.len() < 2 {
+                return format!("TIME = {:.2} (0=midnight 0.5=noon 0.75=sunset)", app.time_of_day * 24.0);
+            }
+            let arg = parts[1].to_lowercase();
+            let t = match arg.as_str() {
+                "day" | "noon" | "midday" => Some(0.5),
+                "morning" | "sunrise" | "dawn" => Some(0.28),
+                "evening" | "sunset" | "dusk" => Some(0.74),
+                "night" | "midnight" => Some(0.0),
+                _ => {
+                    let v: f32 = arg.trim_end_matches('h').parse().unwrap_or(f32::NAN);
+                    if v.is_finite() { Some((v / 24.0).rem_euclid(1.0)) } else { None }
+                }
+            };
+            match t {
+                Some(t) => {
+                    app.time_of_day = t;
+                    app.time_pinned = true;
+                    format!("TIME SET TO {:.2} ({:.1}H)", t, t * 24.0)
+                }
+                None => "USAGE: /TIME <0-24|DAY|NOON|MORNING|SUNSET|NIGHT>".to_string(),
+            }
+        }
+        "weather" | "w" => {
+            if parts.len() < 2 {
+                return format!("WEATHER = {:.2} (0 clear .. 1 storm)", app.weather_target);
+            }
+            let a = parts[1].to_lowercase();
+            let w = match a.as_str() {
+                "clear" | "sun" | "sunny" => Some(0.0),
+                "cloudy" | "overcast" | "clouds" => Some(0.45),
+                "rain" | "rainy" | "fog" => Some(0.7),
+                "storm" | "thunder" | "heavy" => Some(1.0),
+                "snow" | "snowy" | "winter" => Some(0.85),
+                _ => a.parse::<f32>().ok().map(|v| v.clamp(0.0, 1.0)),
+            };
+            match w {
+                Some(v) => {
+                    app.weather_target = v;
+                    app.weather_pinned = true;
+                    format!("WEATHER SET TO {:.2}", v)
+                }
+                None => "USAGE: /WEATHER <CLEAR|CLOUDY|RAIN|STORM|SNOW>".to_string(),
+            }
+        }
+        "water" => {
+            let a = parts.get(1).map(|s| s.to_lowercase()).unwrap_or_default();
+            let v = match a.as_str() {
+                "green" | "emerald" | "forest" | "lake" | "0" => 0.0,
+                "turquoise" | "clear" | "blue" | "1" => 1.0,
+                _ => if app.water_style_target < 0.5 { 1.0 } else { 0.0 },
+            };
+            app.water_style_target = v;
+            if v > 0.5 { "WATER: TURQUOISE".to_string() } else { "WATER: DARK EMERALD".to_string() }
+        }
+        "fly" => {
+            let a = parts.get(1).map(|s| s.to_lowercase()).unwrap_or_default();
+            app.flying = match a.as_str() { "off" | "0" | "false" => false, "on" | "1" | "true" => true, _ => !app.flying };
+            app.velocity[1] = 0.0;
+            if app.flying { "FLIGHT ON".to_string() } else { "FLIGHT OFF".to_string() }
+        }
+        "tp" | "teleport" | "goto" | "go" => {
+            if parts.len() >= 3 {
+                if let (Ok(lat), Ok(lon)) = (parts[1].parse::<f32>(), parts[2].parse::<f32>()) {
+                    let (x, z) = worldmap::geo_to_world(lon, lat);
+                    app.teleport_to(x, z);
+                    return format!("TELEPORT TO {:.2}N {:.2}E", lat, lon);
+                }
+            }
+            "USAGE: /TP <LAT> <LON>   (e.g. /TP 48.86 2.35 = PARIS)".to_string()
+        }
+        "home" => {
+            app.teleport_to(8.0, 8.0);
+            "TELEPORT TO SWISS SPAWN".to_string()
+        }
+        "paris" => {
+            let c = europe::SITE_PARIS;
+            app.teleport_to(c[0] as f32 - 12.5, c[1] as f32 + 150.5);
+            app.yaw = -2.46;
+            app.pitch = 0.16;
+            "TELEPORT TO PARIS".to_string()
+        }
+        "swiss" | "interlaken" => {
+            if let Some((c, _)) = app.pond_center {
+                app.teleport_to(c[0] as f32 + 0.5, c[1] as f32 + 0.5);
+            }
+            "TELEPORT TO INTERLAKEN".to_string()
+        }
+        "zermatt" => {
+            if let Some(z) = app.world.as_ref().and_then(|w| w.zermatt()) {
+                let zc = z.center;
+                app.teleport_to(zc[0] as f32 + 0.5, zc[1] as f32 + 0.5);
+            }
+            "TELEPORT TO ZERMATT".to_string()
+        }
+        "help" | "?" => "COMMANDS: /TIME <0-24|DAY|MORNING|SUNSET|NIGHT>  /WEATHER <CLEAR|CLOUDY|RAIN|STORM|SNOW>  /WATER <TURQUOISE|GREEN>  /FLY <ON|OFF>  /TP <LAT> <LON>  /HOME  /SWISS  /ZERMATT  /PARIS".to_string(),
+        other => format!("UNKNOWN COMMAND: /{}  (TRY /HELP)", other.to_uppercase()),
+    }
+}
 
 /// Blocks the player can place, in hotbar order.
 const HOTBAR: [world::Block; 9] = [
@@ -172,8 +283,17 @@ struct VoxelApp {
     hotbar_index: usize,
     /// Time of day in [0,1): 0 = midnight, 0.25 = sunrise, 0.5 = noon, 0.75 = sunset.
     time_of_day: f32,
-    /// Weather intensity 0..1 (rain).
+    /// Weather intensity 0..1 (clouds/rain/storm).
     weather: f32,
+    /// Target weather set by `/weather`; eases toward it.
+    weather_target: f32,
+    /// True once the user pinned time/weather with a command (stops the auto cycle).
+    time_pinned: bool,
+    weather_pinned: bool,
+    /// Slash-command input: open flag, buffer and last response message.
+    chat_open: bool,
+    chat_buf: String,
+    chat_msg: Option<(String, f32)>,
     /// Player eye height above feet.
     eye_height: f32,
     /// Player half-width for collision.
@@ -264,6 +384,8 @@ struct VoxelApp {
     /// load so the player can be snapped to the true surface instead of the
     /// coarse LOD height.
     teleport_landing: Option<(i32, i32)>,
+    /// Built-place markers drawn on the maps: (label, world x/z, colour).
+    places: Vec<(&'static str, [i32; 2], [f32; 3])>,
 }
 
 /// Current process resident memory in MB (0 if unavailable).
@@ -377,6 +499,12 @@ impl VoxelApp {
             // (bright turquoise water, clear sky); F5 / VOXEL_DAY still change it.
             time_of_day: 0.5,
             weather: 0.0,
+            weather_target: 0.0,
+            time_pinned: false,
+            weather_pinned: false,
+            chat_open: false,
+            chat_buf: String::new(),
+            chat_msg: None,
             eye_height: 1.62,
             player_radius: 0.3,
             player_height: 1.8,
@@ -441,6 +569,11 @@ impl VoxelApp {
                 if p.len() == 2 { Some((p[0], p[1])) } else { None }
             }),
             teleport_landing: None,
+            places: vec![
+                ("INT", [crate::europe::SITE_A[0] as i32, crate::europe::SITE_A[1] as i32], [1.0, 0.32, 0.26]),
+                ("ZER", [crate::europe::SITE_B[0] as i32, crate::europe::SITE_B[1] as i32], [1.0, 0.32, 0.26]),
+                ("PAR", crate::europe::SITE_PARIS, [0.35, 0.80, 1.0]),
+            ],
         }
     }
 
@@ -1548,6 +1681,23 @@ impl ApplicationHandler for VoxelApp {
                     }
                 }
             }
+            // Region #3: Paris, at its real geographic spot on the world map.
+            if world.paris().is_none() {
+                let remeshed = world.design_paris();
+                if let Some(p) = world.paris() {
+                    eprintln!(
+                        "[region] Paris at ({}, {}), ground level {}, {} chunks reshaped, {} landmarks",
+                        p.center[0],
+                        p.center[1],
+                        p.wy,
+                        remeshed.len(),
+                        p.landmarks.len()
+                    );
+                    for c in remeshed {
+                        self.dirty_chunks.insert(c);
+                    }
+                }
+            }
         }
         // Debug: VOXEL_AIR lifts the camera high above the terrain for an
         // overview (used to check chunk seams and worldgen quality).
@@ -1599,6 +1749,28 @@ impl ApplicationHandler for VoxelApp {
             self.camera = [best.0 as f32 + 0.5, world::SEA_LEVEL as f32 - 2.0, best.1 as f32 + 0.5];
             self.pitch = -0.35;
             eprintln!("[spawn] UNDER override -> {:?} depth {}", self.camera, best.2);
+        }
+        // Debug: VOXEL_CMD="/time 18; /weather storm" runs slash commands at boot
+        // (used for command-system screenshots).
+        if let Ok(cmds) = std::env::var("VOXEL_CMD") {
+            for c in cmds.split(';') {
+                let c = c.trim();
+                if c.is_empty() {
+                    continue;
+                }
+                let msg = run_command(self, c);
+                eprintln!("[cmd] {} -> {}", c, msg);
+                self.chat_msg = Some((msg, 6.0));
+            }
+        }
+        // Debug: VOXEL_LOOK="yaw,pitch" sets the initial view direction
+        // (radians) after any command teleport.
+        if let Ok(v) = std::env::var("VOXEL_LOOK") {
+            let parts: Vec<f32> = v.split(',').filter_map(|s| s.trim().parse().ok()).collect();
+            if parts.len() == 2 {
+                self.yaw = parts[0];
+                self.pitch = parts[1];
+            }
         }
         // Debug: VOXEL_CAM="x,y,z,yaw,pitch" places the camera anywhere for
         // screenshots (radians for yaw/pitch).
@@ -1718,6 +1890,41 @@ impl ApplicationHandler for VoxelApp {
         match event {
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(keycode) = event.physical_key {
+                    // Slash-command input mode: keys type into the chat bar;
+                    // Enter runs the command, Escape cancels, Backspace edits.
+                    if self.chat_open {
+                        if event.state == ElementState::Pressed {
+                            match keycode {
+                                KeyCode::Enter | KeyCode::NumpadEnter => {
+                                    let text = self.chat_buf.clone();
+                                    self.chat_open = false;
+                                    self.chat_buf.clear();
+                                    if !text.trim().is_empty() {
+                                        let msg = run_command(self, &text);
+                                        eprintln!("[cmd] {} -> {}", text, msg);
+                                        self.chat_msg = Some((msg, 6.0));
+                                    }
+                                }
+                                KeyCode::Escape => {
+                                    self.chat_open = false;
+                                    self.chat_buf.clear();
+                                }
+                                KeyCode::Backspace => {
+                                    self.chat_buf.pop();
+                                }
+                                _ => {
+                                    if let Some(t) = &event.text {
+                                        for ch in t.chars() {
+                                            if ch >= ' ' && ch != '\u{7f}' && self.chat_buf.len() < 96 {
+                                                self.chat_buf.push(ch);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        return;
+                    }
                     match event.state {
                         ElementState::Pressed => {
                             // `insert` returns true when the key was newly added
@@ -1863,8 +2070,11 @@ impl ApplicationHandler for VoxelApp {
                     );
                 }
                 self.status_frame_count += 1;
-                // Advance time of day: a full day cycle in ~10 minutes.
-                self.time_of_day = (self.time_of_day + dt / 600.0) % 1.0;
+                // Advance time of day: a full day cycle in ~10 minutes, unless the
+                // user pinned it with `/time`.
+                if !self.time_pinned {
+                    self.time_of_day = (self.time_of_day + dt / 600.0) % 1.0;
+                }
                 // Debug: VOXEL_DAY pins the clock, disabling the night cycle so
                 // the scene stays bright for inspecting water. Bare VOXEL_DAY=1
                 // pins morning (0.3); VOXEL_DAY=<0..1> pins that time of day.
@@ -1872,11 +2082,19 @@ impl ApplicationHandler for VoxelApp {
                     let t: f32 = v.trim().parse().unwrap_or(1.0);
                     self.time_of_day = if t > 0.0 && t < 1.0 { t } else { 0.3 };
                 }
-                // Weather drifts slowly; VOXEL_RAIN forces rain on.
+                // Weather eases toward the target set by `/weather`; VOXEL_RAIN
+                // forces full rain for screenshots.
                 if std::env::var("VOXEL_RAIN").is_ok() {
                     self.weather = 1.0;
                 } else {
-                    self.weather = (self.weather + dt * 0.02).sin().abs() * 0.0;
+                    self.weather += (self.weather_target - self.weather)
+                        * (1.0 - (-1.5 * dt).exp());
+                }
+                if let Some((_, t)) = &mut self.chat_msg {
+                    *t -= dt;
+                    if *t <= 0.0 {
+                        self.chat_msg = None;
+                    }
                 }
                 self.update_player(dt);
                 self.update_teleport_landing();
@@ -1994,6 +2212,26 @@ impl VoxelApp {
                 // Land from flight / snap to the ground under the player.
                 self.flying = false;
                 self.velocity[1] = 0.0;
+            }
+            KeyCode::Slash => {
+                // Open the slash-command bar.
+                self.chat_open = true;
+                self.chat_buf.clear();
+            }
+            KeyCode::Enter | KeyCode::NumpadEnter => {
+                // Enter also opens the command bar when it is closed.
+                if !self.grabbed {
+                    self.chat_open = true;
+                    self.chat_buf.clear();
+                }
+            }
+            KeyCode::KeyP => {
+                // Jump to Paris (region #3): stand on the Champ de Mars
+                // looking at the Eiffel Tower.
+                let c = europe::SITE_PARIS;
+                self.teleport_to(c[0] as f32 - 12.5, c[1] as f32 + 150.5);
+                self.yaw = -2.46;
+                self.pitch = 0.16;
             }
             KeyCode::Equal | KeyCode::NumpadAdd => {
                 // Zoom the minimap out (up to the whole-world scale).
@@ -2230,24 +2468,22 @@ impl VoxelApp {
         let iz = z.floor() as i32;
         let world = self.world.as_mut();
         let mut y = None;
+        if world.is_none() {
+            // Called at boot before the world is attached (VOXEL_CMD): sample
+            // the terrain model directly.
+            let (hh, ww, _) = europe::sample(ix, iz);
+            y = Some(if ww {
+                hh as f32 + self.eye_height + 1.0
+            } else {
+                hh as f32 + 2.0 + self.eye_height
+            });
+        }
         if let Some(w) = world {
             w.request_far_lod([ix, iz]);
             // If the target chunk is already loaded, use the real surface.
             if w.chunk_loaded(ix >> 4, iz >> 4) {
-                let mut h = w.surface_height(ix, iz);
-                if h <= 0 {
-                    h = self.camera[1].floor() as i32;
-                }
-                // Lift above water / plants so the player doesn't spawn inside.
-                let mut yf = h as f32 + 2.0;
-                for _ in 0..8 {
-                    let b = world::Block::from_u8(w.get(ix, yf.floor() as i32, iz));
-                    if !b.is_solid() {
-                        break;
-                    }
-                    yf += 1.0;
-                }
-                y = Some(yf);
+                let feet = stand_height(w, ix, iz);
+                y = Some(feet + self.eye_height);
             } else if let Some(lod) = w.far_lod() {
                 if let Some(h) = lod.height_at(ix, iz) {
                     y = Some(h + 2.0);
@@ -2258,7 +2494,11 @@ impl VoxelApp {
                 // continental/whole-Earth terrain model for a guess; the true
                 // surface is snapped once the chunk streams in.
                 let (hh, ww, _) = europe::sample(ix, iz);
-                y = Some(if ww { hh as f32 + 1.5 } else { hh as f32 + 2.0 });
+                y = Some(if ww {
+                    hh as f32 + self.eye_height + 1.0
+                } else {
+                    hh as f32 + 2.0 + self.eye_height
+                });
             }
         }
         self.camera[0] = ix as f32 + 0.5;
@@ -2309,19 +2549,12 @@ impl VoxelApp {
         if !world.chunk_loaded(tx >> 4, tz >> 4) {
             return;
         }
-        let h = world.surface_height(tx, tz);
-        if h <= 0 {
+        if world.surface_height(tx, tz) <= 0 {
             return;
         }
-        // Stand on top of the surface (or above water).
-        let mut yf = h as f32 + 1.01;
-        for _ in 0..16 {
-            let b = world::Block::from_u8(world.get(tx, yf.floor() as i32, tz));
-            if !b.is_solid() {
-                break;
-            }
-            yf += 1.0;
-        }
+        // Stand on the true surface: on top of the ground, or on the water
+        // surface when the target column is sea/lake (never on the seabed).
+        let yf = stand_height(world, tx, tz);
         self.camera[0] = tx as f32 + 0.5;
         self.camera[2] = tz as f32 + 0.5;
         self.camera[1] = yf + self.eye_height;
@@ -2715,6 +2948,7 @@ impl VoxelApp {
                     yaw: self.yaw,
                     rot: self.minimap_rot(),
                     worldmap: true,
+                    places: &self.places,
                 })
             } else if self.minimap_visible && self.minimap_image.is_some() {
                 Some(HudMinimap {
@@ -2725,10 +2959,12 @@ impl VoxelApp {
                     yaw: self.yaw,
                     rot: self.minimap_rot(),
                     worldmap: false,
+                    places: &self.places,
                 })
             } else {
                 None
             };
+            let chat_msg_txt = self.chat_msg.as_ref().map(|(m, _)| m.as_str());
             let (instances, map_rect) = build_hud_instances(
                 self.hotbar_index,
                 aspect,
@@ -2736,6 +2972,10 @@ impl VoxelApp {
                 size.height,
                 &info_lines,
                 minimap_state.as_ref(),
+                self.chat_open,
+                &self.chat_buf,
+                chat_msg_txt,
+                &self.places,
             );
             if minimap_state.as_ref().map_or(false, |m| m.worldmap) {
                 self.worldmap_screen_rect = map_rect;
@@ -2872,6 +3112,7 @@ impl VoxelApp {
                     yaw: self.yaw,
                     rot: self.minimap_rot(),
                     worldmap: true,
+                    places: &self.places,
                 })
             } else if self.minimap_visible && self.minimap_image.is_some() {
                 Some(HudMinimap {
@@ -2882,10 +3123,12 @@ impl VoxelApp {
                     yaw: self.yaw,
                     rot: self.minimap_rot(),
                     worldmap: false,
+                    places: &self.places,
                 })
             } else {
                 None
             };
+            let chat_msg_txt = self.chat_msg.as_ref().map(|(m, _)| m.as_str());
             let (instances, _map_rect) = build_hud_instances(
                 self.hotbar_index,
                 aspect,
@@ -2893,6 +3136,10 @@ impl VoxelApp {
                 height,
                 &info_lines,
                 minimap_state.as_ref(),
+                self.chat_open,
+                &self.chat_buf,
+                chat_msg_txt,
+                &self.places,
             );
             let count = instances.len().min(res.hud_instance_capacity as usize) as u32;
             if count > 0 {
@@ -3094,6 +3341,8 @@ pub struct HudMinimap<'a> {
     /// True when the expanded whole-world map is open (the shared texture
     /// holds the Earth map, drawn large and centred instead of the minimap).
     pub worldmap: bool,
+    /// Built places: (short label, world x, z, icon colour).
+    pub places: &'a [(&'static str, [i32; 2], [f32; 3])],
 }
 
 fn build_hud_instances(
@@ -3103,6 +3352,10 @@ fn build_hud_instances(
     height: u32,
     info_lines: &[String],
     minimap: Option<&HudMinimap>,
+    chat_open: bool,
+    chat_buf: &str,
+    chat_msg: Option<&str>,
+    places: &[(&'static str, [i32; 2], [f32; 3])],
 ) -> (Vec<[f32; 12]>, (f32, f32, f32, f32)) {
     let mut v = Vec::new();
     let mut map_rect = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
@@ -3132,6 +3385,33 @@ fn build_hud_instances(
         v.push([cx, y - slot_h, slot_w, bw, bc[0], bc[1], bc[2], bc[3], -1.0, 0.0, 0.0, 0.0]);
         v.push([cx - slot_w, y, bw, slot_h, bc[0], bc[1], bc[2], bc[3], -1.0, 0.0, 0.0, 0.0]);
         v.push([cx + slot_w, y, bw, slot_h, bc[0], bc[1], bc[2], bc[3], -1.0, 0.0, 0.0, 0.0]);
+    }
+
+    // Slash-command bar / chat response (bottom, above the hotbar).
+    if chat_open || chat_msg.is_some() {
+        if width > 0 && height > 0 {
+            let scale = (height as f32 / 360.0).clamp(1.0, 4.0);
+            let px = 2.0 * scale / width as f32;
+            let glyph_py = px * aspect;
+            let line_h = glyph_py * 10.0;
+            let bar_w = 0.72f32;
+            let bar_h = line_h * 0.62;
+            let bar_y = -0.62f32;
+            if chat_open {
+                v.push([0.0, bar_y, bar_w * 0.5, bar_h, 0.02, 0.03, 0.05, 0.86, -1.0, 0.0, 0.0, 0.0]);
+                v.push([-bar_w * 0.5, bar_y, 0.0025, bar_h, 0.35, 0.85, 1.0, 0.9, -1.0, 0.0, 0.0, 0.0]);
+                let left = -bar_w * 0.5 + px * 8.0;
+                let top = bar_y + line_h * 0.28;
+                let text = format!("/{}_", chat_buf);
+                push_hud_text(&mut v, &text, left, top, px, aspect, [1.0, 1.0, 1.0, 0.98]);
+            }
+            if let Some(msg) = chat_msg {
+                let y = bar_y + bar_h + line_h * 0.95;
+                let mw = (msg.chars().count() as f32 * px * 6.0 + px * 14.0).min(1.92);
+                v.push([-0.96 + mw * 0.5, y - line_h * 0.26, mw * 0.5, line_h * 0.40, 0.02, 0.03, 0.05, 0.78, -1.0, 0.0, 0.0, 0.0]);
+                push_hud_text(&mut v, msg, -0.96 + px * 7.0, y, px, aspect, [0.85, 0.96, 1.0, 0.98]);
+            }
+        }
     }
 
     // On-screen FPS / system-info report (top-left), with a dark translucent
@@ -3231,12 +3511,29 @@ fn build_hud_instances(
             v.push([mx, my, 10.0 * uy, 3.5 * uy, 1.0, 0.92, 0.38, 1.0, -2.0, angle, 0.0, 0.0]);
             v.push([mx, my, 6.0 * ux, 6.0 * uy, 1.0, 1.0, 1.0, 1.0, -1.0, 0.0, 0.0, 0.0]);
             v.push([mx, my, 4.0 * ux, 4.0 * uy, 0.95, 0.2, 0.15, 1.0, -1.0, 0.0, 0.0, 0.0]);
+            // Built-place icons: coloured diamonds for the hand-built places
+            // (Interlaken, Zermatt, Paris) on top of the Earth map.
+            for &(_tag, pc, col) in places {
+                let (glon, glat) = worldmap::world_to_geo(pc[0] as f32, pc[1] as f32);
+                let gx = ((glon + 180.0) / 360.0).clamp(0.0, 1.0);
+                let gy = ((worldmap::LAT_TOP - glat) / (worldmap::LAT_TOP - worldmap::LAT_BOT)).clamp(0.0, 1.0);
+                let ix = cx + (gx * 2.0 - 1.0) * half_x;
+                let iy = cy + (1.0 - gy * 2.0) * half_y;
+                let s = 6.0 * uy;
+                // Thin dark outline and a coloured diamond for each built place.
+                v.push([ix, iy, s * 1.35, s * 1.35, 0.03, 0.05, 0.08, 0.95, -2.0, 0.0, 0.0, 0.0]);
+                v.push([ix, iy, s, s, col[0], col[1], col[2], 1.0, -2.0, 0.0, 0.0, 0.0]);
+                v.push([ix, iy, s * 0.36, s * 0.36, 1.0, 1.0, 1.0, 1.0, -1.0, 0.0, 0.0, 0.0]);
+            }
             // Compass N at the top edge and the title at the bottom.
             let npx = 2.0 * (height as f32 / 360.0).clamp(1.0, 4.0) / width as f32;
             push_hud_text(&mut v, "N", cx - npx * 3.0, cy + half_y - 4.0 * uy, npx, aspect, [1.0, 0.95, 0.4, 0.98]);
             let label = "EARTH MAP  -  CLICK TO TRAVEL  -  N TO CLOSE";
             let lw = label.chars().count() as f32 * npx * 6.0;
             push_hud_text(&mut v, label, cx - lw * 0.5, cy - half_y - npx * 8.0, npx, aspect, [0.95, 0.97, 1.0, 0.95]);
+            let legend = "RED: INTERLAKEN / ZERMATT   BLUE: PARIS";
+            let lpx = npx * 0.72;
+            push_hud_text(&mut v, legend, cx - half_x + npx * 5.0, cy + half_y - npx * 4.0, lpx, aspect, [1.0, 0.92, 0.75, 0.98]);
             return (v, map_rect);
         }
         if width > 0 && height > 0 {
@@ -3291,6 +3588,22 @@ fn build_hud_instances(
             // Position dot (white ring, red core).
             v.push([mx, my, 10.0 * ux, 10.0 * uy, 1.0, 1.0, 1.0, 1.0, -1.0, 0.0, 0.0, 0.0]);
             v.push([mx, my, 7.0 * ux, 7.0 * uy, 0.95, 0.2, 0.15, 1.0, -1.0, 0.0, 0.0, 0.0]);
+            // Built-place icons on the minimap (clamped to the edge when off
+            // the map, so the direction to a built city stays visible).
+            let ppx = 1.4 * (height as f32 / 360.0).clamp(1.0, 4.0) / width as f32;
+            for &(tag, pc, col) in places {
+                let psx = ((pc[0] as f32 - mm.center[0] as f32) / mm.span as f32 * 2.0).clamp(-0.94, 0.94);
+                let psz = ((pc[1] as f32 - mm.center[1] as f32) / mm.span as f32 * 2.0).clamp(-0.94, 0.94);
+                let ix = cx + psx * half_ndc_x;
+                let iy = cy - psz * half_ndc_y;
+                let s = 5.5 * uy;
+                v.push([ix, iy, s * 1.35, s * 1.35, 0.03, 0.05, 0.08, 0.95, -2.0, 0.0, 0.0, 0.0]);
+                v.push([ix, iy, s, s, col[0], col[1], col[2], 1.0, -2.0, 0.0, 0.0, 0.0]);
+                v.push([ix, iy, s * 0.36, s * 0.36, 1.0, 1.0, 1.0, 1.0, -1.0, 0.0, 0.0, 0.0]);
+                if (psx.abs() < 0.86) && (psz.abs() < 0.86) {
+                    push_hud_text(&mut v, tag, ix - ppx * 6.0 * 0.5, iy - 7.5 * uy, ppx, aspect, [1.0, 1.0, 1.0, 0.98]);
+                }
+            }
             // Compass N at the top edge of the map.
             let npx = 2.0 * (height as f32 / 360.0).clamp(1.0, 4.0) / width as f32;
             push_hud_text(
@@ -3379,6 +3692,26 @@ fn sky_color(daylight: f32) -> wgpu::Color {
         b: (night[2] + (day[2] - night[2]) * t) as f64,
         a: 1.0,
     }
+}
+
+/// Feet height for standing at (x, z) in a loaded chunk: top of the highest
+/// solid/plant block, or the water surface when the column is sea/lake (so a
+/// world-map jump onto the ocean floats on the water, not on the seabed).
+fn stand_height(world: &world::World, x: i32, z: i32) -> f32 {
+    let mut y = world::WORLD_HEIGHT as i32 - 1;
+    while y > 0 {
+        let b = world::Block::from_u8(world.get(x, y, z));
+        if b.is_solid() {
+            return y as f32 + 1.01;
+        }
+        if b == world::Block::Water {
+            // Topmost non-air block is water: stand on the surface, not the
+            // seabed (the player swims/floats instead of sinking to the bottom).
+            return y as f32 + 0.9;
+        }
+        y -= 1;
+    }
+    world::SEA_LEVEL as f32 + 1.0
 }
 
 /// Topmost non-air block height in a column (0 if empty).

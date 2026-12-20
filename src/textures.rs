@@ -83,7 +83,9 @@ pub const TILE_ANIMAL_PIG: u32 = 58;
 pub const TILE_ANIMAL_CHICKEN: u32 = 59;
 pub const TILE_ANIMAL_RABBIT: u32 = 60;
 
-const TEX_GRASS_TOP: &[u8] = include_bytes!("../assets/blocks/grass_block_top.png");
+// Grass top: the lush green Stratum moss/grass texture (the old
+// grass_block_top.png was an olive tint-mask that rendered as dull brown).
+const TEX_GRASS_TOP: &[u8] = include_bytes!("../assets/blocks/moss_block.png");
 const TEX_GRASS_OVERLAY: &[u8] = include_bytes!("../assets/blocks/grass_block_side_overlay.png");
 const TEX_DIRT: &[u8] = include_bytes!("../assets/blocks/dirt.png");
 const TEX_STONE: &[u8] = include_bytes!("../assets/blocks/stone.png");
@@ -100,7 +102,7 @@ const TEX_DANDELION: &[u8] = include_bytes!("../assets/blocks/dandelion.png");
 const TEX_POPPY: &[u8] = include_bytes!("../assets/blocks/poppy.png");
 const TEX_CORNFLOWER: &[u8] = include_bytes!("../assets/blocks/cornflower.png");
 
-const TEX_GRASS_TOP_N: &[u8] = include_bytes!("../assets/blocks/grass_block_top_n.png");
+const TEX_GRASS_TOP_N: &[u8] = include_bytes!("../assets/blocks/moss_block_n.png");
 const TEX_DIRT_N: &[u8] = include_bytes!("../assets/blocks/dirt_n.png");
 const TEX_STONE_N: &[u8] = include_bytes!("../assets/blocks/stone_n.png");
 const TEX_SAND_N: &[u8] = include_bytes!("../assets/blocks/sand_n.png");
@@ -312,13 +314,32 @@ fn build_grass_side() -> Vec<u8> {
     let mut out = dirt.clone();
     let w = dw.min(ow);
     let h = dh.min(oh);
+    // Recolour the olive side overlay to the lush green of the grass top so
+    // the edge band on block sides matches the top texture.
+    let mut sum = [0.0f32; 3];
+    let mut cnt = 0.0f32;
+    for y in 0..h {
+        for x in 0..w {
+            let oi = ((y * ow + x) * 4) as usize;
+            if overlay[oi + 3] > 128 {
+                for c in 0..3 {
+                    sum[c] += overlay[oi + c] as f32;
+                }
+                cnt += 1.0;
+            }
+        }
+    }
+    let oavg = [sum[0] / cnt.max(1.0), sum[1] / cnt.max(1.0), sum[2] / cnt.max(1.0)];
+    let tavg = [73.7f32, 86.3, 25.0]; // mean of moss_block.png
+    let tint = [tavg[0] / oavg[0].max(1.0), tavg[1] / oavg[1].max(1.0), tavg[2] / oavg[2].max(1.0)];
     for y in 0..h {
         for x in 0..w {
             let di = ((y * dw + x) * 4) as usize;
             let oi = ((y * ow + x) * 4) as usize;
             let a = overlay[oi + 3] as f32 / 255.0;
             for c in 0..3 {
-                out[di + c] = (dirt[di + c] as f32 * (1.0 - a) + overlay[oi + c] as f32 * a) as u8;
+                let ov = (overlay[oi + c] as f32 * tint[c]).clamp(0.0, 255.0);
+                out[di + c] = (dirt[di + c] as f32 * (1.0 - a) + ov * a) as u8;
             }
         }
     }
@@ -335,7 +356,10 @@ fn blit_png(atlas: &mut [u8], tile: u32, bytes: &[u8]) {
 pub fn build_atlas() -> Vec<u8> {
     let mut atlas = vec![0u8; (ATLAS_W * ATLAS_H * 4) as usize];
 
-    let (w, h, grass_top) = decode_png(TEX_GRASS_TOP);
+    let (w, h, mut grass_top) = decode_png(TEX_GRASS_TOP);
+    // The moss/grass texture is deliberately dark; lift it so the grass tops
+    // match the vivid green of the foliage under realistic sunlight.
+    brighten(&mut grass_top, 1.30, 0.0);
     blit(&mut atlas, TILE_GRASS_TOP, &grass_top, w, h);
 
     let grass_side = build_grass_side();

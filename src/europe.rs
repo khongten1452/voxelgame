@@ -19,8 +19,10 @@ use crate::world::{Block, CHUNK_SIZE, SEA_LEVEL, WORLD_HEIGHT};
 use std::sync::OnceLock;
 
 // Interlaken valley site (where the pond scene lands) and Zermatt site.
-const SITE_A: [f32; 2] = [-136.0, -102.0];
-const SITE_B: [f32; 2] = [509.0, -379.0];
+pub const SITE_A: [f32; 2] = [-136.0, -102.0];
+pub const SITE_B: [f32; 2] = [509.0, -379.0];
+/// Hand-built region #3 (Paris) at its real geographic spot on the world map.
+pub const SITE_PARIS: [i32; 2] = [-7345, -2678];
 
 fn site_a() -> [f32; 2] {
     SITE_A
@@ -148,7 +150,7 @@ pub fn height(x: f32, z: f32) -> f32 {
     sub = sub.max(smooth(4200.0, 5600.0, north));
     sub = sub.max(smooth(4700.0, 6200.0, ends));
     if sub > 0.0 {
-        let floor = SEA_LEVEL as f32 - 18.0;
+        let floor = SEA_LEVEL as f32 - 42.0;
         h += (floor - h) * sub;
     }
     // Beyond the detailed Alpine model the whole-Earth map takes over: its
@@ -280,36 +282,84 @@ pub fn decorate(d: &mut [u8], cx: i32, cz: i32) {
             }
             let r = hashf(wx as f32, wz as f32, 0x7EE);
             let i = (r * 1_000_000.0) as u64;
-            // Higher slopes get denser conifers, lowland meadows sparser.
-            let dens = if hf > 162.0 { 45 } else { 110 };
+            // Regional forest cover: wooded belts (noise-driven) are dense,
+            // open plains and meadows sparse so continents read as forests,
+            // clearings and farmland instead of an even scattering.
+            let forest = 0.5 + 0.5 * vnoise(wx as f32 * 0.0011 + 3.0, wz as f32 * 0.0011, 0xF01);
+            let dense = forest > 0.58;
+            let dens = if hf > 170.0 { 30 } else if dense { 16 } else { 85 };
+            // Distant regions mix in broadleaf trees (oak/birch) for variety.
+            let far = wx.abs() > 2600 || wz.abs() > 2600;
+            let broadleaf = far && forest > 0.48 && hf < 175.0 && (wx + wz) % 3 != 0;
             if i % dens == 0 {
-                trees.push((lx, lz, h, i));
+                trees.push((lx, lz, h, i | ((broadleaf as u64) << 62)));
                 continue;
             }
             let g = i % 100;
-            if g < 8 {
+            if g < 9 {
                 d[idx(lx, h + 1, lz)] = Block::TallGrass as u8;
-            } else if g < 11 {
-                let f = match (i >> 8) % 6 {
+            } else if g < 12 {
+                let f = match (i >> 8) % 8 {
                     0 => Block::Poppy,
                     1 => Block::Cornflower,
                     2 => Block::Dandelion,
                     3 => Block::OxeyeDaisy,
                     4 => Block::RedTulip,
-                    _ => Block::Allium,
+                    5 => Block::Allium,
+                    6 => Block::AzureBluet,
+                    _ => Block::OxeyeDaisy,
                 };
                 d[idx(lx, h + 1, lz)] = f as u8;
+            } else if g < 15 && dense {
+                d[idx(lx, h + 1, lz)] = Block::Fern as u8;
             }
         }
     }
     for (lx, lz, g, i) in trees {
-        let trunk = 4 + (i % 3) as i32;
+        let broad = (i >> 62) & 1 == 1;
+        let trunk = if broad { 4 + (i % 3) as i32 } else { 4 + (i % 3) as i32 };
+        let log = if broad && (i >> 5) % 3 == 0 { Block::BirchWood } else if broad { Block::Wood } else { Block::SpruceWood };
         for dy in 1..=trunk {
             if g + dy < WORLD_HEIGHT as i32 {
-                d[idx(lx, g + dy, lz)] = Block::SpruceWood as u8;
+                d[idx(lx, g + dy, lz)] = log as u8;
             }
         }
         let top = g + trunk;
+        let leaf = if broad {
+            if (i >> 5) % 3 == 0 { Block::BirchLeaves } else { Block::Leaves }
+        } else {
+            Block::SpruceLeaves
+        };
+        if broad {
+            // Rounded broadleaf canopy.
+            for dy in -2..=1i32 {
+                let rad: i32 = if dy >= 0 { 2 } else { 3 };
+                for dx in -rad..=rad {
+                    for dz in -rad..=rad {
+                        if dx * dx + dz * dz > rad * rad + 1 {
+                            continue;
+                        }
+                        if dx == 0 && dz == 0 && dy <= 0 {
+                            continue;
+                        }
+                        if hashf((lx + dx) as f32, (lz + dz) as f32, (i & 0xFFFF) + dy as u64) > 0.78 {
+                            continue;
+                        }
+                        let nx = lx + dx;
+                        let nz = lz + dz;
+                        let y = top + dy;
+                        if nx < 0 || nz < 0 || nx >= cs || nz >= cs || y >= WORLD_HEIGHT as i32 {
+                            continue;
+                        }
+                        let cell = idx(nx, y, nz);
+                        if d[cell] == Block::Air as u8 || d[cell] == Block::TallGrass as u8 {
+                            d[cell] = leaf as u8;
+                        }
+                    }
+                }
+            }
+            continue;
+        }
         for k in 0..4i32 {
             let rad = 2 - (k / 2);
             let y = top + 1 - k;

@@ -365,6 +365,8 @@ pub struct World {
     /// Hand-built Swiss region #2 (Zermatt / Matterhorn), placed away from
     /// the Interlaken valley. `None` until designed.
     zermatt: Option<crate::zermatt::Zermatt>,
+    /// Hand-built region #3 (Paris), placed at its real spot on the world map.
+    paris: Option<crate::paris::Paris>,
     /// Chunks already rewritten by the pond scene (so chunks are only ever
     /// rewritten from *natural* data, never twice).
     pond_applied: std::collections::HashSet<(i32, i32)>,
@@ -474,6 +476,7 @@ impl World {
             worker,
             pond: None,
             zermatt: None,
+            paris: None,
             pond_applied: std::collections::HashSet::new(),
             far_lod: None,
             far_lod_pending: None,
@@ -532,14 +535,16 @@ impl World {
                 // few blocks below sea level, and scale the extra depth with how
                 // far below it is. This gives a clear shallow beach that drops
                 // off into a deep ocean, instead of a wall of water at the shore.
+                // Oceans get a deeper seabed well below sea level so the water is
+                // deep enough to read as sea (turquoise shallows fading to deep
+                // blue) instead of a thin sheet over brown ground.
                 let h = if h < SEA_LEVEL {
                     let below = SEA_LEVEL - h;
                     if below <= 2 {
-                        // Shoreline: keep it shallow (1-2 blocks of water).
                         h
                     } else {
-                        // Deeper water: carve a basin that grows with depth.
-                        (h - (below - 2) / 2 - 2).max(2)
+                        // Depth = min 3 + 3x the sea depth, floored at y=8.
+                        (SEA_LEVEL - (3 + below * 3)).max(8)
                     }
                 } else {
                     h
@@ -589,6 +594,42 @@ impl World {
                 self.pond_applied.insert((cx, cz));
             }
         }
+        // The Paris region, if it reaches this chunk.
+        if let Some(p) = self.paris.as_ref() {
+            if p.chunk_touched(cx, cz) {
+                if let Some(d) = self.chunks.get_mut(&(cx, cz)) {
+                    p.apply(d, cx, cz);
+                }
+                self.pond_applied.insert((cx, cz));
+            }
+        }
+    }
+
+    /// Design the Paris region (fixed at Paris' real spot on the world map)
+    /// and rewrite any loaded chunks it touches.
+    pub fn design_paris(&mut self) -> Vec<(i32, i32)> {
+        let Some(p) = crate::paris::Paris::design([0, 0]) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        let keys: Vec<(i32, i32)> = self.chunks.keys().copied().collect();
+        for (cx, cz) in keys {
+            if p.chunk_touched(cx, cz) {
+                if let Some(d) = self.chunks.get_mut(&(cx, cz)) {
+                    p.apply(d, cx, cz);
+                    out.push((cx, cz));
+                }
+                self.pond_applied.insert((cx, cz));
+            }
+        }
+        let c = p.center;
+        self.paris = Some(p);
+        eprintln!("[region] Paris at ({}, {})", c[0], c[1]);
+        out
+    }
+
+    pub fn paris(&self) -> Option<&crate::paris::Paris> {
+        self.paris.as_ref()
     }
 
     /// Design the Zermatt region relative to the Interlaken valley, rewrite
@@ -795,6 +836,12 @@ impl World {
                 if let Some(z) = &self.zermatt {
                     if z.chunk_touched(msg.coord.0, msg.coord.1) {
                         z.apply(&mut data, msg.coord.0, msg.coord.1);
+                        self.pond_applied.insert(msg.coord);
+                    }
+                }
+                if let Some(p) = &self.paris {
+                    if p.chunk_touched(msg.coord.0, msg.coord.1) {
+                        p.apply(&mut data, msg.coord.0, msg.coord.1);
                         self.pond_applied.insert(msg.coord);
                     }
                 }
@@ -1244,6 +1291,7 @@ impl World {
             .collect();
         let pond = self.pond.clone();
         let zermatt = self.zermatt.clone();
+        let paris = self.paris.clone();
         let seed = self.seed;
         let vanilla = self.vanilla_handle();
         let (tx, rx) = std::sync::mpsc::channel();
@@ -1306,6 +1354,7 @@ impl World {
                 let rows_per = (size + nthreads - 1) / nthreads;
                 let pond_ref = pond.as_ref();
                 let zermatt_ref = zermatt.as_ref();
+                let paris_ref = paris.as_ref();
                 let van_ref = vanilla.as_ref();
                 {
                     let chunk_top = &chunk_top;
@@ -1419,6 +1468,21 @@ impl World {
                                                 continue;
                                             }
                                         }
+                                        if let Some(p) = paris_ref {
+                                            if let Some(h) = p.far_info(wx as f32 + 2.0, wz as f32 + 2.0) {
+                                                let wy = p.wy();
+                                                if h <= wy as f32 - 1.0 {
+                                                    hr[cx] = (wy as i16).saturating_sub(1);
+                                                    wr[cx] = true;
+                                                    tr[cx] = Block::Water as u8;
+                                                } else {
+                                                    hr[cx] = h.round() as i16;
+                                                    wr[cx] = false;
+                                                    tr[cx] = Block::Grass as u8;
+                                                }
+                                                continue;
+                                            }
+                                        }
                                         let _ = (seed, van_ref);
                                         let (hh, ww, tt) = crate::europe::sample(wx, wz);
                                         hr[cx] = hh;
@@ -1489,6 +1553,7 @@ impl World {
         let cell = lod.cell;
         let pond = self.pond.clone();
         let zermatt = self.zermatt.clone();
+        let paris = self.paris.clone();
         let seed = self.seed;
         // Fill only cells beyond the detailed chunk window around the player;
         // loaded detailed columns are picked up on the next full rebuild.
@@ -1545,6 +1610,18 @@ impl World {
                                         Block::Grass as u8
                                     },
                                 )
+                            }
+                        }
+                        None => crate::europe::sample(wx, wz),
+                    }
+                } else if let Some(p) = &paris {
+                    match p.far_info(wx as f32 + 2.0, wz as f32 + 2.0) {
+                        Some(h) => {
+                            let wy = p.wy();
+                            if h <= wy as f32 - 1.0 {
+                                ((wy as i16).saturating_sub(1), true, Block::Water as u8)
+                            } else {
+                                (h.round() as i16, false, Block::Grass as u8)
                             }
                         }
                         None => crate::europe::sample(wx, wz),
