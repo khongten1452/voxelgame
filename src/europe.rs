@@ -151,6 +151,14 @@ pub fn height(x: f32, z: f32) -> f32 {
         let floor = SEA_LEVEL as f32 - 18.0;
         h += (floor - h) * sub;
     }
+    // Beyond the detailed Alpine model the whole-Earth map takes over: its
+    // continents, deserts and coastlines replace the local shape (the Swiss
+    // regions sit at the same geographic spot, so the two line up).
+    let wm_w = smooth(1900.0, 3600.0, dmin);
+    if wm_w > 0.0 {
+        let wm = crate::worldmap::terrain_height(x, z);
+        h += (wm - h) * wm_w;
+    }
     h
 }
 
@@ -168,6 +176,18 @@ pub fn sample(wx: i32, wz: i32) -> (i16, bool, u8) {
 }
 
 pub fn top_block(h: f32, wx: i32, wz: i32) -> Block {
+    // Far from the Swiss Alps the whole-Earth map decides the surface type
+    // (deserts, tundra, distant ranges).
+    let dmin = dist_to_sites(wx as f32, wz as f32);
+    if dmin > 3600.0 {
+        return match crate::worldmap::surface_kind(h, wx as f32, wz as f32) {
+            0 => Block::Sand,
+            1 => Block::Sand,
+            3 => Block::Stone,
+            4 => Block::Snow,
+            _ => Block::Grass,
+        };
+    }
     let n = vnoise(wx as f32 * 0.045, wz as f32 * 0.045, 0x5A0);
     let n2 = vnoise(wx as f32 * 0.014, wz as f32 * 0.014, 0x5A1);
     if h > 224.0 + n * 14.0 + n2 * 12.0 {

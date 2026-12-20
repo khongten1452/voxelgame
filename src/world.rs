@@ -1470,6 +1470,14 @@ impl World {
         self.far_lod.as_ref()
     }
 
+    /// Drop a pending far-LOD build and force a fresh request at the next
+    /// `request_far_lod` (used after teleports, including long world-map jumps).
+    pub fn cancel_far_lod(&mut self) {
+        // Drop any in-flight build; keep the existing LOD visible until the
+        // replacement arrives so long teleports don't flash an empty horizon.
+        self.far_lod_pending = None;
+    }
+
     /// Fresh far-LOD heights around a point shortly after a teleport, so the
     /// minimap and far terrain don't show stale terrain while the new area
     /// loads. Samples only the hand-made scene or the procedural heightmap

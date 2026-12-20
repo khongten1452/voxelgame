@@ -958,7 +958,7 @@ pub fn create_resources(
     });
     // Minimap: a small texture updated from the CPU heightmap and drawn over
     // the frame with the blit pipeline/linear sampler.
-    const MINIMAP_TEX: u32 = 384;
+    const MINIMAP_TEX: u32 = 768;
     let minimap_texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("minimap_texture"),
         size: wgpu::Extent3d { width: MINIMAP_TEX, height: MINIMAP_TEX, depth_or_array_layers: 1 },

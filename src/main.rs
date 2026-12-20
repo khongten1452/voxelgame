@@ -1,6 +1,7 @@
 mod vanilla;
 mod pond;
 mod europe;
+mod worldmap;
 mod zermatt;
 mod world;
 mod mesh;
@@ -241,6 +242,18 @@ struct VoxelApp {
     minimap_span: i32,
     minimap_image: Option<(usize, Vec<u8>)>,
     minimap_dirty: bool,
+    /// Whole-world map overlay (N): shows the complete Earth map; clicking a
+    /// position travels there.
+    worldmap_visible: bool,
+    /// (width, height, RGBA) of the whole-world map.
+    worldmap_image: Option<(usize, usize, Vec<u8>)>,
+    /// Screen rect (x, y, w, h) of the expanded world map, physical pixels.
+    worldmap_screen_rect: (f32, f32, f32, f32),
+    /// What the shared HUD map texture currently holds: 0 none, 1 minimap,
+    /// 2 whole-world map.
+    map_tex_mode: u8,
+    /// True once the HUD has been laid out at least once (map rects valid).
+    hud_laid_out: bool,
     /// Cursor position in physical window pixels (for minimap clicks).
     cursor_px: (f64, f64),
     /// Screen rect (x, y, w, h) of the minimap in physical pixels, set each frame.
@@ -416,6 +429,11 @@ impl VoxelApp {
                 .unwrap_or(512),
             minimap_image: None,
             minimap_dirty: false,
+            worldmap_visible: std::env::var("VOXEL_WORLDMAP").is_ok(),
+            worldmap_image: None,
+            worldmap_screen_rect: (0.0, 0.0, 0.0, 0.0),
+            map_tex_mode: 0,
+            hud_laid_out: false,
             cursor_px: (0.0, 0.0),
             minimap_screen_rect: (0.0, 0.0, 0.0, 0.0),
             map_click_pending: std::env::var("VOXEL_MAPCLICK").ok().and_then(|v| {
@@ -1073,11 +1091,20 @@ fn build_continent_mesh(
         (center[0] - RAD * CELL).div_euclid(CELL) * CELL,
         (center[1] - RAD * CELL).div_euclid(CELL) * CELL,
     ];
-    // Window covered by the detailed far LOD (leave a small margin).
-    let lod_x0 = lod.origin[0] as f32 + 8.0;
-    let lod_z0 = lod.origin[1] as f32 + 8.0;
-    let lod_x1 = lod.origin[0] as f32 + (lod.size as i32 * lod.cell) as f32 - 8.0;
-    let lod_z1 = lod.origin[1] as f32 + (lod.size as i32 * lod.cell) as f32 - 8.0;
+    // Window covered by the detailed far LOD (leave a small margin). Only skip
+    // it when the build centre actually lies inside it; after a long world-map
+    // jump the stale LOD may be elsewhere, so the backdrop must fill the gap.
+    let lx0 = lod.origin[0] as f32 + 8.0;
+    let lz0 = lod.origin[1] as f32 + 8.0;
+    let lx1 = lod.origin[0] as f32 + (lod.size as i32 * lod.cell) as f32 - 8.0;
+    let lz1 = lod.origin[1] as f32 + (lod.size as i32 * lod.cell) as f32 - 8.0;
+    let cf = [center[0] as f32, center[1] as f32];
+    let lod_covers_center = cf[0] > lx0 && cf[0] < lx1 && cf[1] > lz0 && cf[1] < lz1;
+    let (lod_x0, lod_z0, lod_x1, lod_z1) = if lod_covers_center {
+        (lx0, lz0, lx1, lz1)
+    } else {
+        (f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY)
+    };
     let n = (RAD * 2) as usize;
     let mut hs = vec![f32::NAN; (n + 1) * (n + 1)];
     let mut ws = vec![false; (n + 1) * (n + 1)];
@@ -1272,18 +1299,32 @@ fn build_minimap_image(
                     // model so zooming out shows the Alps, plains and sea.
                     let h = europe::height(wx, wz);
                     if h < sea {
-                        (34, 86, 112)
-                    } else if h > 224.0 {
-                        (232, 236, 244)
-                    } else if h > 186.0 {
-                        (150, 148, 138)
-                    } else {
-                        let t = ((h - sea) / 40.0).clamp(0.0, 1.0);
+                        let t = ((-(h - sea)) / 30.0).clamp(0.0, 1.0);
                         (
-                            (78.0 + 24.0 * t) as u8,
-                            (126.0 + 20.0 * t) as u8,
-                            (66.0 + 8.0 * t) as u8,
+                            (26.0 + 36.0 * t) as u8,
+                            (74.0 + 42.0 * t) as u8,
+                            (104.0 + 40.0 * t) as u8,
                         )
+                    } else {
+                        let kind = if wx.abs() > 4000.0 || wz.abs() > 4000.0 {
+                            worldmap::surface_kind(h, wx, wz)
+                        } else {
+                            europe::top_block(h, wx.floor() as i32, wz.floor() as i32) as u8
+                        };
+                        match kind {
+                            0 => (34, 86, 112),
+                            1 => (212, 196, 142),
+                            4 => (236, 240, 248),
+                            3 => (146, 142, 132),
+                            _ => {
+                                let t = ((h - sea) / 40.0).clamp(0.0, 1.0);
+                                (
+                                    (78.0 + 24.0 * t) as u8,
+                                    (126.0 + 20.0 * t) as u8,
+                                    (66.0 + 8.0 * t) as u8,
+                                )
+                            }
+                        }
                     }
                 }
             };
@@ -1295,6 +1336,86 @@ fn build_minimap_image(
         }
     }
     img
+}
+
+/// Build the whole-world map image (equirectangular, 2:1) from the Earth
+/// land/sea mask and terrain model: oceans with depth shading, continents,
+/// deserts, mountain ranges, snow and polar ice. Used by the expanded N map.
+fn build_worldmap_image() -> (usize, usize, Vec<u8>) {
+    let w = 768usize;
+    let h = 384usize;
+    let mut img = vec![0u8; w * h * 4];
+    for py in 0..h {
+        let lat = worldmap::LAT_TOP
+            - (py as f32 + 0.5) / h as f32 * (worldmap::LAT_TOP - worldmap::LAT_BOT);
+        for px in 0..w {
+            let lon = -180.0 + (px as f32 + 0.5) / w as f32 * 360.0;
+            let (wx, wz) = worldmap::geo_to_world(lon, lat);
+            let hh = worldmap::terrain_height(wx, wz);
+            let sea = world::SEA_LEVEL as f32;
+            let (r, g, b) = if hh < sea {
+                let t = ((sea - hh) / 30.0).clamp(0.0, 1.0);
+                (
+                    (40.0 + 18.0 * (1.0 - t)) as u8,
+                    (92.0 + 26.0 * (1.0 - t)) as u8,
+                    (128.0 + 26.0 * (1.0 - t)) as u8,
+                )
+            } else if lat > 70.0 || lat < -61.0 {
+                (232, 238, 246)
+            } else {
+                // Hillshade from the terrain gradient so ranges read clearly.
+                let e = 60.0f32;
+                let hx = worldmap::terrain_height(wx + e, wz) - worldmap::terrain_height(wx - e, wz);
+                let hz = worldmap::terrain_height(wx, wz + e) - worldmap::terrain_height(wx, wz - e);
+                let shade: f32 = (0.5f32 - (hx * 0.6 + hz * 0.4) * 0.045).clamp(0.35, 1.35);
+                let kind = worldmap::surface_kind(hh, wx, wz);
+                let base: (f32, f32, f32) = match kind {
+                    4 => (232.0, 238.0, 246.0),
+                    3 => (150.0, 144.0, 132.0),
+                    1 => (206.0, 184.0, 128.0),
+                    _ => {
+                        // Biome colouring: desert belts in the subtropics,
+                        // temperate forest/meadow in mid-latitudes, taiga and
+                        // tundra toward the poles.
+                        let alat = lat.abs();
+                        let patch = (worldmap::terrain_height(wx * 0.6, wz * 0.6) / 40.0).fract();
+                        let dry = ((alat - 15.0) / 8.0).clamp(0.0, 1.0)
+                            * ((32.0 - alat) / 8.0).clamp(0.0, 1.0)
+                            * (0.75 + 0.25 * (patch.sin().abs()));
+                        let tundra = ((alat - 52.0) / 14.0).clamp(0.0, 1.0);
+                        let green = (
+                            84.0 - 22.0 * tundra,
+                            134.0 - 26.0 * tundra - 14.0 * (1.0 - dry),
+                            68.0 - 10.0 * tundra,
+                        );
+                        let desert = (208.0, 186.0, 132.0);
+                        let taiga = (86.0, 108.0, 78.0);
+                        let mixed = (
+                            green.0 * (1.0 - dry) + desert.0 * dry,
+                            green.1 * (1.0 - dry) + desert.1 * dry,
+                            green.2 * (1.0 - dry) + desert.2 * dry,
+                        );
+                        (
+                            mixed.0 * (1.0 - tundra * 0.3) + taiga.0 * tundra * 0.3,
+                            mixed.1 * (1.0 - tundra * 0.3) + taiga.1 * tundra * 0.3,
+                            mixed.2 * (1.0 - tundra * 0.3) + taiga.2 * tundra * 0.3,
+                        )
+                    }
+                };
+                (
+                    (base.0 * shade).clamp(0.0, 255.0) as u8,
+                    (base.1 * shade).clamp(0.0, 255.0) as u8,
+                    (base.2 * shade).clamp(0.0, 255.0) as u8,
+                )
+            };
+            let i = (px + py * w) * 4;
+            img[i] = r;
+            img[i + 1] = g;
+            img[i + 2] = b;
+            img[i + 3] = 255;
+        }
+    }
+    (w, h, img)
 }
 
 fn build_gpu_mesh(
@@ -1626,15 +1747,12 @@ impl ApplicationHandler for VoxelApp {
             WindowEvent::MouseInput { state, button, .. } => {
                 if state == ElementState::Pressed {
                     if !self.grabbed {
-                        // A click inside the minimap teleports there; any other
-                        // click grabs the cursor for gameplay.
-                        if button == MouseButton::Left {
-                            if let Some(target) =
-                                self.minimap_click_target(self.cursor_px.0, self.cursor_px.1)
-                            {
-                                self.teleport_to(target[0], target[1]);
-                                return;
-                            }
+                        // A click inside the expanded world map or the minimap
+                        // teleports there; any other click grabs the cursor.
+                        if button == MouseButton::Left
+                            && self.map_click(self.cursor_px.0, self.cursor_px.1)
+                        {
+                            return;
                         }
                         self.grabbed = true;
                         if let Some(window) = &self.window {
@@ -1851,6 +1969,14 @@ impl VoxelApp {
                 // Toggle the minimap.
                 self.minimap_visible = !self.minimap_visible;
             }
+            KeyCode::KeyN => {
+                // Toggle the whole-world map overlay.
+                self.worldmap_visible = !self.worldmap_visible;
+                eprintln!(
+                    "[worldmap] {}",
+                    if self.worldmap_visible { "shown" } else { "hidden" }
+                );
+            }
             KeyCode::KeyR => {
                 // Jump to Swiss region #1: Interlaken lake valley.
                 if let Some((c, _)) = self.pond_center {
@@ -1870,8 +1996,8 @@ impl VoxelApp {
                 self.velocity[1] = 0.0;
             }
             KeyCode::Equal | KeyCode::NumpadAdd => {
-                // Zoom the minimap out.
-                self.minimap_span = (self.minimap_span * 2).min(4096);
+                // Zoom the minimap out (up to the whole-world scale).
+                self.minimap_span = (self.minimap_span * 2).min(262144);
             }
             KeyCode::Minus | KeyCode::NumpadSubtract => {
                 // Zoom the minimap in.
@@ -1928,6 +2054,16 @@ impl VoxelApp {
         let want_minimap = self.minimap_visible
             && (lod_updated || self.minimap_image.is_none() || moved)
             && self.far_mesh_time.elapsed().as_secs_f32() > 0.2;
+        // Whole-world map overlay image: built once on first use (so startup is
+        // not slowed down until the map is opened).
+        if self.worldmap_image.is_none() && self.worldmap_visible {
+            let t0 = std::time::Instant::now();
+            self.worldmap_image = Some(build_worldmap_image());
+            eprintln!(
+                "[worldmap] image built in {:.0} ms",
+                t0.elapsed().as_secs_f32() * 1000.0
+            );
+        }
         let rebuild_far = lod_updated || self.far_opaque.is_none();
         // Continental backdrop (very far Alps / plains / coast and sea): build
         // once at startup and refresh only after the player travels far.
@@ -1935,7 +2071,14 @@ impl VoxelApp {
             || self
                 .continent_center
                 .map_or(true, |c| (c[0] - cx).abs() > 1800 || (c[1] - cz).abs() > 1800);
-        if !(want_minimap || rebuild_far || need_continent) {
+        let need_worldmap_upload = self.worldmap_visible
+            && self.worldmap_image.is_some()
+            && self.map_tex_mode != 2;
+        let restore_minimap = !self.worldmap_visible
+            && self.minimap_visible
+            && self.minimap_image.is_some()
+            && self.map_tex_mode != 1;
+        if !(want_minimap || rebuild_far || need_continent || need_worldmap_upload || restore_minimap) {
             return;
         }
         let Some(world) = &self.world else { return };
@@ -1954,8 +2097,37 @@ impl VoxelApp {
             self.far_water = build_gpu_mesh(device, queue, &wa);
             self.far_mesh_time = std::time::Instant::now();
         }
-        if want_minimap {
-            let size = 384usize;
+        // Upload whichever map the HUD currently shows into the shared map
+        // texture: the expanded whole-world map takes priority when open.
+        if self.worldmap_visible {
+            if let Some((ww, wh, wimg)) = &self.worldmap_image {
+                if self.map_tex_mode != 2 {
+                    if let Some(res) = &self.resources {
+                        queue.write_texture(
+                            wgpu::ImageCopyTexture {
+                                texture: &res.minimap_texture,
+                                mip_level: 0,
+                                origin: wgpu::Origin3d::ZERO,
+                                aspect: wgpu::TextureAspect::All,
+                            },
+                            wimg,
+                            wgpu::ImageDataLayout {
+                                offset: 0,
+                                bytes_per_row: Some((*ww * 4) as u32),
+                                rows_per_image: Some(*wh as u32),
+                            },
+                            wgpu::Extent3d {
+                                width: *ww as u32,
+                                height: *wh as u32,
+                                depth_or_array_layers: 1,
+                            },
+                        );
+                    }
+                    self.map_tex_mode = 2;
+                }
+            }
+        } else if want_minimap || restore_minimap {
+            let size = 768usize;
             let center = [cx, cz];
             let img = build_minimap_image(lod, center, self.minimap_span, size);
             if let Some(res) = &self.resources {
@@ -1981,6 +2153,7 @@ impl VoxelApp {
             }
             self.minimap_image = Some((size, img));
             self.minimap_center = center;
+            self.map_tex_mode = 1;
             self.far_mesh_time = std::time::Instant::now();
         }
     }
@@ -2005,6 +2178,43 @@ impl VoxelApp {
         let wx = self.minimap_center[0] as f32 + sx * 0.5 * self.minimap_span as f32;
         let wz = self.minimap_center[1] as f32 + sy * 0.5 * self.minimap_span as f32;
         Some([wx, wz])
+    }
+
+    /// World-space target for a click at physical pixel (px, py) on the
+    /// expanded whole-world map. The map is the full Earth (-180..180 lon,
+    /// 80N..68S lat); any click travels to that latitude/longitude.
+    fn worldmap_click_target(&self, px: f64, py: f64) -> Option<[f32; 2]> {
+        if !self.worldmap_visible {
+            return None;
+        }
+        let (rx, ry, rw, rh) = self.worldmap_screen_rect;
+        if rw <= 1.0 || rh <= 1.0 {
+            return None;
+        }
+        let fx = (px as f32 - rx) / rw;
+        let fy = (py as f32 - ry) / rh;
+        if !(0.0..=1.0).contains(&fx) || !(0.0..=1.0).contains(&fy) {
+            return None;
+        }
+        let lon = -180.0 + fx * 360.0;
+        let lat = worldmap::LAT_TOP - fy * (worldmap::LAT_TOP - worldmap::LAT_BOT);
+        let (wx, wz) = worldmap::geo_to_world(lon, lat);
+        Some([wx, wz])
+    }
+
+    /// Click handling for the maps (used by the real mouse handler and the
+    /// VOXEL_MAPCLICK debug path): the expanded world map takes priority,
+    /// then the minimap. Returns true when a teleport was started.
+    fn map_click(&mut self, px: f64, py: f64) -> bool {
+        if let Some(t) = self.worldmap_click_target(px, py) {
+            self.teleport_to(t[0], t[1]);
+            return true;
+        }
+        if let Some(t) = self.minimap_click_target(px, py) {
+            self.teleport_to(t[0], t[1]);
+            return true;
+        }
+        false
     }
 
     /// Minimap orientation in quarter-turns clockwise. The map is always
@@ -2043,6 +2253,13 @@ impl VoxelApp {
                     y = Some(h + 2.0);
                 }
             }
+            if y.is_none() {
+                // Far beyond the local LOD (world-map jump): sample the
+                // continental/whole-Earth terrain model for a guess; the true
+                // surface is snapped once the chunk streams in.
+                let (hh, ww, _) = europe::sample(ix, iz);
+                y = Some(if ww { hh as f32 + 1.5 } else { hh as f32 + 2.0 });
+            }
         }
         self.camera[0] = ix as f32 + 0.5;
         self.camera[2] = iz as f32 + 0.5;
@@ -2054,10 +2271,17 @@ impl VoxelApp {
         // procedural/pond fill) so the minimap and far terrain don't show stale
         // terrain while the target chunks stream in, and re-centre the map.
         if let Some(w) = self.world.as_mut() {
+            // Drop any in-flight build from the old location; the next
+            // update_far_system requests one for the destination and the old
+            // LOD is patched in place meanwhile.
+            w.cancel_far_lod();
             w.patch_far_lod_fast([ix, iz]);
         }
         self.minimap_center = [ix, iz];
         self.minimap_image = None;
+        if self.map_tex_mode == 1 {
+            self.map_tex_mode = 0;
+        }
         self.far_opaque = None;
         self.far_water = None;
         self.continent_center = None;
@@ -2115,10 +2339,15 @@ impl VoxelApp {
         // Debug: simulate a minimap click once the map rect from a previous
         // frame is known (VOXEL_MAPCLICK="px,py").
         if let Some((px, py)) = self.map_click_pending {
-            if self.minimap_screen_rect.2 > 1.0 {
+            // Wait until the HUD has been laid out at least once, then fire.
+            if self.hud_laid_out {
                 self.map_click_pending = None;
-                if let Some(t) = self.minimap_click_target(px, py) {
-                    self.teleport_to(t[0], t[1]);
+                self.map_click(px, py);
+                // Debug convenience: VOXEL_MAPCLICK_REVEAL=1 closes the
+                // world map right after the scripted click so the shot shows
+                // the destination terrain.
+                if std::env::var("VOXEL_MAPCLICK_REVEAL").is_ok() {
+                    self.worldmap_visible = false;
                 }
             }
         }
@@ -2477,7 +2706,17 @@ impl VoxelApp {
             } else {
                 Vec::new()
             };
-            let minimap_state = if self.minimap_visible && self.minimap_image.is_some() {
+            let minimap_state = if self.worldmap_visible && self.worldmap_image.is_some() {
+                Some(HudMinimap {
+                    image: self.worldmap_image.as_ref().map(|(w, _, v)| (*w, v.as_slice())),
+                    center: self.minimap_center,
+                    span: self.minimap_span,
+                    player: self.camera,
+                    yaw: self.yaw,
+                    rot: self.minimap_rot(),
+                    worldmap: true,
+                })
+            } else if self.minimap_visible && self.minimap_image.is_some() {
                 Some(HudMinimap {
                     image: self.minimap_image.as_ref().map(|(s, v)| (*s, v.as_slice())),
                     center: self.minimap_center,
@@ -2485,6 +2724,7 @@ impl VoxelApp {
                     player: self.camera,
                     yaw: self.yaw,
                     rot: self.minimap_rot(),
+                    worldmap: false,
                 })
             } else {
                 None
@@ -2497,7 +2737,12 @@ impl VoxelApp {
                 &info_lines,
                 minimap_state.as_ref(),
             );
-            self.minimap_screen_rect = map_rect;
+            if minimap_state.as_ref().map_or(false, |m| m.worldmap) {
+                self.worldmap_screen_rect = map_rect;
+            } else {
+                self.minimap_screen_rect = map_rect;
+            }
+            self.hud_laid_out = true;
             let count = instances.len().min(res.hud_instance_capacity as usize) as u32;
             if count > 0 {
                 queue.write_buffer(
@@ -2618,7 +2863,17 @@ impl VoxelApp {
             } else {
                 Vec::new()
             };
-            let minimap_state = if self.minimap_visible && self.minimap_image.is_some() {
+            let minimap_state = if self.worldmap_visible && self.worldmap_image.is_some() {
+                Some(HudMinimap {
+                    image: self.worldmap_image.as_ref().map(|(w, _, v)| (*w, v.as_slice())),
+                    center: self.minimap_center,
+                    span: self.minimap_span,
+                    player: self.camera,
+                    yaw: self.yaw,
+                    rot: self.minimap_rot(),
+                    worldmap: true,
+                })
+            } else if self.minimap_visible && self.minimap_image.is_some() {
                 Some(HudMinimap {
                     image: self.minimap_image.as_ref().map(|(s, v)| (*s, v.as_slice())),
                     center: self.minimap_center,
@@ -2626,6 +2881,7 @@ impl VoxelApp {
                     player: self.camera,
                     yaw: self.yaw,
                     rot: self.minimap_rot(),
+                    worldmap: false,
                 })
             } else {
                 None
@@ -2835,6 +3091,9 @@ pub struct HudMinimap<'a> {
     pub player: [f32; 3],
     pub yaw: f32,
     pub rot: i32,
+    /// True when the expanded whole-world map is open (the shared texture
+    /// holds the Earth map, drawn large and centred instead of the minimap).
+    pub worldmap: bool,
 }
 
 fn build_hud_instances(
@@ -2928,6 +3187,58 @@ fn build_hud_instances(
     // Minimap (top-right): a square panel with the heightmap image, a border,
     // the player's position/direction marker and a compass hint.
     if let Some(mm) = minimap {
+        if width > 0 && height > 0 && mm.worldmap {
+            // Expanded whole-world map: a large 2:1 panel centred on screen
+            // showing the entire Earth map; clicking anywhere travels there.
+            let map_h_px = (height as f32 * 0.86).min(width as f32 * 0.86 / 2.0);
+            let map_w_px = map_h_px * 2.0;
+            let half_x = map_w_px / width as f32;
+            let half_y = map_h_px / height as f32;
+            let cx = 0.0f32;
+            let cy = 0.0f32;
+            let rx = (cx - half_x) * 0.5 * width as f32 + width as f32 * 0.5;
+            let ry = (1.0 - (cy + half_y)) * 0.5 * height as f32;
+            map_rect = (rx, ry, map_w_px, map_h_px);
+            // Dark translucent backdrop frame.
+            let pad_x = 10.0 / width as f32;
+            let pad_y = 10.0 / height as f32;
+            v.push([cx, cy, half_x + pad_x, half_y + pad_y, 0.02, 0.04, 0.08, 0.88, -1.0, 0.0, 0.0, 0.0]);
+            // Border.
+            let bw = 2.5 / width as f32;
+            let bh_x = 2.5 / height as f32;
+            let bcol = [0.92, 0.95, 1.0, 0.95];
+            v.push([cx, cy + half_y + bh_x, half_x + bw, bh_x, bcol[0], bcol[1], bcol[2], bcol[3], -1.0, 0.0, 0.0, 0.0]);
+            v.push([cx, cy - half_y - bh_x, half_x + bw, bh_x, bcol[0], bcol[1], bcol[2], bcol[3], -1.0, 0.0, 0.0, 0.0]);
+            v.push([cx - half_x - bw, cy, bw, half_y + bh_x, bcol[0], bcol[1], bcol[2], bcol[3], -1.0, 0.0, 0.0, 0.0]);
+            v.push([cx + half_x + bw, cy, bw, half_y + bh_x, bcol[0], bcol[1], bcol[2], bcol[3], -1.0, 0.0, 0.0, 0.0]);
+            // Map image (full texture).
+            if mm.image.is_some() {
+                // The Earth image is 2:1 stored in the top half of the square
+                // map texture (the rest is unused), so sample v in 0..0.5.
+                v.push([cx, cy, half_x, half_y, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.5]);
+            }
+            // Player marker at the player's longitude/latitude.
+            let (plon, plat) = worldmap::world_to_geo(mm.player[0], mm.player[2]);
+            let fx = ((plon + 180.0) / 360.0).clamp(0.0, 1.0);
+            let fy = ((worldmap::LAT_TOP - plat) / (worldmap::LAT_TOP - worldmap::LAT_BOT)).clamp(0.0, 1.0);
+            let mx = cx + (fx * 2.0 - 1.0) * half_x;
+            let my = cy + (1.0 - fy * 2.0) * half_y;
+            let angle = std::f32::consts::PI - mm.yaw;
+            let uy = 2.0 / height as f32;
+            let ux = 2.0 / width as f32;
+            v.push([mx, my, 22.0 * uy, 9.0 * uy, 0.04, 0.04, 0.07, 0.95, -2.0, angle, 0.0, 0.0]);
+            v.push([mx, my, 18.0 * uy, 7.0 * uy, 1.0, 0.24, 0.16, 1.0, -2.0, angle, 0.0, 0.0]);
+            v.push([mx, my, 10.0 * uy, 3.5 * uy, 1.0, 0.92, 0.38, 1.0, -2.0, angle, 0.0, 0.0]);
+            v.push([mx, my, 6.0 * ux, 6.0 * uy, 1.0, 1.0, 1.0, 1.0, -1.0, 0.0, 0.0, 0.0]);
+            v.push([mx, my, 4.0 * ux, 4.0 * uy, 0.95, 0.2, 0.15, 1.0, -1.0, 0.0, 0.0, 0.0]);
+            // Compass N at the top edge and the title at the bottom.
+            let npx = 2.0 * (height as f32 / 360.0).clamp(1.0, 4.0) / width as f32;
+            push_hud_text(&mut v, "N", cx - npx * 3.0, cy + half_y - 4.0 * uy, npx, aspect, [1.0, 0.95, 0.4, 0.98]);
+            let label = "EARTH MAP  -  CLICK TO TRAVEL  -  N TO CLOSE";
+            let lw = label.chars().count() as f32 * npx * 6.0;
+            push_hud_text(&mut v, label, cx - lw * 0.5, cy - half_y - npx * 8.0, npx, aspect, [0.95, 0.97, 1.0, 0.95]);
+            return (v, map_rect);
+        }
         if width > 0 && height > 0 {
             let size_px = (height as f32 * 0.36).clamp(140.0, 420.0);
             let half_ndc_x = size_px / width as f32;
