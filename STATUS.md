@@ -686,3 +686,20 @@ Branch: working tree is **uncommitted** in `C:\Users\khong\Documents\Qwen\voxelg
   the water), view_valley_top (full valley layout: irregular lake, river,
   rail loop, station, train, chalets, forest) and VOXEL_WALK (walking
   moves, ~100 fps, 548 chunks). Build OK.
+
+### Swiss valley scene expansion (village, road, funicular, waterfall, island, pier, boat, bridge)
+- `src/pond.rs`: added a paved village street + lakeside promenade with
+  lamp posts, benches and flower beds, a funicular track with station huts
+  climbing the massif, a waterfall cascade on the far face, a stone viaduct
+  where the rail crosses the river (parapet walls, piers), a wooden pier with
+  mooring posts and a moored motor launch, a stone chateau tower with
+  crenellations/flag on a lake islet, full rail track (ballast, sleepers,
+  rails), fence posts/rails along the track, and a longer steam train
+  (locomotive, tender, two glass-windowed coaches). Expanded the village to
+  ~23 houses (lakefront townhouses, mid-hill hamlet, upper terrace, near-shore
+  chalets, outer barns) and ~735 trees (spruce/birch/oak). Snow caps now use
+  a low-frequency noise offset; sand only on the narrow shoreline; the spawn
+  beach is rotated slightly so the pier no longer blocks the view.
+- Constants: CORE 118, BLEND 150, REGION 150; pond view debug camera height
+  150. Build OK; verified spawn (lake, village, chateau, snow peaks) and
+  overview (lake, river, rail loop, station, train, village, forest).

@@ -1250,10 +1250,10 @@ impl Pond {
     }
 
     fn island_pos(&self) -> (f32, f32) {
-        let a = self.ang_far + 2.35;
+        let a = self.ang_far + 1.50;
         (
-            self.center[0] as f32 + a.cos() * 15.0,
-            self.center[1] as f32 + a.sin() * 15.0,
+            self.center[0] as f32 + a.cos() * 18.0,
+            self.center[1] as f32 + a.sin() * 18.0,
         )
     }
 
@@ -1273,8 +1273,8 @@ impl Pond {
                     self.push_block(x, y, z, Block::Cobblestone);
                 }
                 if edge {
-                    for y in g + 1..=g + 10 {
-                        let b = if (y == g + 5 || y == g + 8) && (dx == 0 || dz == 0) && !(dx.abs() == 2 && dz.abs() == 2) {
+                    for y in g + 1..=g + 9 {
+                        let b = if (y == g + 5 || y == g + 7) && (dx == 0 || dz == 0) && !(dx.abs() == 2 && dz.abs() == 2) {
                             Block::Glass
                         } else if (y - g) % 3 == 0 {
                             Block::MossyCobblestone
@@ -1288,7 +1288,7 @@ impl Pond {
         }
         for dx in -1..=1i32 {
             for dz in -1..=1i32 {
-                for y in g + 1..=g + 10 {
+                for y in g + 1..=g + 9 {
                     self.push_block(cx + dx, y, cz + dz, Block::Air);
                 }
             }
@@ -1299,32 +1299,32 @@ impl Pond {
         // Crenellated roof and a brick spire with a flag.
         for dx in -3..=3i32 {
             for dz in -3..=3i32 {
-                self.push_block(cx + dx, g + 11, cz + dz, Block::Bricks);
+                self.push_block(cx + dx, g + 10, cz + dz, Block::StoneBricks);
                 if dx.abs() == 3 || dz.abs() == 3 {
                     if (dx + dz) % 2 == 0 {
-                        self.push_block(cx + dx, g + 12, cz + dz, Block::Bricks);
+                        self.push_block(cx + dx, g + 11, cz + dz, Block::StoneBricks);
                     }
                 }
             }
         }
         for dx in -1..=1i32 {
             for dz in -1..=1i32 {
-                self.push_block(cx + dx, g + 12, cz + dz, Block::Bricks);
+                self.push_block(cx + dx, g + 11, cz + dz, Block::StoneBricks);
                 if dx == 0 && dz == 0 {
-                    for y in g + 13..=g + 19 {
-                        self.push_block(cx, y, cz, Block::Bricks);
+                    for y in g + 12..=g + 15 {
+                        self.push_block(cx, y, cz, Block::StoneBricks);
                     }
                 }
             }
         }
         let px = cx;
         let pz = cz - 2;
-        for y in g + 12..=g + 18 {
+        for y in g + 11..=g + 16 {
             self.push_block(px, y, pz, Block::SpruceWood);
         }
-        for y in (g + 13..=g + 17).rev() {
+        for y in (g + 12..=g + 15).rev() {
             self.push_block(px + 1, y, pz, Block::RedTulip);
-            if y < g + 16 {
+            if y < g + 15 {
                 self.push_block(px + 2, y, pz, Block::RedTulip);
             }
         }
@@ -1503,11 +1503,11 @@ impl Pond {
             let cx = p[0].round() as i32;
             let cz = p[1].round() as i32;
             // Ballast shoulder.
-            for w in -2..=2i32 {
+            for w in -1..=1i32 {
                 let x = cx + (sx * w as f32).round() as i32;
                 let z = cz + (sz * w as f32).round() as i32;
                 self.push_block(x, y, z, Block::Gravel);
-                if w.abs() == 2 {
+                if w.abs() == 1 {
                     self.push_block(x, y - 1, z, Block::Gravel);
                 }
             }
@@ -1666,7 +1666,7 @@ impl Pond {
         use crate::world::CHUNK_SIZE;
         let cs = CHUNK_SIZE as i32;
         let wy = self.wy;
-        let snowline = wy as f32 + 38.0;
+        let snowline = wy as f32 + 42.0;
         for lx in 0..cs {
             for lz in 0..cs {
                 let wx = cx * cs + lx;
@@ -1686,8 +1686,9 @@ impl Pond {
                 let in_lake = h < wy;
                 let in_river = riv_d < 6.0 && h < wy - 1;
                 let water_top = if in_lake { wy } else if in_river { wy - 2 } else { i32::MIN };
-                let snow = (h as f32 + vnoise(wxf * 0.03, wzf * 0.03, 0x5A0) * 18.0) > snowline;
-                let grassy = h >= wy && h < wy + 26 && !in_lake && !in_river;
+                let snow = (h as f32 + vnoise(wxf * 0.018, wzf * 0.018, 0x5A0) * 8.0) > snowline;
+                let lr = lake_r(dz.atan2(dx));
+                let grassy = h >= wy && h < snowline as i32 && !in_lake && !in_river;
                 let on_rail = rail_d < 2.6;
                 let on_path = self.paths.iter().any(|p| dist_polyline(wxf, wzf, &p.xy()).0 < p.width * 0.9);
                 for y in 1..WORLD_HEIGHT as i32 {
@@ -1720,14 +1721,14 @@ impl Pond {
                         } else if snow {
                             Block::Snow
                         } else if !grassy {
-                            if h > wy + 34 { Block::Stone } else { Block::Stone }
-                        } else if h <= wy + 2 {
+                            Block::Stone
+                        } else if h <= wy + 1 && r < lr + 9.0 {
                             Block::Sand
                         } else {
                             Block::Grass
                         }
                     } else if y >= h - 3 {
-                        if snow || h > wy + 34 {
+                        if snow {
                             Block::Stone
                         } else if grassy {
                             Block::Dirt

@@ -1,4 +1,4 @@
-//! Voxel world: terrain generation, chunk streaming, block editing and
+﻿//! Voxel world: terrain generation, chunk streaming, block editing and
 //! raycasting.
 //!
 //! The world is *streamed*: chunks are generated on demand around the player and
@@ -845,6 +845,7 @@ impl World {
         } else {
             dz0.atan2(dx0)
         };
+        let spawn_ang = spawn_ang + 0.14;
         let shore_d = pond.lake_r(spawn_ang) + 1.9;
         let mut best: Option<(i32, f32, i32, i32)> = None; // score, ang, px, pz
         for k in 0..32u32 {
@@ -879,7 +880,7 @@ impl World {
             if gy <= pond.wy {
                 continue;
             }
-            // Want the bank beside/behind to be a low meadow (≈ bank height,
+            // Want the bank beside/behind to be a low meadow (â‰ˆ bank height,
             // not a mountain wall), with the mountain behind the far shore.
             let excess = (avg_h - (pond.wy + 6)).max(0) + (behind_me - (pond.wy + 6)).max(0);
             let ang_delta = (k.min(32 - k) as f32) * (TAU / 32.0);
