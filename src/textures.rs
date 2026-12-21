@@ -14,7 +14,7 @@ pub const PAD: u32 = 8;
 /// Pitch between tile origins (tile size + gutter on both sides).
 pub const PITCH: u32 = TILE + PAD * 2;
 pub const COLS: u32 = 8;
-pub const ROWS: u32 = 8;
+pub const ROWS: u32 = 10;
 pub const ATLAS_W: u32 = PITCH * COLS;
 pub const ATLAS_H: u32 = PITCH * ROWS;
 
@@ -82,6 +82,20 @@ pub const TILE_ANIMAL_SHEEP: u32 = 57;
 pub const TILE_ANIMAL_PIG: u32 = 58;
 pub const TILE_ANIMAL_CHICKEN: u32 = 59;
 pub const TILE_ANIMAL_RABBIT: u32 = 60;
+// Blocks for the imported Medieval City (Stratum dark oak, slate, wool).
+pub const TILE_DARK_OAK_PLANKS: u32 = 61;
+pub const TILE_DARK_OAK_LOG_SIDE: u32 = 62;
+pub const TILE_DARK_OAK_LOG_TOP: u32 = 63;
+pub const TILE_DARK_OAK_LEAVES: u32 = 64;
+pub const TILE_SLATE: u32 = 65;
+pub const TILE_WHITE_WOOL: u32 = 66;
+pub const TILE_RED_WOOL: u32 = 67;
+pub const TILE_BLUE_WOOL: u32 = 68;
+pub const TILE_YELLOW_WOOL: u32 = 69;
+pub const TILE_ORANGE_WOOL: u32 = 70;
+pub const TILE_GREEN_WOOL: u32 = 71;
+pub const TILE_BLACK_WOOL: u32 = 72;
+pub const TILE_LIGHT_GRAY_WOOL: u32 = 73;
 
 // Grass top: the lush green Stratum moss/grass texture (the old
 // grass_block_top.png was an olive tint-mask that rendered as dull brown).
@@ -178,6 +192,34 @@ const TEX_BLUE_ORCHID: &[u8] = include_bytes!("../assets/blocks/blue_orchid.png"
 const TEX_RED_MUSHROOM: &[u8] = include_bytes!("../assets/blocks/red_mushroom.png");
 const TEX_BROWN_MUSHROOM: &[u8] = include_bytes!("../assets/blocks/brown_mushroom.png");
 const TEX_SUGAR_CANE: &[u8] = include_bytes!("../assets/blocks/sugar_cane.png");
+
+// Stratum textures for the imported Medieval City palette.
+const TEX_DARK_OAK_PLANKS: &[u8] = include_bytes!("../assets/blocks/dark_oak_planks.png");
+const TEX_DARK_OAK_PLANKS_N: &[u8] = include_bytes!("../assets/blocks/dark_oak_planks_n.png");
+const TEX_DARK_OAK_LOG_SIDE: &[u8] = include_bytes!("../assets/blocks/dark_oak_log.png");
+const TEX_DARK_OAK_LOG_SIDE_N: &[u8] = include_bytes!("../assets/blocks/dark_oak_log_n.png");
+const TEX_DARK_OAK_LOG_TOP: &[u8] = include_bytes!("../assets/blocks/dark_oak_log_top.png");
+const TEX_DARK_OAK_LOG_TOP_N: &[u8] = include_bytes!("../assets/blocks/dark_oak_log_top_n.png");
+const TEX_DARK_OAK_LEAVES: &[u8] = include_bytes!("../assets/blocks/dark_oak_leaves.png");
+const TEX_DARK_OAK_LEAVES_N: &[u8] = include_bytes!("../assets/blocks/dark_oak_leaves_n.png");
+const TEX_SLATE: &[u8] = include_bytes!("../assets/blocks/slate.png");
+const TEX_SLATE_N: &[u8] = include_bytes!("../assets/blocks/slate_n.png");
+const TEX_WHITE_WOOL: &[u8] = include_bytes!("../assets/blocks/white_wool.png");
+const TEX_WHITE_WOOL_N: &[u8] = include_bytes!("../assets/blocks/white_wool_n.png");
+const TEX_RED_WOOL: &[u8] = include_bytes!("../assets/blocks/red_wool.png");
+const TEX_RED_WOOL_N: &[u8] = include_bytes!("../assets/blocks/red_wool_n.png");
+const TEX_BLUE_WOOL: &[u8] = include_bytes!("../assets/blocks/blue_wool.png");
+const TEX_BLUE_WOOL_N: &[u8] = include_bytes!("../assets/blocks/blue_wool_n.png");
+const TEX_YELLOW_WOOL: &[u8] = include_bytes!("../assets/blocks/yellow_wool.png");
+const TEX_YELLOW_WOOL_N: &[u8] = include_bytes!("../assets/blocks/yellow_wool_n.png");
+const TEX_ORANGE_WOOL: &[u8] = include_bytes!("../assets/blocks/orange_wool.png");
+const TEX_ORANGE_WOOL_N: &[u8] = include_bytes!("../assets/blocks/orange_wool_n.png");
+const TEX_GREEN_WOOL: &[u8] = include_bytes!("../assets/blocks/green_wool.png");
+const TEX_GREEN_WOOL_N: &[u8] = include_bytes!("../assets/blocks/green_wool_n.png");
+const TEX_BLACK_WOOL: &[u8] = include_bytes!("../assets/blocks/black_wool.png");
+const TEX_BLACK_WOOL_N: &[u8] = include_bytes!("../assets/blocks/black_wool_n.png");
+const TEX_LIGHT_GRAY_WOOL: &[u8] = include_bytes!("../assets/blocks/light_gray_wool.png");
+const TEX_LIGHT_GRAY_WOOL_N: &[u8] = include_bytes!("../assets/blocks/light_gray_wool_n.png");
 
 /// Decode a PNG into (width, height, RGBA8 bytes).
 fn decode_png(bytes: &[u8]) -> (u32, u32, Vec<u8>) {
@@ -443,6 +485,26 @@ pub fn build_atlas() -> Vec<u8> {
     blit_png(&mut atlas, TILE_BROWN_MUSHROOM, TEX_BROWN_MUSHROOM);
     blit_png(&mut atlas, TILE_SUGAR_CANE, TEX_SUGAR_CANE);
 
+    // Imported Medieval City palette (Stratum dark oak, slate, wool).
+    let tile_bright = |atlas: &mut [u8], tile: u32, bytes: &[u8], gain: f32| {
+        let (w, h, mut data) = decode_png(bytes);
+        brighten(&mut data, gain, 0.0);
+        blit(atlas, tile, &data, w, h);
+    };
+    tile_bright(&mut atlas, TILE_DARK_OAK_PLANKS, TEX_DARK_OAK_PLANKS, 1.55);
+    tile_bright(&mut atlas, TILE_DARK_OAK_LOG_SIDE, TEX_DARK_OAK_LOG_SIDE, 1.55);
+    blit_png(&mut atlas, TILE_DARK_OAK_LOG_TOP, TEX_DARK_OAK_LOG_TOP);
+    blit_png(&mut atlas, TILE_DARK_OAK_LEAVES, TEX_DARK_OAK_LEAVES);
+    tile_bright(&mut atlas, TILE_SLATE, TEX_SLATE, 1.15);
+    tile_bright(&mut atlas, TILE_WHITE_WOOL, TEX_WHITE_WOOL, 1.0);
+    tile_bright(&mut atlas, TILE_RED_WOOL, TEX_RED_WOOL, 1.12);
+    tile_bright(&mut atlas, TILE_BLUE_WOOL, TEX_BLUE_WOOL, 1.2);
+    tile_bright(&mut atlas, TILE_YELLOW_WOOL, TEX_YELLOW_WOOL, 1.0);
+    tile_bright(&mut atlas, TILE_ORANGE_WOOL, TEX_ORANGE_WOOL, 1.0);
+    tile_bright(&mut atlas, TILE_GREEN_WOOL, TEX_GREEN_WOOL, 1.15);
+    tile_bright(&mut atlas, TILE_BLACK_WOOL, TEX_BLACK_WOOL, 2.0);
+    tile_bright(&mut atlas, TILE_LIGHT_GRAY_WOOL, TEX_LIGHT_GRAY_WOOL, 1.05);
+
     // Procedural animal skins (no entity textures in the Stratum pack).
     for (tile, kind) in [
         (TILE_ANIMAL_COW, AnimalKind::Cow),
@@ -664,6 +726,21 @@ pub fn build_normal_atlas() -> Vec<u8> {
     blit_png(&mut atlas, TILE_HAY_SIDE, TEX_HAY_SIDE_N);
     blit_png(&mut atlas, TILE_HAY_TOP, TEX_HAY_TOP_N);
     blit_png(&mut atlas, TILE_BOOKSHELF, TEX_BOOKSHELF_N);
+
+    // Imported Medieval City normal maps.
+    blit_png(&mut atlas, TILE_DARK_OAK_PLANKS, TEX_DARK_OAK_PLANKS_N);
+    blit_png(&mut atlas, TILE_DARK_OAK_LOG_SIDE, TEX_DARK_OAK_LOG_SIDE_N);
+    blit_png(&mut atlas, TILE_DARK_OAK_LOG_TOP, TEX_DARK_OAK_LOG_TOP_N);
+    blit_png(&mut atlas, TILE_DARK_OAK_LEAVES, TEX_DARK_OAK_LEAVES_N);
+    blit_png(&mut atlas, TILE_SLATE, TEX_SLATE_N);
+    blit_png(&mut atlas, TILE_WHITE_WOOL, TEX_WHITE_WOOL_N);
+    blit_png(&mut atlas, TILE_RED_WOOL, TEX_RED_WOOL_N);
+    blit_png(&mut atlas, TILE_BLUE_WOOL, TEX_BLUE_WOOL_N);
+    blit_png(&mut atlas, TILE_YELLOW_WOOL, TEX_YELLOW_WOOL_N);
+    blit_png(&mut atlas, TILE_ORANGE_WOOL, TEX_ORANGE_WOOL_N);
+    blit_png(&mut atlas, TILE_GREEN_WOOL, TEX_GREEN_WOOL_N);
+    blit_png(&mut atlas, TILE_BLACK_WOOL, TEX_BLACK_WOOL_N);
+    blit_png(&mut atlas, TILE_LIGHT_GRAY_WOOL, TEX_LIGHT_GRAY_WOOL_N);
 
     // Plants are flat cutout billboards — give them a flat (0,0,1) normal so
     // they don't pick up spurious normal-mapped shading. Animal skin tiles

@@ -1,9 +1,10 @@
-mod vanilla;
+﻿mod vanilla;
 mod pond;
 mod europe;
 mod worldmap;
 mod zermatt;
 mod paris;
+mod medieval;
 mod world;
 mod mesh;
 mod renderer;
@@ -175,6 +176,20 @@ fn run_command(app: &mut VoxelApp, raw: &str) -> String {
             app.pitch = 0.16;
             "TELEPORT TO PARIS".to_string()
         }
+        "medieval" | "city" | "med" | "cathedral" => {
+            let m = medieval::SITE_MEDIEVAL;
+            let t = app
+                .world
+                .as_ref()
+                .and_then(|w| w.medieval())
+                .map(|r| r.spawn_target())
+                .unwrap_or([m[0] as f32 - 321.5, m[1] as f32 + 94.5]);
+            app.teleport_to(t[0], t[1]);
+            let (yaw, pitch) = medieval::Medieval::spawn_look();
+            app.yaw = yaw;
+            app.pitch = pitch;
+            "TELEPORT TO MEDIEVAL CITY".to_string()
+        }
         "swiss" | "interlaken" => {
             if let Some((c, _)) = app.pond_center {
                 app.teleport_to(c[0] as f32 + 0.5, c[1] as f32 + 0.5);
@@ -188,7 +203,7 @@ fn run_command(app: &mut VoxelApp, raw: &str) -> String {
             }
             "TELEPORT TO ZERMATT".to_string()
         }
-        "help" | "?" => "COMMANDS: /TIME <0-24|DAY|MORNING|SUNSET|NIGHT>  /WEATHER <CLEAR|CLOUDY|RAIN|STORM|SNOW>  /WATER <TURQUOISE|GREEN>  /FLY <ON|OFF>  /TP <LAT> <LON>  /HOME  /SWISS  /ZERMATT  /PARIS".to_string(),
+        "help" | "?" => "COMMANDS: /TIME <0-24|DAY|MORNING|SUNSET|NIGHT>  /WEATHER <CLEAR|CLOUDY|RAIN|STORM|SNOW>  /WATER <TURQUOISE|GREEN>  /FLY <ON|OFF>  /TP <LAT> <LON>  /HOME  /SWISS  /ZERMATT  /PARIS  /MEDIEVAL".to_string(),
         other => format!("UNKNOWN COMMAND: /{}  (TRY /HELP)", other.to_uppercase()),
     }
 }
@@ -208,7 +223,7 @@ const HOTBAR: [world::Block; 9] = [
 
 /// Additional hotbar pages: number keys pick slots directly on page 0; `Tab`
 /// cycles pages so the extended palette is placeable without 50 keys.
-const HOTBAR_PAGES: [&[world::Block]; 5] = [
+const HOTBAR_PAGES: [&[world::Block]; 6] = [
     &HOTBAR,
     &[
         world::Block::Snow,
@@ -253,6 +268,18 @@ const HOTBAR_PAGES: [&[world::Block]; 5] = [
         world::Block::RedMushroom,
         world::Block::BrownMushroom,
         world::Block::TallGrass,
+    ],
+    // Imported Medieval City palette: dark oak, slate and wool.
+    &[
+        world::Block::DarkOak,
+        world::Block::DarkOakWood,
+        world::Block::DarkOakLeaves,
+        world::Block::Slate,
+        world::Block::WhiteWool,
+        world::Block::RedWool,
+        world::Block::BlueWool,
+        world::Block::YellowWool,
+        world::Block::OrangeWool,
     ],
 ];
 
@@ -573,6 +600,7 @@ impl VoxelApp {
                 ("INT", [crate::europe::SITE_A[0] as i32, crate::europe::SITE_A[1] as i32], [1.0, 0.32, 0.26]),
                 ("ZER", [crate::europe::SITE_B[0] as i32, crate::europe::SITE_B[1] as i32], [1.0, 0.32, 0.26]),
                 ("PAR", crate::europe::SITE_PARIS, [0.35, 0.80, 1.0]),
+                ("MED", crate::medieval::SITE_MEDIEVAL, [0.55, 0.95, 0.45]),
             ],
         }
     }
@@ -1588,7 +1616,7 @@ impl ApplicationHandler for VoxelApp {
             event_loop
                 .create_window(
                     WindowAttributes::default()
-                        .with_title("VoxelGame â€” Rust + Vulkan + SEUS shaders + DLSS")
+                        .with_title("VoxelGame Ã¢â‚¬â€ Rust + Vulkan + SEUS shaders + DLSS")
                         .with_inner_size(winit::dpi::PhysicalSize::new(
                             std::env::var("VOXEL_W").ok().and_then(|s| s.parse().ok()).unwrap_or(1280u32),
                             std::env::var("VOXEL_H").ok().and_then(|s| s.parse().ok()).unwrap_or(720u32),
@@ -1692,6 +1720,23 @@ impl ApplicationHandler for VoxelApp {
                         p.wy,
                         remeshed.len(),
                         p.landmarks.len()
+                    );
+                    for c in remeshed {
+                        self.dirty_chunks.insert(c);
+                    }
+                }
+            }
+            // Region #4: the imported Medieval City (Minecraft save), rebuilt
+            // on a coastal spot of the whole-Earth map.
+            if world.medieval().is_none() {
+                let remeshed = world.design_medieval();
+                if let Some(m) = world.medieval() {
+                    eprintln!(
+                        "[region] Medieval City at ({}, {}), ground level {}, {} chunks reshaped",
+                        m.center[0],
+                        m.center[1],
+                        m.wy(),
+                        remeshed.len()
                     );
                     for c in remeshed {
                         self.dirty_chunks.insert(c);
@@ -2233,6 +2278,21 @@ impl VoxelApp {
                 self.yaw = -2.46;
                 self.pitch = 0.16;
             }
+            KeyCode::KeyB => {
+                // Jump to the imported Medieval City (region #4): stand on the
+                // harbour quay south of the town looking north at the cathedral.
+                let m = medieval::SITE_MEDIEVAL;
+                let t = self
+                    .world
+                    .as_ref()
+                    .and_then(|w| w.medieval())
+                    .map(|r| r.spawn_target())
+                    .unwrap_or([m[0] as f32 - 321.5, m[1] as f32 + 94.5]);
+                self.teleport_to(t[0], t[1]);
+                let (yaw, pitch) = medieval::Medieval::spawn_look();
+                self.yaw = yaw;
+                self.pitch = pitch;
+            }
             KeyCode::Equal | KeyCode::NumpadAdd => {
                 // Zoom the minimap out (up to the whole-world scale).
                 self.minimap_span = (self.minimap_span * 2).min(262144);
@@ -2535,7 +2595,7 @@ impl VoxelApp {
     /// Once the chunk under the player has really loaded after a teleport,
     /// snap the player onto the true surface (the coarse LOD height can differ
     /// from the final chunk terrain by many blocks, which could leave the
-    /// player buried in stone — frozen because every move collides).
+    /// player buried in stone â€” frozen because every move collides).
     fn update_teleport_landing(&mut self) {
         let Some((tx, tz)) = self.teleport_landing else { return };
         // Only apply once the player is still right on the target column.
@@ -3531,7 +3591,7 @@ fn build_hud_instances(
             let label = "EARTH MAP  -  CLICK TO TRAVEL  -  N TO CLOSE";
             let lw = label.chars().count() as f32 * npx * 6.0;
             push_hud_text(&mut v, label, cx - lw * 0.5, cy - half_y - npx * 8.0, npx, aspect, [0.95, 0.97, 1.0, 0.95]);
-            let legend = "RED: INTERLAKEN / ZERMATT   BLUE: PARIS";
+            let legend = "RED: INTERLAKEN / ZERMATT   BLUE: PARIS   GREEN: MEDIEVAL";
             let lpx = npx * 0.72;
             push_hud_text(&mut v, legend, cx - half_x + npx * 5.0, cy + half_y - npx * 4.0, lpx, aspect, [1.0, 0.92, 0.75, 0.98]);
             return (v, map_rect);
@@ -4095,3 +4155,9 @@ fn light_matrix(player: [f32; 3], sun: [f32; 3]) -> [[f32; 4]; 4] {
     }
     out
 }
+
+
+
+
+
+

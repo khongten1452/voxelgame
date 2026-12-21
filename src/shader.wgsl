@@ -508,7 +508,7 @@ fn vs_main(input: VertexInput) -> VertexOutput {
     // 12..15 and 34..50; leaves are 9, 28, 30.
     let bt = input.block_type;
     let is_plant = (bt >= 12.0 && bt <= 15.0) || (bt >= 34.0 && bt <= 50.0);
-    let is_leaves = bt == 9.0 || bt == 28.0 || bt == 30.0;
+    let is_leaves = bt == 9.0 || bt == 28.0 || bt == 30.0 || bt == 52.0;
     if (is_plant || is_leaves) {
         let dist_sq = dot(pos - camera.cam_pos.xyz, pos - camera.cam_pos.xyz);
         if (dist_sq < 9216.0) {
@@ -562,7 +562,7 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let bt = input.block_type;
     let is_plant = (bt >= 12.0 && bt <= 15.0) || (bt >= 34.0 && bt <= 50.0);
     let is_lily = bt == 36.0;
-    let is_leaves = bt == 9.0 || bt == 28.0 || bt == 30.0;
+    let is_leaves = bt == 9.0 || bt == 28.0 || bt == 30.0 || bt == 52.0;
     let cutout_threshold = select(0.1, 0.42, is_plant || is_lily || is_leaves);
     if (tex.a < cutout_threshold) {
         discard;

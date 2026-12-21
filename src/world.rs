@@ -90,6 +90,21 @@ pub enum Block {
     RedMushroom = 48,
     BrownMushroom = 49,
     SugarCane = 50,
+    // Blocks added for the imported Minecraft "Medieval City" region
+    // (harbour town with a Gothic cathedral: timber framing, slate roofs,
+    // sails, banners and market awnings).
+    DarkOak = 51,
+    DarkOakLeaves = 52,
+    DarkOakWood = 53,
+    Slate = 54,
+    WhiteWool = 55,
+    RedWool = 56,
+    BlueWool = 57,
+    YellowWool = 58,
+    OrangeWool = 59,
+    GreenWool = 60,
+    BlackWool = 61,
+    LightGrayWool = 62,
 }
 
 impl Block {
@@ -145,6 +160,18 @@ impl Block {
             48 => Block::RedMushroom,
             49 => Block::BrownMushroom,
             50 => Block::SugarCane,
+            51 => Block::DarkOak,
+            52 => Block::DarkOakLeaves,
+            53 => Block::DarkOakWood,
+            54 => Block::Slate,
+            55 => Block::WhiteWool,
+            56 => Block::RedWool,
+            57 => Block::BlueWool,
+            58 => Block::YellowWool,
+            59 => Block::OrangeWool,
+            60 => Block::GreenWool,
+            61 => Block::BlackWool,
+            62 => Block::LightGrayWool,
             _ => Block::Air,
         }
     }
@@ -180,6 +207,7 @@ impl Block {
                 | Block::RedMushroom
                 | Block::BrownMushroom
                 | Block::SugarCane
+                | Block::DarkOakLeaves
         )
     }
 
@@ -214,6 +242,7 @@ impl Block {
                 | Block::RedMushroom
                 | Block::BrownMushroom
                 | Block::SugarCane
+                | Block::DarkOakLeaves
         )
     }
 
@@ -248,7 +277,10 @@ impl Block {
     pub fn is_leaves(self) -> bool {
         matches!(
             self,
-            Block::Leaves | Block::BirchLeaves | Block::SpruceLeaves
+            Block::Leaves
+                | Block::BirchLeaves
+                | Block::SpruceLeaves
+                | Block::DarkOakLeaves
         )
     }
 
@@ -321,6 +353,18 @@ impl Block {
             Block::RedMushroom => "Red Mushroom",
             Block::BrownMushroom => "Brown Mushroom",
             Block::SugarCane => "Sugar Cane",
+            Block::DarkOak => "Dark Oak Planks",
+            Block::DarkOakLeaves => "Dark Oak Leaves",
+            Block::DarkOakWood => "Dark Oak Log",
+            Block::Slate => "Slate",
+            Block::WhiteWool => "White Wool",
+            Block::RedWool => "Red Wool",
+            Block::BlueWool => "Blue Wool",
+            Block::YellowWool => "Yellow Wool",
+            Block::OrangeWool => "Orange Wool",
+            Block::GreenWool => "Green Wool",
+            Block::BlackWool => "Black Wool",
+            Block::LightGrayWool => "Light Gray Wool",
         }
     }
 }
@@ -367,6 +411,9 @@ pub struct World {
     zermatt: Option<crate::zermatt::Zermatt>,
     /// Hand-built region #3 (Paris), placed at its real spot on the world map.
     paris: Option<crate::paris::Paris>,
+    /// Imported region #4: the "Medieval City" Minecraft save, rebuilt on a
+    /// coastal spot of the whole-Earth map.
+    medieval: Option<crate::medieval::Medieval>,
     /// Chunks already rewritten by the pond scene (so chunks are only ever
     /// rewritten from *natural* data, never twice).
     pond_applied: std::collections::HashSet<(i32, i32)>,
@@ -477,6 +524,7 @@ impl World {
             pond: None,
             zermatt: None,
             paris: None,
+            medieval: None,
             pond_applied: std::collections::HashSet::new(),
             far_lod: None,
             far_lod_pending: None,
@@ -530,6 +578,12 @@ impl World {
                 let wx = cx * CHUNK_SIZE as i32 + lx;
                 let wz = cz * CHUNK_SIZE as i32 + lz;
                 let h = self.height_at(wx, wz);
+                // Inside a hand-built region the height model already has its
+                // own sea floor and shoreline; don't dig it further.
+                let in_region = self
+                    .medieval
+                    .as_ref()
+                    .map_or(false, |m| m.contains(wx, wz));
                 // Carve water beds deeper so oceans have real depth, but keep
                 // the shoreline shallow: only dig out water that is already a
                 // few blocks below sea level, and scale the extra depth with how
@@ -538,7 +592,7 @@ impl World {
                 // Oceans get a deeper seabed well below sea level so the water is
                 // deep enough to read as sea (turquoise shallows fading to deep
                 // blue) instead of a thin sheet over brown ground.
-                let h = if h < SEA_LEVEL {
+                let h = if h < SEA_LEVEL && !in_region {
                     let below = SEA_LEVEL - h;
                     if below <= 2 {
                         h
@@ -603,6 +657,42 @@ impl World {
                 self.pond_applied.insert((cx, cz));
             }
         }
+        // The imported Medieval City, if it reaches this chunk.
+        if let Some(m) = self.medieval.as_ref() {
+            if m.chunk_touched(cx, cz) {
+                if let Some(d) = self.chunks.get_mut(&(cx, cz)) {
+                    m.apply(d, cx, cz);
+                }
+                self.pond_applied.insert((cx, cz));
+            }
+        }
+    }
+
+    /// Design the imported Medieval City region and rewrite any loaded chunks
+    /// it touches.
+    pub fn design_medieval(&mut self) -> Vec<(i32, i32)> {
+        let Some(m) = crate::medieval::Medieval::design([0, 0]) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        let keys: Vec<(i32, i32)> = self.chunks.keys().copied().collect();
+        for (cx, cz) in keys {
+            if m.chunk_touched(cx, cz) {
+                if let Some(d) = self.chunks.get_mut(&(cx, cz)) {
+                    m.apply(d, cx, cz);
+                    out.push((cx, cz));
+                }
+                self.pond_applied.insert((cx, cz));
+            }
+        }
+        let c = m.center;
+        self.medieval = Some(m);
+        eprintln!("[region] Medieval City at ({}, {})", c[0], c[1]);
+        out
+    }
+
+    pub fn medieval(&self) -> Option<&crate::medieval::Medieval> {
+        self.medieval.as_ref()
     }
 
     /// Design the Paris region (fixed at Paris' real spot on the world map)
@@ -842,6 +932,12 @@ impl World {
                 if let Some(p) = &self.paris {
                     if p.chunk_touched(msg.coord.0, msg.coord.1) {
                         p.apply(&mut data, msg.coord.0, msg.coord.1);
+                        self.pond_applied.insert(msg.coord);
+                    }
+                }
+                if let Some(m) = &self.medieval {
+                    if m.chunk_touched(msg.coord.0, msg.coord.1) {
+                        m.apply(&mut data, msg.coord.0, msg.coord.1);
                         self.pond_applied.insert(msg.coord);
                     }
                 }
@@ -1292,6 +1388,7 @@ impl World {
         let pond = self.pond.clone();
         let zermatt = self.zermatt.clone();
         let paris = self.paris.clone();
+        let medieval = self.medieval.clone();
         let seed = self.seed;
         let vanilla = self.vanilla_handle();
         let (tx, rx) = std::sync::mpsc::channel();
@@ -1355,6 +1452,7 @@ impl World {
                 let pond_ref = pond.as_ref();
                 let zermatt_ref = zermatt.as_ref();
                 let paris_ref = paris.as_ref();
+                let medieval_ref = medieval.as_ref();
                 let van_ref = vanilla.as_ref();
                 {
                     let chunk_top = &chunk_top;
@@ -1483,6 +1581,22 @@ impl World {
                                                 continue;
                                             }
                                         }
+                                        if let Some(m) = medieval_ref {
+                                            if m.chunk_touched(wx >> 4, wz >> 4) {
+                                                if let Some(h) = m.far_info(wx as f32 + 2.0, wz as f32 + 2.0) {
+                                                    if m.far_is_water(wx as f32 + 2.0, wz as f32 + 2.0) {
+                                                        hr[cx] = (h.round() as i16).min(SEA_LEVEL as i16 - 2);
+                                                        wr[cx] = true;
+                                                        tr[cx] = Block::Water as u8;
+                                                    } else {
+                                                        hr[cx] = h.round() as i16;
+                                                        wr[cx] = false;
+                                                        tr[cx] = Block::Grass as u8;
+                                                    }
+                                                    continue;
+                                                }
+                                            }
+                                        }
                                         let _ = (seed, van_ref);
                                         let (hh, ww, tt) = crate::europe::sample(wx, wz);
                                         hr[cx] = hh;
@@ -1554,6 +1668,7 @@ impl World {
         let pond = self.pond.clone();
         let zermatt = self.zermatt.clone();
         let paris = self.paris.clone();
+        let medieval = self.medieval.clone();
         let seed = self.seed;
         // Fill only cells beyond the detailed chunk window around the player;
         // loaded detailed columns are picked up on the next full rebuild.
@@ -1570,7 +1685,24 @@ impl World {
                     continue;
                 }
                 let i = cx + cz * n;
-                let (h, w, t) = if let Some(p) = &pond {
+                let med_here = medieval
+                    .as_ref()
+                    .map(|m| m.chunk_touched(wx >> 4, wz >> 4))
+                    .unwrap_or(false);
+                let (h, w, t) = if med_here {
+                    let m = medieval.as_ref().unwrap();
+                    match m.far_info(wx as f32 + 2.0, wz as f32 + 2.0) {
+                        Some(h) => {
+                            let water = m.far_is_water(wx as f32 + 2.0, wz as f32 + 2.0);
+                            if water {
+                                ((h.round() as i16).min(SEA_LEVEL as i16 - 2), true, Block::Water as u8)
+                            } else {
+                                (h.round() as i16, false, Block::Grass as u8)
+                            }
+                        }
+                        None => crate::europe::sample(wx, wz),
+                    }
+                } else if let Some(p) = &pond {
                     match p.far_info(wx as f32 + 2.0, wz as f32 + 2.0) {
                         Some(h) => {
                             let wy = p.wy;

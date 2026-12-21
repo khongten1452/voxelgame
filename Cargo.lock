@@ -2499,6 +2499,7 @@ version = "0.1.0"
 dependencies = [
  "ash",
  "bytemuck",
+ "flate2",
  "libloading 0.8.9",
  "png",
  "pollster",

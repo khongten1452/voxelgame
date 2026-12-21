@@ -107,6 +107,21 @@ fn tile_for(block: u8, up: bool, down: bool) -> u32 {
         x if x == Block::RedMushroom as u8 => textures::TILE_RED_MUSHROOM,
         x if x == Block::BrownMushroom as u8 => textures::TILE_BROWN_MUSHROOM,
         x if x == Block::SugarCane as u8 => textures::TILE_SUGAR_CANE,
+        // Imported Medieval City palette.
+        x if x == Block::DarkOak as u8 => textures::TILE_DARK_OAK_PLANKS,
+        x if x == Block::DarkOakLeaves as u8 => textures::TILE_DARK_OAK_LEAVES,
+        x if x == Block::DarkOakWood as u8 => {
+            if up || down { textures::TILE_DARK_OAK_LOG_TOP } else { textures::TILE_DARK_OAK_LOG_SIDE }
+        }
+        x if x == Block::Slate as u8 => textures::TILE_SLATE,
+        x if x == Block::WhiteWool as u8 => textures::TILE_WHITE_WOOL,
+        x if x == Block::RedWool as u8 => textures::TILE_RED_WOOL,
+        x if x == Block::BlueWool as u8 => textures::TILE_BLUE_WOOL,
+        x if x == Block::YellowWool as u8 => textures::TILE_YELLOW_WOOL,
+        x if x == Block::OrangeWool as u8 => textures::TILE_ORANGE_WOOL,
+        x if x == Block::GreenWool as u8 => textures::TILE_GREEN_WOOL,
+        x if x == Block::BlackWool as u8 => textures::TILE_BLACK_WOOL,
+        x if x == Block::LightGrayWool as u8 => textures::TILE_LIGHT_GRAY_WOOL,
         _ => textures::TILE_STONE,
     }
 }
