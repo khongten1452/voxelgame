@@ -6,9 +6,10 @@
 //! producing new terrain (the old fixed-radius world stopped at the edge).
 
 /// Far LOD terrain: coarse columns covering this many blocks per sample.
-/// Kept loaded out to `FAR_LOD_RADIUS_SAMPLES` around the player so the
-/// horizon shows real (if simplified) terrain instead of ending at the
-/// detailed chunk window. Disable with `VOXEL_NO_FAR=1`.
+/// Only used beyond the detailed voxel view distance (`VIEW_RADIUS_CHUNKS`)
+/// around the player, out to `FAR_LOD_RADIUS_SAMPLES`, so the horizon shows
+/// real (if simplified) terrain instead of ending at the detailed chunk
+/// window. Disable with `VOXEL_NO_FAR=1`.
 pub const FAR_LOD_CELL: i32 = 4;
 pub const FAR_LOD_RADIUS_SAMPLES: i32 = 192;
 pub const FAR_LOD_VIEW_CHUNKS: i32 = 16;
@@ -28,11 +29,15 @@ pub const SEA_LEVEL: i32 = 126;
 /// `SEA_LEVEL` (126). Game y=0 is Vanilla y=-64; Vanilla y=319 is game y=383.
 pub const VANILLA_Y_OFFSET: i32 = -64;
 
-/// How many chunks around the player are kept loaded.
-pub const VIEW_RADIUS_CHUNKS: i32 = 10;
+/// How many chunks around the player are kept loaded with full voxel detail
+/// (12 chunks = 192 blocks in every direction). Beyond this only the coarse
+/// far LOD is drawn, so the detailed area around every built region (the
+/// Medieval City, Paris, the Swiss lake) is far larger than the old 3-4
+/// chunk bubble.
+pub const VIEW_RADIUS_CHUNKS: i32 = 12;
 /// Chunks beyond this radius are unloaded (a little larger than the view radius
 /// so chunks don't thrash at the boundary).
-pub const UNLOAD_RADIUS_CHUNKS: i32 = VIEW_RADIUS_CHUNKS + 3;
+pub const UNLOAD_RADIUS_CHUNKS: i32 = VIEW_RADIUS_CHUNKS + 4;
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 #[repr(u8)]
