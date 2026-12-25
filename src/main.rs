@@ -1817,6 +1817,13 @@ impl ApplicationHandler for VoxelApp {
                 self.pitch = parts[1];
             }
         }
+        // Debug: VOXEL_CHAT="medieval" opens the slash-command bar with this
+        // text typed in (for screenshots of the HUD bar).
+        if let Ok(v) = std::env::var("VOXEL_CHAT") {
+            self.chat_open = true;
+            self.chat_buf = v;
+            eprintln!("[spawn] CHAT override -> {:?}", self.chat_buf);
+        }
         // Debug: VOXEL_CAM="x,y,z,yaw,pitch" places the camera anywhere for
         // screenshots (radians for yaw/pitch).
         if let Ok(v) = std::env::var("VOXEL_CAM") {
@@ -2770,6 +2777,15 @@ impl VoxelApp {
                     pass.set_index_buffer(m.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
                     pass.draw_indexed(0..m.index_count, 0, 0..1);
                 }
+                // Leaves (and plants/glass) live in the transparent/cutout
+                // mesh, not the opaque one: draw them too, or tree canopies
+                // cast no shadow at all and the ground stays bright under
+                // the crown.
+                if let Some(m) = &chunk.transparent {
+                    pass.set_vertex_buffer(0, m.vertex_buffer.slice(..));
+                    pass.set_index_buffer(m.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+                    pass.draw_indexed(0..m.index_count, 0, 0..1);
+                }
             }
             // Far LOD terrain casts shadows too.
             if let Some(m) = &self.far_opaque {
@@ -3283,6 +3299,9 @@ impl VoxelApp {
 
 /// 5x7 bitmap font glyphs for the on-screen HUD report (rows of '#'/'/').
 fn glyph_rows(c: char) -> Option<[&'static str; 7]> {
+    // Lowercase letters reuse the uppercase glyphs (the command bar types
+    // lowercase commands like /medieval, which previously rendered blank).
+    let c = c.to_ascii_uppercase();
     let rows: [&'static str; 7] = match c {
         'A' => [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
         'B' => ["####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."],
@@ -3455,20 +3474,29 @@ fn build_hud_instances(
             let glyph_py = px * aspect;
             let line_h = glyph_py * 10.0;
             let bar_w = 0.72f32;
-            let bar_h = line_h * 0.62;
+            // 7 glyph rows of glyph_py each: the bar exactly fits the text.
+            let bar_h = glyph_py * 7.0;
             let bar_y = -0.62f32;
             if chat_open {
+                // The bar background is one instance (a rect of half-size
+                // bar_w*0.5 x bar_h); the left edge of the rect is at
+                // -bar_w*0.5 in NDC, i.e. x = -bar_w*0.5.
                 v.push([0.0, bar_y, bar_w * 0.5, bar_h, 0.02, 0.03, 0.05, 0.86, -1.0, 0.0, 0.0, 0.0]);
-                v.push([-bar_w * 0.5, bar_y, 0.0025, bar_h, 0.35, 0.85, 1.0, 0.9, -1.0, 0.0, 0.0, 0.0]);
+                // Text: push_hud_text draws downward from `y` (top of glyph 0)
+                // by glyph_py per row. The bar rect is centred at bar_y with
+                // height bar_h == glyph_py * 7, so anchor y at its top edge
+                // (bar_y + bar_h * 0.5) so the 7-row glyph fills it.
                 let left = -bar_w * 0.5 + px * 8.0;
-                let top = bar_y + line_h * 0.28;
+                let top = bar_y + bar_h * 0.5;
                 let text = format!("/{}_", chat_buf);
                 push_hud_text(&mut v, &text, left, top, px, aspect, [1.0, 1.0, 1.0, 0.98]);
             }
             if let Some(msg) = chat_msg {
-                let y = bar_y + bar_h + line_h * 0.95;
+                // Response sits just above the command bar (its top edge is
+                // bar_y + bar_h * 0.5); push_hud_text draws downward from y.
+                let y = bar_y + bar_h * 0.5 + glyph_py * 7.0 + glyph_py * 1.0;
                 let mw = (msg.chars().count() as f32 * px * 6.0 + px * 14.0).min(1.92);
-                v.push([-0.96 + mw * 0.5, y - line_h * 0.26, mw * 0.5, line_h * 0.40, 0.02, 0.03, 0.05, 0.78, -1.0, 0.0, 0.0, 0.0]);
+                v.push([-0.96 + mw * 0.5, y - glyph_py * 3.5, mw * 0.5, glyph_py * 3.5, 0.02, 0.03, 0.05, 0.78, -1.0, 0.0, 0.0, 0.0]);
                 push_hud_text(&mut v, msg, -0.96 + px * 7.0, y, px, aspect, [0.85, 0.96, 1.0, 0.98]);
             }
         }

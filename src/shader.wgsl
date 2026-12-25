@@ -608,7 +608,15 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
 
     let ao = clamp(input.ao, 0.0, 1.0);
     // Approximate sky exposure from AO; open faces get full skylight.
-    let sky_light = clamp(ao * mix(0.70, 1.0, clamp(input.normal.y * 0.5 + 0.5, 0.0, 1.0)), 0.0, 1.0);
+    // Leaves have no AO (their faces are built with ao=1.0); keep their
+    // skylight at full strength so they stay bright in the sun and the
+    // shadow map alone darkens them, instead of the AO pass flattening the
+    // canopy into a uniform grey.
+    let sky_light = select(
+        clamp(ao * mix(0.70, 1.0, clamp(input.normal.y * 0.5 + 0.5, 0.0, 1.0)), 0.0, 1.0),
+        1.0,
+        is_leaves,
+    );
 
     let green_receiver = is_grass_top || is_tall_grass || is_leaves || is_plant || is_lily;
     let grass = is_plant || is_lily;
