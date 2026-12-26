@@ -467,7 +467,13 @@ fn shade_surface(inp: ShadeInput, sun: vec3<f32>) -> vec3<f32> {
         0.065 + 0.095 * low_sun + 0.12 * low_sun_wrap, inp.green_receiver);
     let warm_bounce = bounce_hue * bounce_amount
         * sun_p * sky * weather_light * mix(0.22, 1.0, clear_weather_amt()) * twilight_daylight_amt(sun);
-    let env_lit = sky_pigment * (surface_ambient + warm_bounce) + direct;
+    // Cast shadows must read clearly on the ground: the ambient/sky fill is
+    // strong enough that removing only the direct sun leaves a sunlit meadow
+    // and a meadow under a grass clump / canopy looking almost identical. Dim
+    // the sky fill where the shadow map says the surface is occluded (leaves
+    // keep their own crown-fill model).
+    let shadow_dim = select(1.0, mix(0.50, 1.0, visibility), !inp.leaves);
+    let env_lit = sky_pigment * ((surface_ambient + warm_bounce) * shadow_dim) + direct;
     let diffuse_lit = env_lit + inp.albedo * vec3<f32>(floor_light);
     return max(diffuse_lit, vec3<f32>(0.0));
 }
@@ -556,8 +562,21 @@ struct ShadowOutput {
 
 @vertex
 fn vs_shadow(input: VertexInput) -> ShadowOutput {
+    var p = input.position;
+    let bt = input.block_type;
+    let is_plant = (bt >= 12.0 && bt <= 15.0) || (bt >= 34.0 && bt <= 50.0);
+    if (is_plant) {
+        // A grass clump is a 1-block crossed quad; at the shadow map's texel
+        // size its shadow gets averaged away by PCF and the meadow stays fully
+        // lit. Expand the shadow-only quad around the block's base (shadow map
+        // only — the visible mesh is untouched) so each clump leaves a soft
+        // ~1.6-block patch of shade on the turf.
+        let base = vec3<f32>(floor(p.x) + 0.5, p.y, floor(p.z) + 0.5);
+        let rel = p - base;
+        p = base + vec3<f32>(rel.x * 1.7, rel.y * 1.25, rel.z * 1.7);
+    }
     var out: ShadowOutput;
-    out.pos = camera.light_view_proj * vec4<f32>(input.position, 1.0);
+    out.pos = camera.light_view_proj * vec4<f32>(p, 1.0);
     out.uv = input.uv;
     out.block_type = input.block_type;
     return out;
@@ -573,11 +592,9 @@ fn fs_shadow(input: ShadowOutput) -> @location(0) vec4<f32> {
     // blades), so alpha-testing it in the shadow map throws almost every texel
     // away and the ground under a meadow stays fully lit. A solid crossed quad
     // reads as a soft grass clump shadow, like foliage in Minecraft.
-    if (is_plant) {
-        return vec4<f32>(1.0);
-    }
+    // Leaves still alpha-test on the canopy silhouette.
     let threshold = select(0.1, 0.2, is_leaves);
-    if (textureSample(atlas_tex, atlas_sampler, input.uv).a < threshold) {
+    if (!is_plant && textureSample(atlas_tex, atlas_sampler, input.uv).a < threshold) {
         discard;
     }
     return vec4<f32>(1.0);

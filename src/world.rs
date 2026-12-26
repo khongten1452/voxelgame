@@ -556,7 +556,7 @@ impl World {
                                 .take(8)
                                 .map(|m| (m.1, m.2))
                                 .collect();
-                            let gen_start = std::time::Instant::now();
+                            let gen_start = crate::time::Instant::now();
                             let gens = gen.generate_chunks(&batch, &delivered);
                             if log {
                                 let elapsed_ms = gen_start.elapsed().as_secs_f32() * 1000.0;
@@ -967,16 +967,16 @@ impl World {
     pub fn wait_for_initial_chunks(
         &mut self,
         min_chunks: usize,
-        timeout: std::time::Duration,
+        timeout: crate::time::Duration,
     ) -> Vec<(i32, i32)> {
-        let deadline = std::time::Instant::now() + timeout;
+        let deadline = crate::time::Instant::now() + timeout;
         let mut out = Vec::new();
         loop {
             out.extend(self.poll_worker());
-            if self.chunks.len() >= min_chunks || std::time::Instant::now() >= deadline {
+            if self.chunks.len() >= min_chunks || crate::time::Instant::now() >= deadline {
                 break;
             }
-            std::thread::sleep(std::time::Duration::from_millis(5));
+            std::thread::sleep(crate::time::Duration::from_millis(5));
         }
         out
     }
@@ -1275,10 +1275,14 @@ impl World {
                     }
                     if !missing.is_empty() {
                         missing.sort_unstable();
+                        // Spatially contiguous batch (see the native worker):
+                        // generate_chunks expands the batch bbox for biomes.
+                        let (ax, az) = (missing[0].1, missing[0].2);
                         let batch: Vec<(i32, i32)> = missing
-                            .into_iter()
+                            .iter()
+                            .filter(|m| (m.1 - ax).abs() <= 3 && (m.2 - az).abs() <= 3)
                             .take(8)
-                            .map(|(_, cx, cz)| (cx, cz))
+                            .map(|m| (m.1, m.2))
                             .collect();
                         let gens = gen.generate_chunks(&batch, &worker.sync_delivered);
                         for (coord, data) in gens {
@@ -1506,7 +1510,7 @@ impl World {
         let medieval = self.medieval.clone();
         let seed = self.seed;
         let vanilla = self.vanilla_handle();
-        let t0 = std::time::Instant::now();
+        let t0 = crate::time::Instant::now();
         let origin = want_origin;
         let build = move || -> FarLod {
                 let size = (R * 2) as usize;
@@ -1623,9 +1627,9 @@ impl World {
                         ));
                         r0 = r1;
                     }
-                    std::thread::scope(|scope| {
-                        for (r0, mut hb, mut wb, mut tb) in batches {
-                            scope.spawn(move || {
+                    // Process one batch inline. Native spawns one scoped thread
+                    // per batch; wasm has no threads and runs them sequentially.
+                    let run_batch = |r0: usize, hb: &mut [&mut [i16]], wb: &mut [&mut [bool]], tb: &mut [&mut [u8]]| {
                                 for (ri, ((hr, wr), tr)) in hb
                                     .iter_mut()
                                     .zip(wb.iter_mut())
@@ -1720,9 +1724,18 @@ impl World {
                                         tr[cx] = tt;
                                     }
                                 }
-                            });
+                    };
+                    #[cfg(not(target_arch = "wasm32"))]
+                    std::thread::scope(|scope| {
+                        for (r0, mut hb, mut wb, mut tb) in batches {
+                            let run_batch = &run_batch;
+                            scope.spawn(move || run_batch(r0, &mut hb, &mut wb, &mut tb));
                         }
                     });
+                    #[cfg(target_arch = "wasm32")]
+                    for (r0, mut hb, mut wb, mut tb) in batches {
+                        run_batch(r0, &mut hb, &mut wb, &mut tb);
+                    }
                 }
                 eprintln!(
                     "[farlod] built {}x{} cells in {:.0} ms",

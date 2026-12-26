@@ -17,7 +17,7 @@
         #loading h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: 0.08em; }
         #loading p { margin: 0; font-size: 14px; opacity: 0.75; }
     </style>
-<link rel="modulepreload" href="/voxelgame-0ff12c7a6874e7d2.js" crossorigin="anonymous" integrity="sha384-IqLjEwVCF1149b7Frl/faqfwtwFteEOjVME7biRorDcv14u/xi3xAnDRpVl1Co5n"><link rel="preload" href="/voxelgame-4fc929ddad383560_bg.wasm" crossorigin="anonymous" integrity="sha384-J/iAhdAKS4d+uUxuDGv5Tq3bwRUxU2fMedSonalwfxzXFuVpUU5JxWCPbvo7VlQO" as="fetch" type="application/wasm"></head>
+<link rel="modulepreload" href="/voxelgame-048d2898a475fd95.js" crossorigin="anonymous" integrity="sha384-Kq043Hb0bn1U0xkOUOgEksFXU1IV1eG52wZVmPWs7zSkKmIh0TZ4QITJjsYuRX3G"><link rel="preload" href="/voxelgame-8155b61c3f7a1c89_bg.wasm" crossorigin="anonymous" integrity="sha384-I/vPgBTxEeJZD+4riYF7uT7Qz3f1slut0wcVfjQyKefvm9wi83x0idmdzd2bwfb4" as="fetch" type="application/wasm"></head>
 <body>
     <div id="loading">
         <h1>VoxelGame</h1>
@@ -27,14 +27,14 @@
     <!-- Trunk injects the wasm module here and runs it. -->
     
 <script type="module">
-import init, * as bindings from '/voxelgame-0ff12c7a6874e7d2.js';
+import init, * as bindings from '/voxelgame-048d2898a475fd95.js';
 
 window.wasmBindings = bindings;
 
 let wasm;
 try {
 
-    wasm = await init({ module_or_path: '/voxelgame-4fc929ddad383560_bg.wasm' });
+    wasm = await init({ module_or_path: '/voxelgame-8155b61c3f7a1c89_bg.wasm' });
 } catch (error) {
     dispatchEvent(new CustomEvent("TrunkApplicationStartupFailed", {detail: {error}}));
     throw error;

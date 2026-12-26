@@ -11,6 +11,7 @@ mod renderer;
 mod dlss;
 mod textures;
 mod animals;
+mod time;
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -35,9 +36,11 @@ mod log {
     use std::sync::OnceLock;
     use std::sync::Mutex;
 
+    #[cfg(not(target_arch = "wasm32"))]
     static FILE: OnceLock<Mutex<std::fs::File>> = OnceLock::new();
     static VERBOSE: OnceLock<bool> = OnceLock::new();
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn file() -> &'static Mutex<std::fs::File> {
         FILE.get_or_init(|| {
             let f = std::fs::OpenOptions::new()
@@ -60,16 +63,19 @@ mod log {
     }
 
     pub fn line(msg: &str) {
-        use std::time::{SystemTime, UNIX_EPOCH};
-        let secs = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_secs_f64())
-            .unwrap_or(0.0);
+        // `std::time::SystemTime` panics on wasm32-unknown-unknown; use the
+    // monotonic clock instead (seconds since the first log line).
+    use std::sync::OnceLock;
+    static EPOCH: OnceLock<crate::time::Instant> = OnceLock::new();
+    let secs = EPOCH.get_or_init(crate::time::Instant::now).elapsed().as_secs_f64();
         let line = format!("[{:10.3}] {}\n", secs, msg);
         let _ = std::io::stderr().write_all(line.as_bytes());
+        #[cfg(not(target_arch = "wasm32"))]
         if let Ok(mut f) = file().lock() {
             let _ = f.write_all(line.as_bytes());
         }
+        #[cfg(target_arch = "wasm32")]
+        web_sys::console::info_1(&wasm_bindgen::JsValue::from_str(line.trim_end()));
     }
 }
 
@@ -328,6 +334,10 @@ const HOTBAR_PAGES: [&[world::Block]; 6] = [
 
 struct VoxelApp {
     window: Option<Arc<Window>>,
+    /// wasm only: the GPU init result delivered from the async `spawn_local`
+    /// task (pollster::block_on can't block on wasm: Condvar unsupported).
+    #[cfg(target_arch = "wasm32")]
+    pending_gpu: Option<std::sync::Arc<std::sync::Mutex<Option<PendingGpu>>>>,
     device: Option<wgpu::Device>,
     queue: Option<wgpu::Queue>,
     surface: Option<wgpu::Surface<'static>>,
@@ -345,7 +355,7 @@ struct VoxelApp {
     #[allow(dead_code)]
     dlss: dlss::DlssInstance,
     grabbed: bool,
-    last_frame: std::time::Instant,
+    last_frame: crate::time::Instant,
     frame_count: u64,
     screenshot_path: Option<String>,
     elapsed: f32,
@@ -385,7 +395,7 @@ struct VoxelApp {
     /// Whether the player is in flight mode (double-tap space toggles).
     flying: bool,
     /// Timestamp of the last space press, for double-tap detection.
-    last_space_press: Option<std::time::Instant>,
+    last_space_press: Option<crate::time::Instant>,
     /// Hotbar page (see `HOTBAR_PAGES`).
     hotbar_page: usize,
     /// Ambient wildlife.
@@ -397,7 +407,7 @@ struct VoxelApp {
     animal_index_capacity: usize,
     animal_index_count: u32,
     /// Last time a periodic `[status]` diagnostic line was written.
-    last_status_log: std::time::Instant,
+    last_status_log: crate::time::Instant,
     /// Frames rendered since the last `[status]` line.
     status_frame_count: u32,
     /// Toggle for the on-screen FPS / system-info report (F3).
@@ -428,7 +438,7 @@ struct VoxelApp {
     continent_water: Option<GpuMesh>,
     continent_center: Option<[i32; 2]>,
     /// Last time the far mesh was rebuilt (rate-limits rebuilds).
-    far_mesh_time: std::time::Instant,
+    far_mesh_time: crate::time::Instant,
     /// Minimap: shown/hidden, map center (world block), span, and image data.
     minimap_visible: bool,
     minimap_center: [i32; 2],
@@ -508,6 +518,16 @@ fn current_rss_mb() -> u64 {
     }
 }
 
+#[cfg(target_arch = "wasm32")]
+type PendingGpu = (
+    wgpu::Device,
+    wgpu::Queue,
+    wgpu::Surface<'static>,
+    wgpu::TextureFormat,
+    wgpu::Adapter,
+    wgpu::SurfaceConfiguration,
+);
+
 struct ChunkGpu {
     opaque: Option<GpuMesh>,
     water: Option<GpuMesh>,
@@ -548,6 +568,8 @@ impl VoxelApp {
     fn new() -> Self {
         Self {
             window: None,
+            #[cfg(target_arch = "wasm32")]
+            pending_gpu: None,
             device: None,
             queue: None,
             surface: None,
@@ -563,7 +585,7 @@ impl VoxelApp {
             on_ground: false,
             dlss: dlss::DlssInstance::new(dlss::DlssMode::Quality, 1280, 720),
             grabbed: false,
-            last_frame: std::time::Instant::now(),
+            last_frame: crate::time::Instant::now(),
             frame_count: 0,
             screenshot_path: env_var("VOXEL_SCREENSHOT"),
             elapsed: 0.0,
@@ -596,7 +618,7 @@ impl VoxelApp {
             animal_vertex_capacity: 0,
             animal_index_capacity: 0,
             animal_index_count: 0,
-            last_status_log: std::time::Instant::now(),
+            last_status_log: crate::time::Instant::now(),
             status_frame_count: 0,
             show_hud_info: env_var("VOXEL_HUD")
                 .map(|v| v != "0")
@@ -621,7 +643,7 @@ impl VoxelApp {
             continent_opaque: None,
             continent_water: None,
             continent_center: None,
-            far_mesh_time: std::time::Instant::now() - std::time::Duration::from_secs(10),
+            far_mesh_time: crate::time::Instant::now(),
             minimap_visible: !env_is("VOXEL_NOMAP"),
             minimap_center: [0, 0],
             minimap_span: env_var("VOXEL_MAPSPAN")
@@ -660,7 +682,11 @@ impl VoxelApp {
             .unwrap_or(winit::dpi::PhysicalSize::new(0, 0));
         let chunks = self.world.as_ref().map_or(0, |w| w.chunks.len());
         let mem_mb = current_rss_mb();
-        let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(0);
+        let threads = if cfg!(target_arch = "wasm32") {
+        1
+    } else {
+        std::thread::available_parallelism().map(|n| n.get()).unwrap_or(0)
+    };
         let gpu = if self.gpu_name.is_empty() {
             "UNKNOWN".to_string()
         } else {
@@ -998,7 +1024,7 @@ impl VoxelApp {
         self.last_player_chunk = (pcx, pcz);
         vlog!("[stream] entering chunk ({},{}) from ({},{})", pcx, pcz, prev_chunk.0, prev_chunk.1);
 
-        let t0 = std::time::Instant::now();
+        let t0 = crate::time::Instant::now();
         let generated = world.stream_around(self.camera[0], self.camera[2]);
         let stream_ms = t0.elapsed().as_secs_f32() * 1000.0;
         for c in generated {
@@ -1018,18 +1044,18 @@ impl VoxelApp {
     }
 
     fn remesh_dirty(&mut self) {
-        const REMESH_BUDGET: std::time::Duration = std::time::Duration::from_millis(6);
+        const REMESH_BUDGET: crate::time::Duration = crate::time::Duration::from_millis(6);
         self.remesh_dirty_budgeted(REMESH_BUDGET);
     }
 
     /// Rebuild dirty chunk meshes, stopping once `budget` has elapsed (at least
     /// one chunk is always rebuilt if any are pending). Remaining chunks stay in
     /// `dirty_chunks` for later frames.
-    fn remesh_dirty_budgeted(&mut self, budget: std::time::Duration) {
+    fn remesh_dirty_budgeted(&mut self, budget: crate::time::Duration) {
         if self.dirty_chunks.is_empty() {
             return;
         }
-        let t0 = std::time::Instant::now();
+        let t0 = crate::time::Instant::now();
         let dirty_count = self.dirty_chunks.len();
         let pcx = (self.camera[0] / world::CHUNK_SIZE as f32).floor() as i32;
         let pcz = (self.camera[2] / world::CHUNK_SIZE as f32).floor() as i32;
@@ -1053,7 +1079,7 @@ impl VoxelApp {
                 self.chunk_meshes.remove(&(cx, cz));
                 continue;
             }
-            let t1 = std::time::Instant::now();
+            let t1 = crate::time::Instant::now();
             let chunk_mesh = mesh::build_chunk_mesh(world, cx, cz);
             let opaque = build_gpu_mesh(device, queue, &chunk_mesh.opaque);
             let water = build_gpu_mesh(device, queue, &chunk_mesh.water);
@@ -1663,7 +1689,7 @@ fn build_gpu_mesh(
     })
 }
 
-impl ApplicationHandler for VoxelApp {
+impl VoxelApp {
     fn resumed(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
         let window = Arc::new(
             event_loop
@@ -1678,8 +1704,45 @@ impl ApplicationHandler for VoxelApp {
                 .unwrap(),
         );
 
+        #[cfg(target_arch = "wasm32")]
+        {
+            // pollster::block_on waits on a Condvar, which wasm doesn't have.
+            // Kick off the async adapter/device request and pick the result up
+            // in `about_to_wait` once the future resolves.
+            let slot: std::sync::Arc<std::sync::Mutex<Option<PendingGpu>>> =
+                std::sync::Arc::new(std::sync::Mutex::new(None));
+            let slot2 = std::sync::Arc::clone(&slot);
+            let win = Arc::clone(&window);
+            wasm_bindgen_futures::spawn_local(async move {
+                let gpu = renderer::create_device(&win).await;
+                if let Ok(mut g) = slot2.lock() {
+                    *g = Some(gpu);
+                }
+            });
+            self.pending_gpu = Some(slot);
+            self.window = Some(window);
+            return;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
         let (device, queue, surface, format, adapter, surface_config) =
             pollster::block_on(renderer::create_device(&window));
+        self.finish_gpu_init(&window, device, queue, surface, format, adapter, surface_config);
+        }
+    }
+}
+
+impl VoxelApp {
+    fn finish_gpu_init(
+        &mut self,
+        window: &Arc<Window>,
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+        surface: wgpu::Surface<'static>,
+        format: wgpu::TextureFormat,
+        adapter: wgpu::Adapter,
+        surface_config: wgpu::SurfaceConfiguration,
+    ) {
         // Remember the adapter details for the on-screen system-info report.
         {
             let info = adapter.get_info();
@@ -1700,14 +1763,14 @@ impl ApplicationHandler for VoxelApp {
         // The DLSS feature is created lazily on the first frame that has a real
         // Vulkan command buffer (NGX rejects a null one).
 
-        let startup_t0 = std::time::Instant::now();
+        let startup_t0 = crate::time::Instant::now();
         let mut world = world::World::new();
         // Generate the initial area around the spawn: hand the request to the
         // worldgen worker, then wait until the local chunk window is filled so
         // spawn selection has terrain to inspect.
         world.stream_around(0.0, 0.0);
         let want_initial = ((world.view_radius_chunks * 2 + 1) * (world.view_radius_chunks * 2 + 1)) as usize;
-        let got = world.wait_for_initial_chunks(want_initial, std::time::Duration::from_secs(90));
+        let got = world.wait_for_initial_chunks(want_initial, crate::time::Duration::from_secs(90));
         logline!(
             "[boot] initial worldgen: {} chunks ready in {:.0} ms",
             world.chunks.len(),
@@ -1982,17 +2045,23 @@ impl ApplicationHandler for VoxelApp {
                 self.dirty_chunks.insert(k);
             }
         }
-        let mesh_t0 = std::time::Instant::now();
+        let mesh_t0 = crate::time::Instant::now();
         // Mesh the whole initial window before the first frame is drawn so the
         // player never sees half-built terrain at spawn.
-        self.remesh_dirty_budgeted(std::time::Duration::from_secs(30));
+        self.remesh_dirty_budgeted(crate::time::Duration::from_secs(30));
         logline!(
             "[boot] initial meshing done in {:.0} ms ({} chunks)",
             mesh_t0.elapsed().as_secs_f32() * 1000.0,
             self.chunk_meshes.len()
         );
-        self.last_frame = std::time::Instant::now();
-        self.last_status_log = std::time::Instant::now();
+        self.last_frame = crate::time::Instant::now();
+        self.last_status_log = crate::time::Instant::now();
+    }
+}
+
+impl ApplicationHandler for VoxelApp {
+    fn resumed(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
+        VoxelApp::resumed(self, event_loop);
     }
 
     fn window_event(&mut self, event_loop: &winit::event_loop::ActiveEventLoop, _id: winit::window::WindowId, event: WindowEvent) {
@@ -2098,7 +2167,7 @@ impl ApplicationHandler for VoxelApp {
             WindowEvent::Resized(size) => {
                 if size.width > 0 && size.height > 0 {
                     vlog!("[resize] to {}x{}", size.width, size.height);
-                    let t0 = std::time::Instant::now();
+                    let t0 = crate::time::Instant::now();
                     if let (Some(surface), Some(device), Some(config), Some(queue)) =
                         (&self.surface, &self.device, &mut self.surface_config, &self.queue)
                     {
@@ -2125,7 +2194,7 @@ impl ApplicationHandler for VoxelApp {
                 }
             }
             WindowEvent::RedrawRequested => {
-                let now = std::time::Instant::now();
+                let now = crate::time::Instant::now();
                 let dt = (now - self.last_frame).as_secs_f32().min(0.1);
                 self.last_frame = now;
                 self.elapsed += dt;
@@ -2230,7 +2299,7 @@ impl ApplicationHandler for VoxelApp {
                 if let Some(world) = &self.world {
                     self.herd.update(world, dt, self.camera);
                 }
-                let t0 = std::time::Instant::now();
+                let t0 = crate::time::Instant::now();
                 self.render();
                 if env_is("VOXEL_FPS") {
                     let cpu_ms = t0.elapsed().as_secs_f32() * 1000.0;
@@ -2261,6 +2330,17 @@ impl ApplicationHandler for VoxelApp {
     }
 
     fn about_to_wait(&mut self, _event_loop: &winit::event_loop::ActiveEventLoop) {
+        // wasm: the async GPU init task may have finished; continue the boot.
+        #[cfg(target_arch = "wasm32")]
+        if self.device.is_none() {
+            let ready = self.pending_gpu.as_ref().and_then(|slot| slot.lock().ok().and_then(|mut g| g.take()));
+            if let Some((device, queue, surface, format, adapter, config)) = ready {
+                self.pending_gpu = None;
+                if let Some(window) = self.window.clone() {
+                    self.finish_gpu_init(&window, device, queue, surface, format, adapter, config);
+                }
+            }
+        }
         if let Some(window) = &self.window {
             window.request_redraw();
         }
@@ -2375,7 +2455,7 @@ impl VoxelApp {
             }
             KeyCode::Space => {
                 // Double-tap space toggles flight mode.
-                let now = std::time::Instant::now();
+                let now = crate::time::Instant::now();
                 let double_tap = self
                     .last_space_press
                     .map(|t| now.duration_since(t).as_millis() < 450)
@@ -2419,7 +2499,7 @@ impl VoxelApp {
         // Whole-world map overlay image: built once on first use (so startup is
         // not slowed down until the map is opened).
         if self.worldmap_image.is_none() && self.worldmap_visible {
-            let t0 = std::time::Instant::now();
+            let t0 = crate::time::Instant::now();
             self.worldmap_image = Some(build_worldmap_image());
             eprintln!(
                 "[worldmap] image built in {:.0} ms",
@@ -2457,7 +2537,7 @@ impl VoxelApp {
             let (op, wa) = build_far_mesh(world, lod);
             self.far_opaque = build_gpu_mesh(device, queue, &op);
             self.far_water = build_gpu_mesh(device, queue, &wa);
-            self.far_mesh_time = std::time::Instant::now();
+            self.far_mesh_time = crate::time::Instant::now();
         }
         // Upload whichever map the HUD currently shows into the shared map
         // texture: the expanded whole-world map takes priority when open.
@@ -2516,7 +2596,7 @@ impl VoxelApp {
             self.minimap_image = Some((size, img));
             self.minimap_center = center;
             self.map_tex_mode = 1;
-            self.far_mesh_time = std::time::Instant::now();
+            self.far_mesh_time = crate::time::Instant::now();
         }
     }
     /// World-space target for a click at physical pixel (px, py) on the minimap,
@@ -2649,7 +2729,7 @@ impl VoxelApp {
         self.far_opaque = None;
         self.far_water = None;
         self.continent_center = None;
-        self.far_mesh_time = std::time::Instant::now() - std::time::Duration::from_secs(10);
+        self.far_mesh_time = crate::time::Instant::now();
         // Force the streaming code to notice the jump and load the area.
         self.last_player_chunk = (i32::MIN, i32::MIN);
         self.teleport_landing = Some((ix, iz));
@@ -2713,7 +2793,7 @@ impl VoxelApp {
         let Some(queue) = &self.queue else { return };
         let Some(surface) = &self.surface else { return };
         let Some(res) = &self.resources else { return };
-        let frame_t0 = std::time::Instant::now();
+        let frame_t0 = crate::time::Instant::now();
 
         let size = window.inner_size();
         if size.width == 0 || size.height == 0 {
@@ -2737,7 +2817,7 @@ impl VoxelApp {
         // the fraction (time_of_day - 0.25), not the pre-scaled radians.
         let sun_angle = self.time_of_day - 0.25;
         // Ease the water style blend toward the toggle target so F4 fades.
-        let dt_w = std::time::Instant::now()
+        let dt_w = crate::time::Instant::now()
             .duration_since(self.last_frame)
             .as_secs_f32()
             .clamp(0.0001, 0.1);
@@ -2767,7 +2847,7 @@ impl VoxelApp {
 
         // Rebuild/upload the animal herd mesh before any pass borrows `self`
         // through `res`.
-        let t_herd_mesh = std::time::Instant::now();
+        let t_herd_mesh = crate::time::Instant::now();
         upload_animal_mesh(
             &self.herd,
             &mut self.animal_vertex_buffer,
@@ -4076,6 +4156,12 @@ fn main() {
     // the <link data-trunk rel="rust"> tag in index.html. The event loop
     // runs inside the browser's JS event loop, so main() returns immediately
     // after starting it.
+    // Report Rust panics to the browser console with their message and source
+    // location (the default wasm panic just throws `unreachable`).
+    std::panic::set_hook(Box::new(|info| {
+        let msg = format!("PANIC: {info}");
+        web_sys::console::error_1(&wasm_bindgen::JsValue::from_str(&msg));
+    }));
     wasm_bindgen_futures::spawn_local(async {
         let event_loop = EventLoop::new().unwrap();
         let mut app = VoxelApp::new();

@@ -37,6 +37,8 @@ wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = ["console", "Window", "Location", "HtmlCanvasElement", "Performance", "KeyboardEvent", "MouseEvent", "WheelEvent"] }
 # getrandom 0.2 (pulled by rand 0.8) needs the `js` feature on wasm.
 getrandom = { version = "0.2", features = ["js"] }
+# std::time::{Instant, SystemTime} panic on wasm32-unknown-unknown.
+web-time = "1"
 
 # Patch wgpu-hal to enable the Vulkan device extensions that NVIDIA NGX/DLSS
 # requires (VK_NVX_binary_import, VK_NVX_image_view_handle,
@@ -44,6 +46,9 @@ getrandom = { version = "0.2", features = ["js"] }
 # enables these, so DLSS feature creation fails.
 [patch.crates-io]
 wgpu-hal = { path = "vendor/wgpu-hal" }
+# Vendor wgpu 0.20.1 to drop the removed `maxInterStageShaderComponents` limit
+# from the WebGPU device request (Chrome rejects the request otherwise).
+wgpu = { path = "vendor/wgpu" }
 # wasm32: the real zstd crate builds C code via zstd-sys (needs clang);
 # substitute the identity stub (only soulshale-chunk's cold-chunk Zstd
 # codec uses it, and it falls back to identity on wasm).

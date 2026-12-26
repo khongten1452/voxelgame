@@ -2415,4 +2415,4 @@ warning: unused dependency `rand`
    = note: `cargo::unused_dependencies` is set to `warn` by default
 help: consider removing the dependency on `rand`
 warning: `voxelgame` (manifest) generated 1 warning
-    Finished `release` profile [optimized] target(s) in 5m 16s
+    Finished `release` profile [optimized] target(s) in 5m 03s

@@ -1,7 +1,7 @@
-2026-12-26T08:10:05.570720Z  INFO Starting trunk 0.22.3
-2026-12-26T08:10:05.571658Z  WARN The field `address` in the configuration is deprecated and will be removed in a future version. Migrate to the `addresses` field, which allows adding more than one.
-2026-12-26T08:10:05.575134Z  INFO starting build
-2026-12-26T08:10:05.576569Z  INFO node packages []
+2026-12-26T11:33:26.444831Z  INFO Starting trunk 0.22.3
+2026-12-26T11:33:26.445953Z  WARN The field `address` in the configuration is deprecated and will be removed in a future version. Migrate to the `addresses` field, which allows adding more than one.
+2026-12-26T11:33:26.449673Z  INFO starting build
+2026-12-26T11:33:26.451294Z  INFO node packages []
 warning: trailing semicolon in macro used in expression position
   --> vendor\wgpu-hal\build.rs:2:5
    |
@@ -1544,42 +1544,48 @@ warning: unused import: `World`
 12 | use crate::world::{Block, SEA_LEVEL, World, WORLD_HEIGHT};
    |                                      ^^^^^
 
+warning: unused import: `std::sync::Mutex`
+  --> src\main.rs:37:9
+   |
+37 |     use std::sync::Mutex;
+   |         ^^^^^^^^^^^^^^^^
+
 warning: unreachable expression
-    --> src\renderer.rs:1331:5
+    --> src\renderer.rs:1359:5
      |
-1320 |     return std::ptr::null_mut();
+1348 |     return std::ptr::null_mut();
      |     --------------------------- any code following this expression is unreachable
 ...
-1331 |     std::ptr::null_mut()
+1359 |     std::ptr::null_mut()
      |     ^^^^^^^^^^^^^^^^^^^^ unreachable expression
      |
      = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
 
 warning: unreachable expression
-    --> src\renderer.rs:1348:5
+    --> src\renderer.rs:1376:5
      |
-1337 |     return std::ptr::null_mut();
+1365 |     return std::ptr::null_mut();
      |     --------------------------- any code following this expression is unreachable
 ...
-1348 |     std::ptr::null_mut()
+1376 |     std::ptr::null_mut()
      |     ^^^^^^^^^^^^^^^^^^^^ unreachable expression
 
 warning: unreachable expression
-    --> src\renderer.rs:1407:5
+    --> src\renderer.rs:1435:5
      |
-1361 |         return false; // NGX/Vulkan DLLs don't exist on the web.
+1389 |         return false; // NGX/Vulkan DLLs don't exist on the web.
      |         ------------ any code following this expression is unreachable
 ...
-1407 |     false
+1435 |     false
      |     ^^^^^ unreachable expression
 
 warning: unreachable expression
-    --> src\renderer.rs:1449:5
+    --> src\renderer.rs:1477:5
      |
-1422 |         return false; // NGX/Vulkan DLLs don't exist on the web.
+1450 |         return false; // NGX/Vulkan DLLs don't exist on the web.
      |         ------------ any code following this expression is unreachable
 ...
-1449 |     false
+1477 |     false
      |     ^^^^^ unreachable expression
 
 warning: unreachable expression
@@ -1592,12 +1598,12 @@ warning: unreachable expression
     |     ^^^^ unreachable expression
 
 warning: unreachable expression
-    --> src\main.rs:3825:5
+    --> src\main.rs:3835:5
      |
-3779 |         return false; // NGX/Vulkan DLLs don't exist on the web.
+3789 |         return false; // NGX/Vulkan DLLs don't exist on the web.
      |         ------------ any code following this expression is unreachable
 ...
-3825 |     false
+3835 |     false
      |     ^^^^^ unreachable expression
 
 warning: variable does not need to be mutable
@@ -1619,32 +1625,32 @@ warning: unused variable: `avenues`
     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
 
 warning: unused variable: `seed`
-    --> src\world.rs:1794:13
+    --> src\world.rs:1816:13
      |
-1794 |         let seed = self.seed;
+1816 |         let seed = self.seed;
      |             ^^^^ help: if this is intentional, prefix it with an underscore: `_seed`
 
 warning: unused variable: `line_h`
-    --> src\main.rs:3532:17
+    --> src\main.rs:3542:17
      |
-3532 |             let line_h = glyph_py * 10.0;
+3542 |             let line_h = glyph_py * 10.0;
      |                 ^^^^^^ help: if this is intentional, prefix it with an underscore: `_line_h`
 
 warning: field `minimap_dirty` is never read
-   --> src\main.rs:437:5
+   --> src\main.rs:443:5
     |
-329 | struct VoxelApp {
+335 | struct VoxelApp {
     |        -------- field in this struct
 ...
-437 |     minimap_dirty: bool,
+443 |     minimap_dirty: bool,
     |     ^^^^^^^^^^^^^
     |
     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
 warning: function `minimap_rot` is never used
-    --> src\main.rs:3457:4
+    --> src\main.rs:3467:4
      |
-3457 | fn minimap_rot(x: f32, y: f32, quarter: i32) -> (f32, f32) {
+3467 | fn minimap_rot(x: f32, y: f32, quarter: i32) -> (f32, f32) {
      |    ^^^^^^^^^^^
 
 warning: methods `height_at` and `cache_len` are never used
@@ -1743,18 +1749,18 @@ warning: field `tx` is never read
     |     ^^
 
 warning: method `is_water_at` is never used
-    --> src\world.rs:1458:12
+    --> src\world.rs:1471:12
      |
-1432 | impl FarLod {
+1445 | impl FarLod {
      | ----------- method in this implementation
 ...
-1458 |     pub fn is_water_at(&self, x: i32, z: i32) -> bool {
+1471 |     pub fn is_water_at(&self, x: i32, z: i32) -> bool {
      |            ^^^^^^^^^^^
 
 warning: function `procedural_height` is never used
-    --> src\world.rs:1900:4
+    --> src\world.rs:1922:4
      |
-1900 | fn procedural_height(seed: u64, x: i32, z: i32) -> i32 {
+1922 | fn procedural_height(seed: u64, x: i32, z: i32) -> i32 {
      |    ^^^^^^^^^^^^^^^^^
 
 warning: multiple fields are never read
@@ -1792,27 +1798,27 @@ warning: multiple fields are never read
    |         ^^^^^^^^^^^^^^
 
 warning: function `load_vk_get_instance_proc_addr` is never used
-    --> src\renderer.rs:1317:4
+    --> src\renderer.rs:1345:4
      |
-1317 | fn load_vk_get_instance_proc_addr() -> *mut std::ffi::c_void {
+1345 | fn load_vk_get_instance_proc_addr() -> *mut std::ffi::c_void {
      |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 warning: function `load_vk_get_device_proc_addr` is never used
-    --> src\renderer.rs:1335:4
+    --> src\renderer.rs:1363:4
      |
-1335 | fn load_vk_get_device_proc_addr() -> *mut std::ffi::c_void {
+1363 | fn load_vk_get_device_proc_addr() -> *mut std::ffi::c_void {
      |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 warning: function `orthographic` is never used
-    --> src\renderer.rs:1465:8
+    --> src\renderer.rs:1493:8
      |
-1465 | pub fn orthographic(extent: f32, near: f32, far: f32) -> [[f32; 4]; 4] {
+1493 | pub fn orthographic(extent: f32, near: f32, far: f32) -> [[f32; 4]; 4] {
      |        ^^^^^^^^^^^^
 
 warning: function `mul4` is never used
-    --> src\renderer.rs:1485:8
+    --> src\renderer.rs:1513:8
      |
-1485 | pub fn mul4(a: [[f32; 4]; 4], b: [[f32; 4]; 4]) -> [[f32; 4]; 4] {
+1513 | pub fn mul4(a: [[f32; 4]; 4], b: [[f32; 4]; 4]) -> [[f32; 4]; 4] {
      |        ^^^^
 
 warning: constant `NGX_SUCCESS` is never used
@@ -2002,21 +2008,21 @@ warning: methods `init_vulkan`, `feature_supported`, `scratch_buffer_size`, `cre
     |            ^^^^^^^^
 
 warning: function `build_noise_texture` is never used
-   --> src\textures.rs:879:8
+   --> src\textures.rs:882:8
     |
-879 | pub fn build_noise_texture() -> Vec<u8> {
+882 | pub fn build_noise_texture() -> Vec<u8> {
     |        ^^^^^^^^^^^^^^^^^^^
 
 warning: function `fractal_tileable` is never used
-   --> src\textures.rs:903:4
+   --> src\textures.rs:906:4
     |
-903 | fn fractal_tileable(fx: f64, fy: f64, seed: u64) -> f64 {
+906 | fn fractal_tileable(fx: f64, fy: f64, seed: u64) -> f64 {
     |    ^^^^^^^^^^^^^^^^
 
 warning: function `tileable_value_noise` is never used
-   --> src\textures.rs:922:4
+   --> src\textures.rs:925:4
     |
-922 | fn tileable_value_noise(fx: f64, fy: f64, freq: f64, seed: u64) -> f64 {
+925 | fn tileable_value_noise(fx: f64, fy: f64, freq: f64, seed: u64) -> f64 {
     |    ^^^^^^^^^^^^^^^^^^^^
 
 warning: field `seed` is never read
@@ -2053,11 +2059,7 @@ help: convert the identifier to upper case
 29 + const NVSDK_NGX_FEATURE_SUPER_SAMPLING: i32 = 1;
    |
 
-warning: `voxelgame` (bin "voxelgame") generated 57 warnings (run `cargo fix --bin "voxelgame" -p voxelgame` to apply 8 suggestions)
-    Finished `release` profile [optimized] target(s) in 1m 26s
-2026-12-26T08:12:58.846964Z  INFO downloading wasm-bindgen version="0.2.130"
-2026-12-26T08:13:00.732126Z  INFO installing wasm-bindgen
-2026-12-26T08:13:01.884648Z  INFO downloading wasm-opt version="version_131"
-2026-12-26T08:13:06.234696Z  INFO installing wasm-opt
-2026-12-26T08:13:08.557401Z  INFO applying new distribution
-2026-12-26T08:13:08.561751Z  INFO success
+warning: `voxelgame` (bin "voxelgame") generated 58 warnings (run `cargo fix --bin "voxelgame" -p voxelgame` to apply 9 suggestions)
+    Finished `release` profile [optimized] target(s) in 2m 42s
+2026-12-26T11:39:27.160885Z  INFO applying new distribution
+2026-12-26T11:39:27.167913Z  INFO success
