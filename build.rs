@@ -2,6 +2,12 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn main() {
+    // On wasm32 the native build.rs SPIR-V path is not needed (the renderer
+    // loads the shaders via wgpu's native GLSL frontend, and glslang is a
+    // native binary). Skip it entirely.
+    if std::env::var("TARGET").map(|t| t.contains("wasm32")).unwrap_or(false) {
+        return;
+    }
     // Compile the SEUS-derived GLSL shaders to SPIR-V using glslang.
     // This is the "reuse the shader" path: the same GLSL that ships in the
     // Minecraft shader pack is compiled here into SPIR-V for the Vulkan engine.

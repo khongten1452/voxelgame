@@ -107,7 +107,7 @@ pub async fn create_device(window: &Arc<Window>) -> (wgpu::Device, wgpu::Queue, 
         // compositor was throttling this fast game to half the refresh rate
         // (~31fps). The GPU renders far faster than the display, so uncapped is
         // smooth. VOXEL_VSYNC=1 restores vsync (Fifo).
-        present_mode: if std::env::var("VOXEL_VSYNC").is_ok() {
+        present_mode: if crate::env_is("VOXEL_VSYNC") {
             wgpu::PresentMode::Fifo
         } else {
             wgpu::PresentMode::Immediate

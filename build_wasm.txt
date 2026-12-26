@@ -1,0 +1,4 @@
+2026-12-26T07:42:30.405452Z  INFO Starting trunk 0.22.3
+2026-12-26T07:42:30.406324Z  WARN The field `address` in the configuration is deprecated and will be removed in a future version. Migrate to the `addresses` field, which allows adding more than one.
+2026-12-26T07:42:30.408280Z  INFO starting build
+2026-12-26T07:42:30.410278Z  INFO node packages []

@@ -67,6 +67,7 @@ impl ColdPacking {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 thread_local! {
     static ZSTD_PACK: RefCell<Option<zstd::bulk::Compressor<'static>>> = const { RefCell::new(None) };
     static ZSTD_UNPACK: RefCell<Option<zstd::bulk::Decompressor<'static>>> =
@@ -76,8 +77,11 @@ thread_local! {
 /// Frees this thread's zstd contexts; the next packing or unpacking makes them again. For idle
 /// points, when the server hands memory back.
 pub fn release_thread_contexts() {
-    let _ = ZSTD_PACK.try_with(|context| context.try_borrow_mut().map(|mut c| *c = None));
-    let _ = ZSTD_UNPACK.try_with(|context| context.try_borrow_mut().map(|mut c| *c = None));
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let _ = ZSTD_PACK.try_with(|context| context.try_borrow_mut().map(|mut c| *c = None));
+        let _ = ZSTD_UNPACK.try_with(|context| context.try_borrow_mut().map(|mut c| *c = None));
+    }
 }
 
 #[allow(
@@ -87,6 +91,11 @@ pub fn release_thread_contexts() {
 fn compress(codec: ColdCodec, raw: &[u8]) -> Box<[u8]> {
     match codec {
         ColdCodec::Lz4 => lz4_flex::block::compress(raw).into_boxed_slice(),
+        // On wasm32 there is no zstd (its C build needs clang): fall back to
+        // identity, which `decompress` mirrors. The game never uses Zstd.
+        #[cfg(target_arch = "wasm32")]
+        ColdCodec::Zstd => raw.into(),
+        #[cfg(not(target_arch = "wasm32"))]
         ColdCodec::Zstd => ZSTD_PACK.with_borrow_mut(|context| {
             let context = match context {
                 Some(context) => context,
@@ -110,6 +119,9 @@ fn decompress(packing: &ColdPacking) -> Vec<u8> {
         ColdCodec::Lz4 => {
             lz4_flex::block::decompress(&packing.bytes, len).expect("lz4 data of a cold chunk")
         }
+        #[cfg(target_arch = "wasm32")]
+        ColdCodec::Zstd => packing.bytes.to_vec(),
+        #[cfg(not(target_arch = "wasm32"))]
         ColdCodec::Zstd => ZSTD_UNPACK.with_borrow_mut(|context| {
             let context = match context {
                 Some(context) => context,

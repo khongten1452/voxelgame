@@ -33,8 +33,7 @@ const NVSDK_NGX_Feature_SuperSampling: i32 = 1;
 /// an older value returns FAIL_OutOfDate. Overridable via DLSS_NGX_VERSION for
 /// testing against different NGX cores.
 fn ngx_version() -> u64 {
-    std::env::var("DLSS_NGX_VERSION")
-        .ok()
+    crate::world::env_var("DLSS_NGX_VERSION")
         .and_then(|s| u64::from_str_radix(s.trim_start_matches("0x"), 16).ok())
         .unwrap_or(0x0000015)
 }
@@ -384,7 +383,7 @@ unsafe impl Sync for NgxRuntime {}
 fn ngx_dll_candidates() -> Vec<PathBuf> {
     let mut v = Vec::new();
     // Explicit override.
-    if let Ok(p) = std::env::var("DLSS_NGX_DLL") {
+    if let Some(p) = crate::world::env_var("DLSS_NGX_DLL") {
         v.push(PathBuf::from(p));
     }
     // Prefer the copy next to the executable: the NGX core needs to find the
@@ -540,12 +539,15 @@ fn runtime() -> &'static Option<NgxRuntime> {
 
 /// Whether a DLSS-capable NGX runtime was found and loaded.
 pub fn runtime_loaded() -> bool {
+    if cfg!(target_arch = "wasm32") {
+        return false; // NGX DLLs don't exist on the web.
+    }
     runtime().is_some()
 }
 
 /// Path where the NGX runtime is expected (for diagnostics).
 pub fn sdk_path() -> PathBuf {
-    std::env::var("DLSS_NGX_DLL")
+    crate::world::env_var("DLSS_NGX_DLL")
         .map(PathBuf::from)
         .unwrap_or_else(|_| {
             PathBuf::from(

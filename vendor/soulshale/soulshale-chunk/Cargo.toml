@@ -14,6 +14,13 @@ publish = false
 soulshale-base.workspace = true
 soulshale-data.workspace = true
 lz4_flex.workspace = true
+# wasm32 has no clang for zstd-sys's C build: the `wasm` feature makes the
+# zstd crate resolve to the pure-Rust backend (zstd-safe's `wasm` pulls no
+# C code). The `Zstd` codec itself is never used on wasm (identity fallback
+# in cold.rs).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+zstd = { version = "0.13", default-features = false, features = ["wasm"] }
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 zstd.workspace = true
 
 [lints]

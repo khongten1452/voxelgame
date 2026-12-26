@@ -12,6 +12,9 @@ publish = false
 
 [dependencies]
 # Gzip of structure template files (`data/<ns>/structure/**.nbt`).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+libdeflater = { version = "1.26", features = ["freestanding"] }
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 libdeflater.workspace = true
 # The terrain self-check reports differences (`SOULSHALE_VERIFY_TERRAIN`).
 log.workspace = true

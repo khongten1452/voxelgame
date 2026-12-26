@@ -16,7 +16,14 @@ categories = ["os", "game-development"]
 getrandom.workspace = true
 log.workspace = true
 # The socket types (`net`); on WASI the ones over the host's sockets (`--cfg tokio_unstable`).
+# wasm32-unknown-unknown (the browser build) has no sockets: skip the `net`
+# feature there so mio (which needs WASI/Emscripten) is not compiled.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tokio = { workspace = true, features = ["net"] }
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# No `workspace = true` here: it would inherit rt-multi-thread, which tokio
+# rejects on wasm.
+tokio = { version = "1", default-features = false, features = ["io-util", "time", "sync", "macros", "rt"] }
 
 [target.'cfg(unix)'.dependencies]
 # Thread priority, memory advice, the fatal signal handlers (`fault`).

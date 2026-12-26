@@ -41,6 +41,32 @@ pub fn unload_radius(view_radius: i32) -> i32 {
     view_radius + 4
 }
 
+/// Read an env var, or a URL query parameter on wasm32 (the browser has no
+/// process environment). On wasm32, `VOXEL_X=1` maps to `?VOXEL_X=1`.
+pub fn env_var(name: &str) -> Option<String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let window = web_sys::window()?;
+        let location = window.location();
+        let search = location.search().ok()?;
+        if let Some(idx) = search.find(name) {
+            let rest = &search[idx + name.len()..];
+            if rest.starts_with('=') {
+                let end = rest.find(['&', '#']).unwrap_or(rest.len());
+                let v = &rest[1..end];
+                if !v.is_empty() {
+                    return Some(v.to_string());
+                }
+            }
+        }
+        None
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        std::env::var(name).ok()
+    }
+}
+
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 #[repr(u8)]
 pub enum Block {
@@ -394,10 +420,19 @@ pub struct GenJob {
 
 /// Handle to the background worldgen worker. Generation runs on its own
 /// thread so the render loop never stalls while huge Vanilla chunks are
-/// generated and decorated.
+/// generated and decorated. On wasm32 there are no threads, so the worker
+/// runs synchronously: `tx` is ignored and `rx` drains a queue filled by
+/// `run_sync` (see below).
 struct GenWorker {
     tx: std::sync::mpsc::Sender<GenJob>,
     rx: std::sync::mpsc::Receiver<GenMsg>,
+    /// wasm32-only synchronous generator + delivered set + msg queue.
+    #[cfg(target_arch = "wasm32")]
+    sync_gen: Option<crate::vanilla::VanillaWorld>,
+    #[cfg(target_arch = "wasm32")]
+    sync_delivered: std::collections::HashSet<(i32, i32)>,
+    #[cfg(target_arch = "wasm32")]
+    sync_tx: std::sync::mpsc::Sender<GenMsg>,
 }
 
 pub struct World {
@@ -446,8 +481,23 @@ impl World {
         // Keep a shared handle for far-LOD height queries while the worker owns
         // the generating instance.
         let vanilla_gen = vanilla.as_ref().map(|v| std::sync::Arc::new(v.handle()));
+        #[cfg(target_arch = "wasm32")]
+        let worker = if let Some(gen) = vanilla {
+            let (tx_job, _rx_job) = std::sync::mpsc::channel::<GenJob>();
+            let (sync_tx, rx_msg) = std::sync::mpsc::channel::<GenMsg>();
+            Some(GenWorker {
+                tx: tx_job,
+                rx: rx_msg,
+                sync_gen: Some(gen),
+                sync_delivered: std::collections::HashSet::new(),
+                sync_tx,
+            })
+        } else {
+            None
+        };
+        #[cfg(not(target_arch = "wasm32"))]
         let worker = if let Some(mut gen) = vanilla {
-            let log = std::env::var("VOXEL_LOG").is_ok();
+            let log = env_var("VOXEL_LOG").is_some();
             let (tx_job, rx_job) = std::sync::mpsc::channel::<GenJob>();
             let (tx_msg, rx_msg) = std::sync::mpsc::channel::<GenMsg>();
             std::thread::Builder::new()
@@ -527,6 +577,8 @@ impl World {
         } else {
             None
         };
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = &worker;
         Self {
             chunks: std::collections::HashMap::new(),
             seed,
@@ -540,8 +592,7 @@ impl World {
             pond_applied: std::collections::HashSet::new(),
             far_lod: None,
             far_lod_pending: None,
-            view_radius_chunks: std::env::var("VOXEL_VIEW_RADIUS")
-                .ok()
+            view_radius_chunks: env_var("VOXEL_VIEW_RADIUS")
                 .and_then(|v| v.parse::<i32>().ok())
                 .map(|r| r.clamp(2, 32))
                 .unwrap_or(DEFAULT_VIEW_RADIUS_CHUNKS),
@@ -1193,6 +1244,42 @@ impl World {
         if self.vanilla_enabled {
             // Tell the background worldgen worker where the player is; it
             // streams needed chunks back nearest-first (never blocking here).
+            // On wasm32 the worker runs synchronously instead.
+            #[cfg(target_arch = "wasm32")]
+            if let Some(worker) = &mut self.worker {
+                // Generate a batch of nearest missing chunks inline, then
+                // drain them through the same poll path.
+                let center = (pcx, pcz);
+                if let Some(gen) = &mut worker.sync_gen {
+                    let keep = unload_radius(radius);
+                    worker.sync_delivered.retain(|&(cx, cz)| {
+                        (cx - center.0).abs() <= keep && (cz - center.1).abs() <= keep
+                    });
+                    let mut missing: Vec<(i32, i32, i32)> = Vec::new();
+                    for cx in (center.0 - radius)..=(center.0 + radius) {
+                        for cz in (center.1 - radius)..=(center.1 + radius) {
+                            if !worker.sync_delivered.contains(&(cx, cz)) {
+                                let d = (cx - center.0).pow(2) + (cz - center.1).pow(2);
+                                missing.push((d, cx, cz));
+                            }
+                        }
+                    }
+                    if !missing.is_empty() {
+                        missing.sort_unstable();
+                        let batch: Vec<(i32, i32)> = missing
+                            .into_iter()
+                            .take(8)
+                            .map(|(_, cx, cz)| (cx, cz))
+                            .collect();
+                        let gens = gen.generate_chunks(&batch, &worker.sync_delivered);
+                        for (coord, data) in gens {
+                            worker.sync_delivered.insert(coord);
+                            let _ = worker.sync_tx.send(GenMsg { coord, data });
+                        }
+                    }
+                }
+            }
+            #[cfg(not(target_arch = "wasm32"))]
             if let Some(worker) = &self.worker {
                 let _ = worker.tx.send(GenJob {
                     center: (pcx, pcz),
@@ -1379,7 +1466,7 @@ impl World {
     /// result arrives via `poll_far_lod`. Uses the loaded chunks where they
     /// exist and the terrain generator (or procedural heightmap) elsewhere.
     pub fn request_far_lod(&mut self, center: [i32; 2]) {
-        if std::env::var("VOXEL_NO_FAR").is_ok() {
+        if env_var("VOXEL_NO_FAR").is_some() {
             return;
         }
         const R: i32 = FAR_LOD_RADIUS_SAMPLES;
@@ -1410,12 +1497,9 @@ impl World {
         let medieval = self.medieval.clone();
         let seed = self.seed;
         let vanilla = self.vanilla_handle();
-        let (tx, rx) = std::sync::mpsc::channel();
         let t0 = std::time::Instant::now();
         let origin = want_origin;
-        let _ = std::thread::Builder::new()
-            .name("farlod".into())
-            .spawn(move || {
+        let build = move || -> FarLod {
                 let size = (R * 2) as usize;
                 let mut heights = vec![i16::MIN; size * size];
                 let mut water = vec![false; size * size];
@@ -1463,10 +1547,14 @@ impl World {
                 }
                 // Parallelise the height sampling across cores: sampling the
                 // generator's density column is expensive (~0.2 ms each).
-                let nthreads = std::thread::available_parallelism()
-                    .map(|n| n.get())
-                    .unwrap_or(4)
-                    .clamp(1, 16);
+                let nthreads = if cfg!(target_arch = "wasm32") {
+                    1
+                } else {
+                    std::thread::available_parallelism()
+                        .map(|n| n.get())
+                        .unwrap_or(4)
+                        .clamp(1, 16)
+                };
                 let rows_per = (size + nthreads - 1) / nthreads;
                 let pond_ref = pond.as_ref();
                 let zermatt_ref = zermatt.as_ref();
@@ -1627,22 +1715,37 @@ impl World {
                         }
                     });
                 }
-                let _ = tx.send(FarLod {
-                    origin,
-                    size,
-                    cell: FAR_LOD_CELL,
-                    heights,
-                    water,
-                    top,
-                });
                 eprintln!(
                     "[farlod] built {}x{} cells in {:.0} ms",
                     size,
                     size,
                     t0.elapsed().as_secs_f32() * 1000.0
                 );
-            });
-        self.far_lod_pending = Some(rx);
+                FarLod {
+                    origin,
+                    size,
+                    cell: FAR_LOD_CELL,
+                    heights,
+                    water,
+                    top,
+                }
+            };
+        #[cfg(target_arch = "wasm32")]
+        {
+            // No threads on wasm: build synchronously and deliver directly.
+            self.far_lod = Some(build());
+            return;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let _ = std::thread::Builder::new()
+                .name("farlod".into())
+                .spawn(move || {
+                    let _ = tx.send(build());
+                });
+            self.far_lod_pending = Some(rx);
+        }
     }
 
     /// Collect a finished far-LOD build. Returns true when a new far LOD became

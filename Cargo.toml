@@ -7,12 +7,21 @@ edition = "2021"
 winit = "0.30"
 pollster = "0.3"
 wgpu = { version = "0.20", features = ["vulkan-portability", "spirv", "glsl", "webgl"] }
-rand = "0.8"
+rand = { version = "0.8", features = ["std"] }
 bytemuck = { version = "1", features = ["derive"] }
 png = "0.17"
+serde_json = "1.0.157"
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 libloading = "0.8"
 ash = "0.37"
-serde_json = "1.0.157"
+# Web target: wasm-bindgen/wasm-bindgen-futures drive the winit event loop
+# and the pollster Future<Output=()> block_on. Only used on wasm32.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["console", "Window", "Location", "HtmlCanvasElement", "Performance", "KeyboardEvent", "MouseEvent", "WheelEvent"] }
+# getrandom 0.2 (pulled by rand 0.8) needs the `js` feature on wasm.
+getrandom = { version = "0.2", features = ["js"] }
 # zlib decoding for the imported Minecraft "Medieval City" region asset.
 flate2 = "1.1"
 
@@ -30,6 +39,10 @@ soulshale-worldgen = { path = "vendor/soulshale/soulshale-worldgen" }
 # enables these, so DLSS feature creation fails.
 [patch.crates-io]
 wgpu-hal = { path = "vendor/wgpu-hal" }
+# wasm32: the real zstd crate builds C code via zstd-sys (needs clang);
+# substitute the identity stub (only soulshale-chunk's cold-chunk Zstd
+# codec uses it, and it falls back to identity on wasm).
+zstd = { path = "vendor/zstd-stub" }
 
 [profile.release]
 opt-level = 3

@@ -15,6 +15,18 @@ mod animals;
 use std::collections::HashSet;
 use std::sync::Arc;
 
+/// Read a `VOXEL_*` setting: a process env var natively, or a URL query
+/// parameter on wasm32 (`?VOXEL_CAM=...&VOXEL_HUD=0`). Delegates to
+/// `world::env_var` (defined after the modules below).
+fn env_var(name: &str) -> Option<String> {
+    world::env_var(name)
+}
+
+/// True when `VOXEL_X` is set (to any value).
+fn env_is(name: &str) -> bool {
+    env_var(name).is_some()
+}
+
 /// Simple timestamped logger. Writes to stderr and appends to `voxelgame.log`
 /// in the working directory so a hang can be diagnosed after the fact.
 /// Set `VOXEL_LOG=1` to enable verbose per-chunk timing messages.
@@ -44,7 +56,7 @@ mod log {
     }
 
     pub fn verbose() -> bool {
-        *VERBOSE.get_or_init(|| std::env::var("VOXEL_LOG").is_ok())
+        *VERBOSE.get_or_init(|| crate::env_is("VOXEL_LOG"))
     }
 
     pub fn line(msg: &str) {
@@ -553,7 +565,7 @@ impl VoxelApp {
             grabbed: false,
             last_frame: std::time::Instant::now(),
             frame_count: 0,
-            screenshot_path: std::env::var("VOXEL_SCREENSHOT").ok(),
+            screenshot_path: env_var("VOXEL_SCREENSHOT"),
             elapsed: 0.0,
             hotbar_index: 0,
             // Clear midday so the alpine lake reads like the Swiss reference
@@ -586,15 +598,15 @@ impl VoxelApp {
             animal_index_count: 0,
             last_status_log: std::time::Instant::now(),
             status_frame_count: 0,
-            show_hud_info: std::env::var("VOXEL_HUD")
+            show_hud_info: env_var("VOXEL_HUD")
                 .map(|v| v != "0")
                 .unwrap_or(true),
             // Default to the turquoise glacial-lake look of the Swiss reference;
             // F4 toggles to dark forest-green and VOXEL_WATER=0 forces that.
-            water_style: std::env::var("VOXEL_WATER")
+            water_style: env_var("VOXEL_WATER")
                 .map(|v| if v == "0" { 0.0 } else { 1.0 })
                 .unwrap_or(1.0),
-            water_style_target: std::env::var("VOXEL_WATER")
+            water_style_target: env_var("VOXEL_WATER")
                 .map(|v| if v == "0" { 0.0 } else { 1.0 })
                 .unwrap_or(1.0),
             hud_info_lines: Vec::new(),
@@ -610,23 +622,22 @@ impl VoxelApp {
             continent_water: None,
             continent_center: None,
             far_mesh_time: std::time::Instant::now() - std::time::Duration::from_secs(10),
-            minimap_visible: std::env::var("VOXEL_NOMAP").is_err(),
+            minimap_visible: !env_is("VOXEL_NOMAP"),
             minimap_center: [0, 0],
-            minimap_span: std::env::var("VOXEL_MAPSPAN")
-                .ok()
+            minimap_span: env_var("VOXEL_MAPSPAN")
                 .and_then(|v| v.trim().parse().ok())
                 .map(|v: i32| v.clamp(256, 16384))
                 .unwrap_or(512),
             minimap_image: None,
             minimap_dirty: false,
-            worldmap_visible: std::env::var("VOXEL_WORLDMAP").is_ok(),
+            worldmap_visible: env_is("VOXEL_WORLDMAP"),
             worldmap_image: None,
             worldmap_screen_rect: (0.0, 0.0, 0.0, 0.0),
             map_tex_mode: 0,
             hud_laid_out: false,
             cursor_px: (0.0, 0.0),
             minimap_screen_rect: (0.0, 0.0, 0.0, 0.0),
-            map_click_pending: std::env::var("VOXEL_MAPCLICK").ok().and_then(|v| {
+            map_click_pending: env_var("VOXEL_MAPCLICK").and_then(|v| {
                 let p: Vec<f64> = v.split(',').filter_map(|s| s.trim().parse().ok()).collect();
                 if p.len() == 2 { Some((p[0], p[1])) } else { None }
             }),
@@ -1660,8 +1671,8 @@ impl ApplicationHandler for VoxelApp {
                     WindowAttributes::default()
                         .with_title("VoxelGame Ã¢â‚¬â€ Rust + Vulkan + SEUS shaders + DLSS")
                         .with_inner_size(winit::dpi::PhysicalSize::new(
-                            std::env::var("VOXEL_W").ok().and_then(|s| s.parse().ok()).unwrap_or(1280u32),
-                            std::env::var("VOXEL_H").ok().and_then(|s| s.parse().ok()).unwrap_or(720u32),
+                            env_var("VOXEL_W").and_then(|s| s.parse().ok()).unwrap_or(1280u32),
+                            env_var("VOXEL_H").and_then(|s| s.parse().ok()).unwrap_or(720u32),
                         )),
                 )
                 .unwrap(),
@@ -1679,7 +1690,11 @@ impl ApplicationHandler for VoxelApp {
         let size = window.inner_size();
         let resources = renderer::create_resources(&device, &queue, format, size.width, size.height);
 
-        let dlss_ok = renderer::init_dlss_vulkan(&device, &adapter, &mut self.dlss);
+        let dlss_ok = if cfg!(target_arch = "wasm32") {
+            false // NGX/Vulkan DLLs don't exist on the web; DLSS is off.
+        } else {
+            renderer::init_dlss_vulkan(&device, &adapter, &mut self.dlss)
+        };
         eprintln!("[dlss] init_vulkan => {}", dlss_ok);
         eprintln!("[dlss] {}", dlss::status_string());
         // The DLSS feature is created lazily on the first frame that has a real
@@ -1709,7 +1724,7 @@ impl ApplicationHandler for VoxelApp {
         // Hand-made Swiss alpine lake near the spawn (VOXEL_NO_POND=1 skips it
         // to get the pure procedural world back). The player spawns on the
         // lakeshore looking across the water.
-        if std::env::var("VOXEL_NO_POND").is_err() {
+        if !env_is("VOXEL_NO_POND") {
             if let Some((pond, remeshed, (shore_pos, shore_yaw, shore_pitch))) =
                 world.design_pond(spawn_pos)
             {
@@ -1788,7 +1803,7 @@ impl ApplicationHandler for VoxelApp {
         }
         // Debug: VOXEL_AIR lifts the camera high above the terrain for an
         // overview (used to check chunk seams and worldgen quality).
-        if std::env::var("VOXEL_AIR").is_ok() {
+        if env_is("VOXEL_AIR") {
             let top = column_top(&world, self.camera[0] as i32, self.camera[2] as i32);
             self.camera[1] = top as f32 + 40.0;
             self.pitch = -0.95;
@@ -1797,7 +1812,7 @@ impl ApplicationHandler for VoxelApp {
         }
         // Debug: VOXEL_DEEP raises the camera high over the deepest water so the
         // deep-ocean swirl can be inspected.
-        if std::env::var("VOXEL_DEEP").is_ok() {
+        if env_is("VOXEL_DEEP") {
             let mut best = (0i32, 0i32, 0i32);
             for x in -100..100 {
                 for z in -100..100 {
@@ -1818,7 +1833,7 @@ impl ApplicationHandler for VoxelApp {
         }
         // Debug: VOXEL_UNDER submerges the camera just below the surface over the
         // deepest water so the underwater caustics can be inspected.
-        if std::env::var("VOXEL_UNDER").is_ok() {
+        if env_is("VOXEL_UNDER") {
             let mut best = (0i32, 0i32, 0i32);
             for x in -100..100 {
                 for z in -100..100 {
@@ -1839,7 +1854,7 @@ impl ApplicationHandler for VoxelApp {
         }
         // Debug: VOXEL_CMD="/time 18; /weather storm" runs slash commands at boot
         // (used for command-system screenshots).
-        if let Ok(cmds) = std::env::var("VOXEL_CMD") {
+        if let Some(cmds) = env_var("VOXEL_CMD") {
             for c in cmds.split(';') {
                 let c = c.trim();
                 if c.is_empty() {
@@ -1852,7 +1867,7 @@ impl ApplicationHandler for VoxelApp {
         }
         // Debug: VOXEL_LOOK="yaw,pitch" sets the initial view direction
         // (radians) after any command teleport.
-        if let Ok(v) = std::env::var("VOXEL_LOOK") {
+        if let Some(v) = env_var("VOXEL_LOOK") {
             let parts: Vec<f32> = v.split(',').filter_map(|s| s.trim().parse().ok()).collect();
             if parts.len() == 2 {
                 self.yaw = parts[0];
@@ -1861,14 +1876,14 @@ impl ApplicationHandler for VoxelApp {
         }
         // Debug: VOXEL_CHAT="medieval" opens the slash-command bar with this
         // text typed in (for screenshots of the HUD bar).
-        if let Ok(v) = std::env::var("VOXEL_CHAT") {
+        if let Some(v) = env_var("VOXEL_CHAT") {
             self.chat_open = true;
             self.chat_buf = v;
             eprintln!("[spawn] CHAT override -> {:?}", self.chat_buf);
         }
         // Debug: VOXEL_CAM="x,y,z,yaw,pitch" places the camera anywhere for
         // screenshots (radians for yaw/pitch).
-        if let Ok(v) = std::env::var("VOXEL_CAM") {
+        if let Some(v) = env_var("VOXEL_CAM") {
             let parts: Vec<f32> = v.split(',').filter_map(|s| s.trim().parse().ok()).collect();
             if parts.len() == 5 {
                 self.camera = [parts[0], parts[1], parts[2]];
@@ -1880,7 +1895,7 @@ impl ApplicationHandler for VoxelApp {
         }
         // Debug: VOXEL_PONDVIEW flies high above the Swiss lake looking down at it
         // (used to inspect the hand-made scene layout).
-        if let Ok(v) = std::env::var("VOXEL_PONDVIEW") {
+        if let Some(v) = env_var("VOXEL_PONDVIEW") {
             let h: f32 = v.trim().parse().unwrap_or(48.0);
             if let Some((c, wy)) = self.pond_center {
                 self.camera = [c[0] as f32 + 0.5, wy as f32 + h, c[1] as f32 + 0.5];
@@ -1892,7 +1907,7 @@ impl ApplicationHandler for VoxelApp {
         }
         // Debug: VOXEL_TOPDOWN=<height> flies the camera over the deepest water
         // looking straight down, to inspect the water surface from high altitude.
-        if let Ok(v) = std::env::var("VOXEL_TOPDOWN") {
+        if let Some(v) = env_var("VOXEL_TOPDOWN") {
             let height: f32 = v.trim().parse().unwrap_or(40.0);
             if let Some((x, z, depth)) = deepest_water_column(&world) {
                 self.camera = [x as f32 + 0.5, world::SEA_LEVEL as f32 + height, z as f32 + 0.5];
@@ -1908,7 +1923,7 @@ impl ApplicationHandler for VoxelApp {
         eprintln!("[herd] spawned {} animals", self.herd.animals.len());
         // Debug: VOXEL_ANIMALS places the camera next to the first animal and
         // looks at it, so the animal models can be inspected in screenshots.
-        if std::env::var("VOXEL_ANIMALS").is_ok() {
+        if env_is("VOXEL_ANIMALS") {
             // Prefer the largest animal (cow) standing under open sky so the
             // model is not hidden by a tree canopy or cliff.
             let open_sky = |a: &animals::Animal| -> bool {
@@ -2128,7 +2143,7 @@ impl ApplicationHandler for VoxelApp {
                     }
                 }
                 // FPS report (VOXEL_FPS=1).
-                if std::env::var("VOXEL_FPS").is_ok() {
+                if env_is("VOXEL_FPS") {
                     self.frame_count += 1;
                     self.fps_accum += dt;
                     if self.fps_accum >= 1.0 {
@@ -2172,13 +2187,13 @@ impl ApplicationHandler for VoxelApp {
                 // Debug: VOXEL_DAY pins the clock, disabling the night cycle so
                 // the scene stays bright for inspecting water. Bare VOXEL_DAY=1
                 // pins morning (0.3); VOXEL_DAY=<0..1> pins that time of day.
-                if let Ok(v) = std::env::var("VOXEL_DAY") {
+                if let Some(v) = env_var("VOXEL_DAY") {
                     let t: f32 = v.trim().parse().unwrap_or(1.0);
                     self.time_of_day = if t > 0.0 && t < 1.0 { t } else { 0.3 };
                 }
                 // Weather eases toward the target set by `/weather`; VOXEL_RAIN
                 // forces full rain for screenshots.
-                if std::env::var("VOXEL_RAIN").is_ok() {
+                if env_is("VOXEL_RAIN") {
                     self.weather = 1.0;
                 } else {
                     self.weather += (self.weather_target - self.weather)
@@ -2194,12 +2209,12 @@ impl ApplicationHandler for VoxelApp {
                 self.update_teleport_landing();
                 // Debug: VOXEL_UNDER freezes the camera underwater so the
                 // caustics can be inspected without buoyancy floating it up.
-                if std::env::var("VOXEL_UNDER").is_ok() {
+                if env_is("VOXEL_UNDER") {
                     self.camera[1] = world::SEA_LEVEL as f32 - 2.0;
                 }
                 // Debug: VOXEL_LOOK=<yaw>,<pitch> overrides the view direction
                 // so screenshots can frame terrain/trees instead of water.
-                if let Ok(v) = std::env::var("VOXEL_LOOK") {
+                if let Some(v) = env_var("VOXEL_LOOK") {
                     let parts: Vec<f32> = v.split(',').filter_map(|s| s.trim().parse().ok()).collect();
                     if parts.len() == 2 {
                         self.yaw = parts[0];
@@ -2207,7 +2222,7 @@ impl ApplicationHandler for VoxelApp {
                     }
                 }
                 // Debug: VOXEL_WALK auto-walks forward to prove chunk streaming.
-                if std::env::var("VOXEL_WALK").is_ok() {
+                if env_is("VOXEL_WALK") {
                     self.keys.insert(KeyCode::KeyW);
                 }
                 self.update_chunks();
@@ -2217,7 +2232,7 @@ impl ApplicationHandler for VoxelApp {
                 }
                 let t0 = std::time::Instant::now();
                 self.render();
-                if std::env::var("VOXEL_FPS").is_ok() {
+                if env_is("VOXEL_FPS") {
                     let cpu_ms = t0.elapsed().as_secs_f32() * 1000.0;
                     self.cpu_ms_accum += cpu_ms;
                 }
@@ -2688,7 +2703,7 @@ impl VoxelApp {
                 // Debug convenience: VOXEL_MAPCLICK_REVEAL=1 closes the
                 // world map right after the scripted click so the shot shows
                 // the destination terrain.
-                if std::env::var("VOXEL_MAPCLICK_REVEAL").is_ok() {
+                if env_is("VOXEL_MAPCLICK_REVEAL") {
                     self.worldmap_visible = false;
                 }
             }
@@ -2968,7 +2983,7 @@ impl VoxelApp {
             });
             pass.set_pipeline(&res.water_pipeline);
             pass.set_bind_group(0, &res.water_bind_group, &[]);
-            if std::env::var("VOXEL_NOWATER").is_err() {
+            if !env_is("VOXEL_NOWATER") {
             for chunk in self.chunk_meshes.values() {
                 if let Some(m) = &chunk.water {
                     pass.set_vertex_buffer(0, m.vertex_buffer.slice(..));
@@ -3017,7 +3032,7 @@ impl VoxelApp {
         // DLSS upscale (if active): evaluate the feature to reconstruct the
         // full-res image from the low-res post output + depth + motion vectors.
         // The feature is created lazily inside run_dlss on the first frame.
-        let dlss_ran = if self.dlss.active() {
+        let dlss_ran = if !cfg!(target_arch = "wasm32") && self.dlss.active() {
             run_dlss(&mut self.dlss, &mut encoder, res)
         } else {
             false
@@ -4009,7 +4024,7 @@ fn find_land_spawn(world: &world::World) -> ([f32; 3], f32, f32) {
                     best_score = score;
                     let feet_y = sy as f32 + 1.0;
                     let yaw = dx.atan2(dz);
-                    let yaw = if std::env::var("VOXEL_FACE_WATER").is_ok() {
+                    let yaw = if env_is("VOXEL_FACE_WATER") {
                         // Face straight at the water (the shoreline may be
                         // diagonal; the weighted probe still finds the body).
                         ((x as f32 + dx * 16.0) - x as f32).atan2((z as f32 + dz * 16.0) - z as f32)
@@ -4038,10 +4053,24 @@ fn find_land_spawn(world: &world::World) -> ([f32; 3], f32, f32) {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn main() {
     let event_loop = EventLoop::new().unwrap();
     let mut app = VoxelApp::new();
     event_loop.run_app(&mut app).unwrap();
+}
+
+#[cfg(target_arch = "wasm32")]
+fn main() {
+    // winit's wasm backend needs a canvas in the DOM; trunk injects one via
+    // the <link data-trunk rel="rust"> tag in index.html. The event loop
+    // runs inside the browser's JS event loop, so main() returns immediately
+    // after starting it.
+    wasm_bindgen_futures::spawn_local(async {
+        let event_loop = EventLoop::new().unwrap();
+        let mut app = VoxelApp::new();
+        event_loop.run_app(&mut app).unwrap();
+    });
 }
 
 /// Write a 24-bit BMP from an RGBA8 buffer (no external crates).

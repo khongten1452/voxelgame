@@ -36,6 +36,8 @@ pub mod time;
 mod native;
 #[cfg(target_os = "wasi")]
 mod wasi;
+#[cfg(target_arch = "wasm32")]
+mod web;
 
 /// The allocator of the WASI build; native program shells link their own.
 #[cfg(target_os = "wasi")]
@@ -45,6 +47,8 @@ pub use wasi::alloc;
 use native as backend;
 #[cfg(target_os = "wasi")]
 use wasi as backend;
+#[cfg(target_arch = "wasm32")]
+use web as backend;
 
 /// The backend of the target this is built for.
 #[cfg(any(unix, windows))]
@@ -52,3 +56,6 @@ pub use native::Native as Current;
 /// The backend of the target this is built for.
 #[cfg(target_os = "wasi")]
 pub use wasi::Wasi as Current;
+/// The backend of the target this is built for.
+#[cfg(target_arch = "wasm32")]
+pub use web::Web as Current;

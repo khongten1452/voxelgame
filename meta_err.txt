@@ -1,0 +1,75 @@
+error: duplicate key
+   --> vendor\soulshale\Cargo.toml:119:2
+    |
+119 | [workspace]
+    |  ^^^^^^^^^
+error: duplicate key
+   --> vendor\soulshale\Cargo.toml:119:2
+    |
+119 | [workspace]
+    |  ^^^^^^^^^
+error: duplicate key
+   --> vendor\soulshale\Cargo.toml:119:2
+    |
+119 | [workspace]
+    |  ^^^^^^^^^
+error: duplicate key
+   --> vendor\soulshale\Cargo.toml:119:2
+    |
+119 | [workspace]
+    |  ^^^^^^^^^
+error: duplicate key
+   --> vendor\soulshale\Cargo.toml:119:2
+    |
+119 | [workspace]
+    |  ^^^^^^^^^
+error: duplicate key
+   --> vendor\soulshale\Cargo.toml:119:2
+    |
+119 | [workspace]
+    |  ^^^^^^^^^
+error: duplicate key
+   --> vendor\soulshale\Cargo.toml:119:2
+    |
+119 | [workspace]
+    |  ^^^^^^^^^
+error: duplicate key
+   --> vendor\soulshale\Cargo.toml:119:2
+    |
+119 | [workspace]
+    |  ^^^^^^^^^
+error: duplicate key
+   --> vendor\soulshale\Cargo.toml:119:2
+    |
+119 | [workspace]
+    |  ^^^^^^^^^
+error: duplicate key
+   --> vendor\soulshale\Cargo.toml:119:2
+    |
+119 | [workspace]
+    |  ^^^^^^^^^
+error: duplicate key
+   --> vendor\soulshale\Cargo.toml:119:2
+    |
+119 | [workspace]
+    |  ^^^^^^^^^
+error: failed to get `soulshale-base` as a dependency of package `voxelgame v0.1.0 (C:\Users\khong\Documents\Qwen\voxelgame)`
+
+Caused by:
+  failed to load source for dependency `soulshale-base`
+
+Caused by:
+  unable to update C:\Users\khong\Documents\Qwen\voxelgame\vendor\soulshale\soulshale-base
+
+Caused by:
+  failed to parse manifest at `C:\Users\khong\Documents\Qwen\voxelgame\vendor\soulshale\soulshale-base\Cargo.toml`
+
+Caused by:
+  error inheriting `edition` from workspace root manifest's `workspace.package.edition`
+
+Caused by:
+  failed searching for potential workspace
+  package manifest: `C:\Users\khong\Documents\Qwen\voxelgame\vendor\soulshale\soulshale-base\Cargo.toml`
+  invalid potential workspace manifest: `C:\Users\khong\Documents\Qwen\voxelgame\vendor\soulshale\Cargo.toml`
+
+  help: to avoid searching for a non-existent workspace, add `[workspace]` to the package manifest

@@ -183,7 +183,31 @@ fn main() {
     for source in SOURCES {
         println!("cargo::rerun-if-changed={source}");
     }
-    let data = std::env::var("DEP_SOULSHALE_DATA_DIR").expect("soulshale-data's data directory");
+    let data = std::env::var("DEP_SOULSHALE_DATA_DIR").unwrap_or_else(|_| {
+        // wasm32-unknown-unknown: `links` metadata from soulshale-data's build
+        // script is not propagated to this crate's build script when the final
+        // package (voxelgame) is built for wasm (cargo only sets DEP_ vars for
+        // the target being built; the metadata was emitted by the *native*
+        // soulshale-data build script). Fall back to the cache layout
+        // (`soulshale-datagen::cache::entry_dir`): `<cache>/vanilla-data/
+        // <id>-full-<key>/`, picking the single `*-full-*` entry.
+        let cache_root = std::env::var_os("SOULSHALE_CACHE_DIR")
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("soulshale")))
+            .unwrap_or_else(|| PathBuf::from("target/soulshale-cache"));
+        let vanilla = cache_root.join("vanilla-data");
+        std::fs::read_dir(&vanilla)
+            .expect("soulshale-data's data directory (wasm fallback)")
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .find(|p| {
+                let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                name.contains("-full-") && p.join("version.toml").exists()
+            })
+            .expect("soulshale-data's data directory (wasm fallback)")
+            .to_string_lossy()
+            .into_owned()
+    });
     let pack = Path::new(&data).join(WORLDGEN_PACK);
     println!(
         "cargo::rerun-if-changed={}",

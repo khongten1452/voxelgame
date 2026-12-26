@@ -1,0 +1,120 @@
+       Fresh cfg-if v1.0.5
+       Fresh rand_core v0.10.1
+       Fresh shlex v2.0.1
+       Fresh find-msvc-tools v0.1.17
+       Fresh unicode-ident v1.0.27
+       Fresh dunce v1.0.5
+       Fresh windows-link v0.2.1
+       Fresh itoa v1.0.19
+       Fresh typenum v1.20.1
+       Fresh bytes v1.12.2
+       Fresh untrusted v0.9.0
+       Fresh log v0.4.35
+       Fresh base64 v0.23.1
+       Fresh subtle v2.6.1
+       Fresh once_cell v1.21.4
+       Fresh pin-project-lite v0.2.19
+       Fresh const-oid v0.10.3
+       Fresh utf8-zero v0.8.1
+       Fresh percent-encoding v2.3.2
+       Fresh equivalent v1.0.3
+       Fresh hashbrown v0.17.2
+       Fresh bumpalo v3.20.4
+       Fresh getrandom v0.4.3
+       Fresh hybrid-array v0.4.16
+       Fresh windows-sys v0.61.2
+       Fresh http v1.6.0
+       Fresh libloading v0.8.9
+       Fresh indexmap v2.14.2
+       Fresh pxfm v0.1.30
+       Fresh rustc-hash v2.1.5
+       Fresh bytemuck v1.25.2
+       Fresh foldhash v0.2.0
+       Fresh memchr v2.8.4
+       Fresh jobserver v0.1.35
+       Fresh proc-macro2 v1.0.107
+       Fresh httparse v1.10.1
+       Fresh socket2 v0.6.7
+       Fresh crypto-common v0.2.2
+       Fresh block-buffer v0.12.2
+       Fresh mio v1.2.6
+       Fresh serde_core v1.0.229
+       Fresh zmij v1.0.23
+       Fresh libm v0.2.16
+       Fresh wide v1.8.0
+       Fresh cc v1.13.0
+       Fresh quote v1.0.47
+       Fresh ureq-proto v0.7.2
+       Fresh digest v0.11.3
+       Fresh serde_json v1.0.157
+       Fresh cmake v0.1.58
+       Fresh syn v2.0.119
+       Fresh syn v3.0.10
+       Fresh md-5 v0.11.0
+       Fresh zeroize_derive v1.5.0
+       Fresh tokio-macros v2.7.2
+       Fresh zeroize v1.9.2
+       Fresh tokio v1.54.1
+       Fresh libdeflate-sys v1.27.1
+       Fresh aws-lc-sys v0.48.0
+       Fresh rustls-pki-types v1.16.0
+       Fresh libdeflater v1.27.1
+       Fresh aws-lc-rs v1.20.0
+       Fresh webpki-roots v1.0.12
+       Fresh rustls-webpki v0.103.17
+       Fresh rustls v0.23.49
+       Fresh ureq v3.6.0
+       Fresh soulshale-platform v0.1.0-beta.33 (C:\Users\khong\Documents\Qwen\voxelgame\vendor\soulshale\soulshale-platform)
+       Fresh soulshale-base v0.1.0-beta.33 (C:\Users\khong\Documents\Qwen\voxelgame\vendor\soulshale\soulshale-base)
+warning: use of deprecated associated function `wide::f32x4::new`: renamed to `from_array`
+    --> vendor\soulshale\soulshale-worldgen\src\density\exec\volume.rs:1422:24
+     |
+1422 |     let mut y = f32x4::new([first, first + 1.0, first + 2.0, first + 3.0]);
+     |                        ^^^
+     |
+     = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated associated function `wide::f32x4::new`: renamed to `from_array`
+   --> vendor\soulshale\soulshale-worldgen\src\density\exec.rs:498:24
+    |
+498 |         let x = f32x4::new(input);
+    |                        ^^^
+
+warning: use of deprecated associated function `wide::f32x4::new`: renamed to `from_array`
+   --> vendor\soulshale\soulshale-worldgen\src\density\exec.rs:502:31
+    |
+502 |             .bitselect(f32x4::new(*out), f32x4::new(other))
+    |                               ^^^
+
+warning: use of deprecated associated function `wide::f32x4::new`: renamed to `from_array`
+   --> vendor\soulshale\soulshale-worldgen\src\density\exec.rs:502:49
+    |
+502 |             .bitselect(f32x4::new(*out), f32x4::new(other))
+    |                                                 ^^^
+
+warning: use of deprecated associated function `wide::f32x4::new`: renamed to `from_array`
+  --> vendor\soulshale\soulshale-worldgen\src\noise\lanes.rs:55:27
+   |
+55 |         Self(wide::f32x4::new(values))
+   |                           ^^^
+
+warning: `soulshale-worldgen` (build script) generated 5 warnings
+   Compiling soulshale-worldgen v0.1.0-beta.33 (C:\Users\khong\Documents\Qwen\voxelgame\vendor\soulshale\soulshale-worldgen)
+     Running `C:\Users\khong\Documents\Qwen\voxelgame\target\release\build\soulshale-worldgen/ca9726df5af7a395\out\build_script_build`
+error: failed to run custom build command for `soulshale-worldgen v0.1.0-beta.33 (C:\Users\khong\Documents\Qwen\voxelgame\vendor\soulshale\soulshale-worldgen)`
+
+Caused by:
+  process didn't exit successfully: `C:\Users\khong\Documents\Qwen\voxelgame\target\release\build\soulshale-worldgen/ca9726df5af7a395\out\build_script_build` (exit code: 101)
+  --- stdout
+  cargo::rerun-if-changed=src/density
+  cargo::rerun-if-changed=src/interval.rs
+  cargo::rerun-if-changed=src/mth.rs
+  cargo::rerun-if-changed=src/noise
+  cargo::rerun-if-changed=src/random.rs
+  cargo::rerun-if-changed=src/volume.rs
+
+  --- stderr
+
+  thread 'main' (155732) panicked at vendor\soulshale\soulshale-worldgen\build.rs:186:56:
+  soulshale-data's data directory: NotPresent
+  note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

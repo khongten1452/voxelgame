@@ -1,0 +1,26 @@
+[package]
+name = "zstd"
+version = "0.13.6"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Stub of the zstd crate for wasm32-unknown-unknown: the real zstd crate builds C code via zstd-sys, which needs clang. The only caller (soulshale-chunk's cold-chunk Zstd codec) falls back to identity on wasm, so this provides the same `bulk` API with identity compress/decompress."
+publish = false
+
+[features]
+default = ["legacy", "arrays", "zdict_builder"]
+legacy = []
+arrays = []
+zdict_builder = []
+wasm = []
+bindgen = []
+debug = []
+experimental = []
+thin = []
+zstdmt = []
+no_asm = []
+pkg-config = []
+std = []
+doc-cfg = []
+seekable = []
+fat-lto = []
+thin-lto = []

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>VoxelGame — Swiss Alps in your browser</title>
+    <style>
+        html, body { margin: 0; padding: 0; height: 100%; background: #0b1c26; overflow: hidden; }
+        canvas { display: block; width: 100vw; height: 100vh; }
+        #loading {
+            position: fixed; inset: 0; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; color: #dceef2;
+            font-family: Georgia, serif; z-index: 10; background: #0b1c26;
+            transition: opacity 0.6s;
+        }
+        #loading.done { opacity: 0; pointer-events: none; }
+        #loading h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: 0.08em; }
+        #loading p { margin: 0; font-size: 14px; opacity: 0.75; }
+    </style>
+</head>
+<body>
+    <div id="loading">
+        <h1>VoxelGame</h1>
+        <p>Generating the Swiss Alps… (first load can take a few seconds)</p>
+    </div>
+    <canvas id="voxel-canvas"></canvas>
+    <!-- Trunk injects the wasm module here and runs it. -->
+    <link data-trunk rel="rust" data-wasm-opt="2" data-bin="voxelgame" />
+    <script>
+        // Hide the loading overlay once the game starts rendering (the canvas
+        // gets a size from winit as soon as the first frame is set up).
+        const canvas = document.getElementById('voxel-canvas');
+        const loading = document.getElementById('loading');
+        const check = () => {
+            if (canvas.width > 0) loading.classList.add('done');
+            else setTimeout(check, 250);
+        };
+        setTimeout(check, 250);
+    </script>
+</body>
+</html>
