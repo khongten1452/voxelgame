@@ -1,0 +1,2 @@
+[2026-12-26 22:35:44] [NGXLoadLibrary:34] Loaded NGXCore from path (vulkan-1.dll)
+[2026-12-26 22:35:44] [GetLUIDFromVkPhysicalDevice:66] error: vkGetPhysicalDeviceProperties2 entrypoint does not exist for this Vulkan driver

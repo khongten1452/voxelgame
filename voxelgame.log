@@ -108904,3 +108904,351 @@
 [1798286130.996] [frame] animal_mesh 0.27 ms total 4.59 ms
 [1798286131.001] [frame] animal_mesh 0.25 ms total 4.44 ms
 [1798286131.005] [frame] animal_mesh 0.21 ms total 3.54 ms
+[1798294222.145] [boot] initial worldgen: 4193 chunks ready in 90513 ms
+[1798294236.527] [spawn] pos [-491.5, 156.62, 43.5] pitch -0.18 yaw 0.5
+[1798294268.396] [boot] initial meshing done in 30000 ms (4141 chunks)
+[1798294278.398] [status] fps~56 pos=17527,11209 chunks=568 meshes=507 animals=28 mem=684MB
+[1798294288.400] [status] fps~65 pos=17527,11209 chunks=1016 meshes=900 animals=28 mem=742MB
+[1798294335.959] [boot] initial worldgen: 625 chunks ready in 8848 ms
+[1798294339.272] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[1798294344.725] [boot] initial meshing done in 4367 ms (625 chunks)
+[1798294354.734] [status] fps~62 pos=17590,11190 chunks=607 meshes=522 animals=28 mem=626MB
+[1798294364.735] [status] fps~167 pos=17635,11169 chunks=740 meshes=740 animals=28 mem=645MB
+[1798294374.736] [status] fps~214 pos=17635,11169 chunks=740 meshes=740 animals=28 mem=645MB
+[1798294384.740] [status] fps~208 pos=17635,11169 chunks=740 meshes=740 animals=28 mem=645MB
+[1798294394.742] [status] fps~211 pos=17635,11169 chunks=740 meshes=740 animals=28 mem=645MB
+[1798294404.745] [status] fps~209 pos=17635,11169 chunks=740 meshes=740 animals=28 mem=645MB
+[1798294414.747] [status] fps~203 pos=17635,11169 chunks=740 meshes=740 animals=28 mem=645MB
+[1798294424.749] [status] fps~212 pos=17635,11169 chunks=740 meshes=740 animals=28 mem=645MB
+[1798294434.753] [status] fps~205 pos=17635,11169 chunks=740 meshes=740 animals=28 mem=648MB
+[1798294444.754] [status] fps~212 pos=17635,11169 chunks=740 meshes=740 animals=28 mem=648MB
+[1798294454.757] [status] fps~212 pos=17635,11169 chunks=740 meshes=740 animals=28 mem=648MB
+[     0.000] [boot] initial worldgen: 625 chunks ready in 8522 ms
+[     3.241] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[     8.531] [boot] initial meshing done in 4278 ms (625 chunks)
+[     8.960] [present] frame 1 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     8.967] [present] frame 2 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     8.971] [present] frame 3 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[    18.532] [status] fps~145 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=522MB
+[    28.533] [status] fps~323 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=522MB
+[    38.533] [status] fps~354 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=522MB
+[     0.000] [boot] initial worldgen: 625 chunks ready in 8778 ms
+[     3.415] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[     8.907] [boot] initial meshing done in 4351 ms (625 chunks)
+[     9.323] [present] frame 1 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     9.330] [present] frame 2 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     9.335] [present] frame 3 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[    18.908] [status] fps~136 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=548MB
+[    28.910] [status] fps~328 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=548MB
+[    38.910] [status] fps~316 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=548MB
+[     0.000] [boot] initial worldgen: 625 chunks ready in 8992 ms
+[     3.316] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[    48.911] [status] fps~319 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=548MB
+[     8.849] [boot] initial meshing done in 4486 ms (625 chunks)
+[     9.267] [present] frame 1 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     9.271] [present] frame 2 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     9.279] [present] frame 3 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[    58.913] [status] fps~323 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=548MB
+[    18.850] [status] fps~94 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=550MB
+[    68.919] [status] fps~264 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=554MB
+[    28.852] [status] fps~244 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=562MB
+[    78.925] [status] fps~242 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=554MB
+[    38.855] [status] fps~241 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=562MB
+[    88.929] [status] fps~241 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=557MB
+[    48.856] [status] fps~237 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=562MB
+[    98.929] [status] fps~238 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=557MB
+[    58.857] [status] fps~237 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=562MB
+[   108.934] [status] fps~238 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=557MB
+[    68.859] [status] fps~237 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=562MB
+[   118.935] [status] fps~236 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=557MB
+[    78.862] [status] fps~238 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=562MB
+[     0.000] [boot] initial worldgen: 625 chunks ready in 8880 ms
+[     3.248] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[     9.159] [boot] initial meshing done in 4858 ms (625 chunks)
+[     9.597] [present] frame 1 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     9.604] [present] frame 2 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     9.607] [present] frame 3 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[    19.160] [status] fps~124 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[    29.163] [status] fps~367 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[    39.165] [status] fps~358 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[    49.165] [status] fps~357 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[     0.000] [boot] initial worldgen: 625 chunks ready in 8561 ms
+[     3.174] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[     8.605] [boot] initial meshing done in 4358 ms (625 chunks)
+[     9.049] [present] frame 1 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     9.056] [present] frame 2 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     9.059] [present] frame 3 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[    18.605] [status] fps~122 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=520MB
+[    28.606] [status] fps~347 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=520MB
+[    38.607] [status] fps~360 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=520MB
+[    48.609] [status] fps~350 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=520MB
+[    58.610] [status] fps~351 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=520MB
+[    68.612] [status] fps~347 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=521MB
+[    78.614] [status] fps~336 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=521MB
+[    88.618] [status] fps~310 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=521MB
+[    98.620] [status] fps~342 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=521MB
+[   108.622] [status] fps~311 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=521MB
+[   118.624] [status] fps~278 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=521MB
+[   128.626] [status] fps~288 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=522MB
+[   138.627] [status] fps~309 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=522MB
+[   148.627] [status] fps~312 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[   158.630] [status] fps~259 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[   168.632] [status] fps~278 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[   178.634] [status] fps~391 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[   188.636] [status] fps~422 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[   198.636] [status] fps~416 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[   208.638] [status] fps~416 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[   218.639] [status] fps~392 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[   228.640] [status] fps~389 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[   238.641] [status] fps~435 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[   248.643] [status] fps~477 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[   258.645] [status] fps~446 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[   268.645] [status] fps~433 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[   278.646] [status] fps~460 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[   288.648] [status] fps~465 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[   298.649] [status] fps~478 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[   308.650] [status] fps~476 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=525MB
+[   318.652] [status] fps~449 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=525MB
+[   328.654] [status] fps~448 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=525MB
+[   338.654] [status] fps~438 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=525MB
+[   348.656] [status] fps~393 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=525MB
+[   358.658] [status] fps~428 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=525MB
+[   368.658] [status] fps~439 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=526MB
+[   378.659] [status] fps~372 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=526MB
+[   388.659] [status] fps~379 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=526MB
+[   398.661] [status] fps~442 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=526MB
+[   408.663] [status] fps~455 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=526MB
+[   418.666] [status] fps~427 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=526MB
+[   428.666] [status] fps~397 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=526MB
+[   438.668] [status] fps~421 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=526MB
+[   448.668] [status] fps~427 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=527MB
+[   458.668] [status] fps~312 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=527MB
+[   468.672] [status] fps~325 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=527MB
+[   478.673] [status] fps~325 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=527MB
+[   488.676] [status] fps~319 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=527MB
+[   498.678] [status] fps~295 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=527MB
+[   508.680] [status] fps~296 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=527MB
+[   518.683] [status] fps~283 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=527MB
+[   528.684] [status] fps~310 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=527MB
+[   538.686] [status] fps~288 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=527MB
+[   548.688] [status] fps~320 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=528MB
+[   558.689] [status] fps~318 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=528MB
+[   568.692] [status] fps~332 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=528MB
+[   578.693] [status] fps~335 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=528MB
+[   588.697] [status] fps~316 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=528MB
+[   598.698] [status] fps~304 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=528MB
+[   608.699] [status] fps~304 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=528MB
+[   618.699] [status] fps~303 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=528MB
+[   628.700] [status] fps~281 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=528MB
+[   638.701] [status] fps~330 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=528MB
+[   648.702] [status] fps~350 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=528MB
+[   658.703] [status] fps~303 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=529MB
+[   668.703] [status] fps~341 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=529MB
+[   678.704] [status] fps~335 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=529MB
+[   688.705] [status] fps~285 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=529MB
+[   698.708] [status] fps~340 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=529MB
+[   708.708] [status] fps~334 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=529MB
+[   718.710] [status] fps~314 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=529MB
+[   728.712] [status] fps~340 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=529MB
+[   738.712] [status] fps~328 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=529MB
+[   748.713] [status] fps~320 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=529MB
+[   758.713] [status] fps~313 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=530MB
+[   768.716] [status] fps~316 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=530MB
+[   778.717] [status] fps~413 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=530MB
+[   788.719] [status] fps~429 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=530MB
+[   798.719] [status] fps~439 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=530MB
+[   808.723] [status] fps~402 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=530MB
+[   818.724] [status] fps~412 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=530MB
+[   828.725] [status] fps~424 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=530MB
+[   838.726] [status] fps~442 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=531MB
+[   848.726] [status] fps~471 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=531MB
+[   858.728] [status] fps~452 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=531MB
+[   868.729] [status] fps~457 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=531MB
+[   878.731] [status] fps~442 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=531MB
+[   888.732] [status] fps~447 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=531MB
+[   898.733] [status] fps~477 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=531MB
+[   908.735] [status] fps~500 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=532MB
+[   918.736] [status] fps~478 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=532MB
+[   928.742] [status] fps~431 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=532MB
+[   938.743] [status] fps~451 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=532MB
+[   948.743] [status] fps~454 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=532MB
+[   958.750] [status] fps~442 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=532MB
+[   968.752] [status] fps~464 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=532MB
+[   978.754] [status] fps~468 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=533MB
+[   988.755] [status] fps~433 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=533MB
+[   998.756] [status] fps~428 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=533MB
+[  1008.757] [status] fps~450 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=533MB
+[  1018.758] [status] fps~456 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=533MB
+[  1028.759] [status] fps~430 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=533MB
+[  1038.759] [status] fps~411 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=533MB
+[  1048.759] [status] fps~422 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=533MB
+[  1058.760] [status] fps~340 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=534MB
+[  1068.761] [status] fps~312 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=534MB
+[  1078.764] [status] fps~317 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=534MB
+[  1088.767] [status] fps~335 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=534MB
+[     0.000] [boot] initial worldgen: 625 chunks ready in 9111 ms
+[     3.306] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[     8.977] [boot] initial meshing done in 4486 ms (625 chunks)
+[     9.413] [present] frame 1 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     9.419] [present] frame 2 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     9.423] [present] frame 3 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[    18.977] [status] fps~107 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[    28.979] [status] fps~320 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[    38.981] [status] fps~354 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[    48.984] [status] fps~358 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[    58.986] [status] fps~364 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[    68.987] [status] fps~353 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[    78.989] [status] fps~361 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[    88.990] [status] fps~356 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[    98.992] [status] fps~343 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[   108.993] [status] fps~360 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[   118.995] [status] fps~337 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[     0.000] [boot] initial worldgen: 625 chunks ready in 9258 ms
+[     3.218] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[     8.636] [boot] initial meshing done in 4361 ms (625 chunks)
+[     9.098] [present] frame 1 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     9.102] [present] frame 2 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     9.108] [present] frame 3 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[    18.637] [status] fps~120 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=522MB
+[    28.639] [status] fps~345 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=522MB
+[    38.640] [status] fps~357 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=522MB
+[    48.643] [status] fps~354 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=522MB
+[    58.644] [status] fps~334 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=522MB
+[    68.645] [status] fps~354 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[    78.647] [status] fps~346 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[    88.647] [status] fps~327 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[    98.648] [status] fps~331 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[   108.650] [status] fps~324 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[   118.650] [status] fps~304 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[   128.651] [status] fps~340 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[   138.652] [status] fps~337 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[   148.657] [status] fps~331 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[   158.659] [status] fps~323 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=523MB
+[   168.661] [status] fps~330 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[   178.662] [status] fps~414 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[   188.663] [status] fps~428 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[   198.664] [status] fps~441 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[   208.665] [status] fps~450 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[   218.666] [status] fps~466 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[   228.667] [status] fps~483 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[   238.668] [status] fps~465 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=524MB
+[   248.670] [status] fps~467 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=525MB
+[   258.671] [status] fps~468 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=525MB
+[   268.673] [status] fps~472 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=525MB
+[   278.673] [status] fps~472 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=525MB
+[   288.674] [status] fps~471 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=525MB
+[   298.675] [status] fps~439 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=525MB
+[   308.676] [status] fps~474 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=526MB
+[     0.000] [boot] initial worldgen: 625 chunks ready in 9148 ms
+[     3.136] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[     8.567] [boot] initial meshing done in 4378 ms (625 chunks)
+[     8.991] [present] frame 1 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     8.997] [present] frame 2 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     9.007] [present] frame 3 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[    18.568] [status] fps~128 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=549MB
+[    28.571] [status] fps~319 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=549MB
+[    38.571] [status] fps~354 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=549MB
+[    48.572] [status] fps~336 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=549MB
+[    58.575] [status] fps~328 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=549MB
+[    68.576] [status] fps~318 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=549MB
+[    78.576] [status] fps~324 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=549MB
+[    88.577] [status] fps~310 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=549MB
+[    98.578] [status] fps~310 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=549MB
+[   108.579] [status] fps~336 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=550MB
+[   118.579] [status] fps~316 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=550MB
+[   128.581] [status] fps~325 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=550MB
+[   138.583] [status] fps~292 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=550MB
+[   148.585] [status] fps~251 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=550MB
+[   158.586] [status] fps~302 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=550MB
+[   168.589] [status] fps~318 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=550MB
+[   178.591] [status] fps~441 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=550MB
+[   188.592] [status] fps~468 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=550MB
+[   198.593] [status] fps~480 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=550MB
+[   208.593] [status] fps~472 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=551MB
+[   218.595] [status] fps~481 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=551MB
+[   228.595] [status] fps~467 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=551MB
+[   238.596] [status] fps~478 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=551MB
+[   248.597] [status] fps~484 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=551MB
+[   258.598] [status] fps~398 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=551MB
+[   268.598] [status] fps~245 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=551MB
+[   278.600] [status] fps~331 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=551MB
+[   288.602] [status] fps~321 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=552MB
+[   298.605] [status] fps~367 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=552MB
+[   308.606] [status] fps~385 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=552MB
+[   318.610] [status] fps~335 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=552MB
+[   328.611] [status] fps~324 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=552MB
+[   338.612] [status] fps~443 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=552MB
+[   348.612] [status] fps~433 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=552MB
+[   358.613] [status] fps~347 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=553MB
+[   368.614] [status] fps~407 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=553MB
+[   378.614] [status] fps~427 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=553MB
+[   388.616] [status] fps~395 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=553MB
+[   398.618] [status] fps~401 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=553MB
+[   408.620] [status] fps~429 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=553MB
+[   418.621] [status] fps~430 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=553MB
+[   428.623] [status] fps~392 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=553MB
+[   438.623] [status] fps~351 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=554MB
+[   448.624] [status] fps~410 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=554MB
+[   458.624] [status] fps~341 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=554MB
+[   468.628] [status] fps~278 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=554MB
+[   478.628] [status] fps~345 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=554MB
+[   488.631] [status] fps~308 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=554MB
+[   498.631] [status] fps~277 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=554MB
+[   508.633] [status] fps~327 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=554MB
+[   518.634] [status] fps~357 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=554MB
+[   528.636] [status] fps~342 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=554MB
+[   538.636] [status] fps~344 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=555MB
+[   548.637] [status] fps~325 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=555MB
+[   558.639] [status] fps~290 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=555MB
+[   568.639] [status] fps~286 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=555MB
+[   578.641] [status] fps~343 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=555MB
+[   588.641] [status] fps~347 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=555MB
+[   598.644] [status] fps~341 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=555MB
+[   608.646] [status] fps~343 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=555MB
+[   618.649] [status] fps~339 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=555MB
+[   628.652] [status] fps~290 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=555MB
+[   638.654] [status] fps~331 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=556MB
+[     0.000] [boot] initial worldgen: 625 chunks ready in 9229 ms
+[     3.231] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[     8.723] [boot] initial meshing done in 4441 ms (625 chunks)
+[     9.157] [present] frame 1 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     9.164] [present] frame 2 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     9.168] [present] frame 3 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[    18.724] [status] fps~102 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=525MB
+[    28.726] [status] fps~307 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=525MB
+[    38.729] [status] fps~313 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=525MB
+[    48.730] [status] fps~329 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=525MB
+[    58.731] [status] fps~306 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=525MB
+[    68.732] [status] fps~317 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=525MB
+[    78.734] [status] fps~333 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=525MB
+[    88.737] [status] fps~301 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=526MB
+[    98.738] [status] fps~324 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=526MB
+[   108.741] [status] fps~327 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=526MB
+[   118.743] [status] fps~332 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=526MB
+[   128.746] [status] fps~347 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=526MB
+[   138.746] [status] fps~347 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=526MB
+[   148.747] [status] fps~356 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=526MB
+[   158.748] [status] fps~341 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=526MB
+[   168.749] [status] fps~356 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=526MB
+[   178.751] [status] fps~439 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=527MB
+[   188.752] [status] fps~475 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=527MB
+[   198.754] [status] fps~470 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=527MB
+[   208.756] [status] fps~471 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=527MB
+[   218.758] [status] fps~461 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=527MB
+[   228.759] [status] fps~473 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=527MB
+[   238.759] [status] fps~469 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=527MB
+[   248.761] [status] fps~475 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=528MB
+[   258.762] [status] fps~485 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=528MB
+[   268.762] [status] fps~475 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=528MB
+[   278.764] [status] fps~426 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=528MB
+[   288.767] [status] fps~482 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=528MB
+[   298.772] [status] fps~415 pos=-155,-104 chunks=773 meshes=773 animals=28 mem=528MB
+[     0.000] [boot] initial worldgen: 625 chunks ready in 8927 ms
+[     3.272] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[     8.706] [boot] initial meshing done in 4323 ms (625 chunks)
+[     9.229] [present] frame 1 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     9.657] [present] frame 2 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     9.715] [present] frame 3 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[    18.729] [status] fps~66 pos=17591,11190 chunks=648 meshes=585 animals=28 mem=709MB
+[    28.741] [status] fps~71 pos=17635,11169 chunks=1160 meshes=1025 animals=28 mem=741MB
+[    38.745] [status] fps~62 pos=17635,11169 chunks=1632 meshes=1475 animals=28 mem=803MB

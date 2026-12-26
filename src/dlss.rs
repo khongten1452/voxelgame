@@ -132,11 +132,26 @@ type FnInitVulkanCoreExt2 = unsafe extern "system" fn(
 /// snippet carries the `REQUIRE_CMSID` flag, which rejects `ApplicationId = 0`
 /// ("Invalid app id was passed in"), so this is required for DLSS to load.
 ///
-/// The NGX **Core** exports this with the short "snippet-host" signature (no
-/// GIPA/GDPA/FeatureInfo), matching its `NVSDK_NGX_VULKAN_Init`:
+/// The NGX **Core** also exports `NVSDK_NGX_VULKAN_Init_ProjectID_Ext` with the
+/// full SDK signature including the Vulkan loader entry points:
 ///   (const char* InProjectId, NVSDK_NGX_EngineType InEngineType,
 ///    const char* InEngineVersion, const wchar_t* InApplicationDataPath,
-///    VkInstance, VkPhysicalDevice, VkDevice, NVSDK_NGX_Version)
+///    VkInstance, VkPhysicalDevice, VkDevice,
+///    PFN_vkGetInstanceProcAddr, PFN_vkGetDeviceProcAddr, NVSDK_NGX_Version)
+type FnInitVulkanProjectIdExt = unsafe extern "system" fn(
+    project_id: *const i8,
+    engine_type: i32,
+    engine_version: *const i8,
+    application_data_path: *const u16,
+    instance: *mut c_void,
+    physical_device: *mut c_void,
+    device: *mut c_void,
+    get_instance_proc_addr: *mut c_void,
+    get_device_proc_addr: *mut c_void,
+    sdk_version: u64,
+) -> NgxResult;
+
+/// The short "snippet-host" ProjectID variant (no GIPA/GDPA).
 type FnInitVulkanProjectId = unsafe extern "system" fn(
     project_id: *const i8,
     engine_type: i32,
@@ -363,6 +378,7 @@ struct NgxRuntime {
     init_vulkan_core: FnInitVulkanCore,
     init_vulkan_core_ext2: Option<FnInitVulkanCoreExt2>,
     init_vulkan_project_id: Option<FnInitVulkanProjectId>,
+    init_vulkan_project_id_ext: Option<FnInitVulkanProjectIdExt>,
     shutdown_device: FnShutdown1,
     shutdown: FnShutdown2,
     /// Optional — not all NGX builds export this.
@@ -457,6 +473,10 @@ fn load_runtime() -> Option<NgxRuntime> {
                 .get::<FnInitVulkanProjectId>(b"NVSDK_NGX_VULKAN_Init_ProjectID\0")
                 .ok()
                 .map(|f| *f);
+            let init_vulkan_project_id_ext = lib
+                .get::<FnInitVulkanProjectIdExt>(b"NVSDK_NGX_VULKAN_Init_ProjectID_Ext\0")
+                .ok()
+                .map(|f| *f);
             let shutdown_device = match lib.get::<FnShutdown1>(b"NVSDK_NGX_VULKAN_Shutdown1\0") {
                 Ok(f) => *f,
                 Err(_) => continue,
@@ -521,6 +541,7 @@ fn load_runtime() -> Option<NgxRuntime> {
                 init_vulkan_core,
                 init_vulkan_core_ext2,
                 init_vulkan_project_id,
+                init_vulkan_project_id_ext,
                 shutdown_device,
                 shutdown,
                 is_feature_supported,
@@ -698,7 +719,25 @@ impl DlssInstance {
             // The documented path for apps without an NVIDIA-issued app ID is
             // Init_ProjectID with a GUID-like project ID and a custom engine
             // type. This is what makes the snippet load and CreateFeature work.
-            if let Some(init_pid) = rt.init_vulkan_project_id {
+            if let Some(init_pid_ext) = rt.init_vulkan_project_id_ext {
+                // Prefer the Ext variant: the core's plain ProjectID entry point
+                // reads the GIPA/GDPA arguments and can crash if they're absent.
+                let project_id = b"a0f57b54-1daf-4934-90ae-c4035c19df04\0";
+                let engine_version = b"1.0\0";
+                eprintln!("[dlss] using NVSDK_NGX_VULKAN_Init_ProjectID_Ext (custom engine)");
+                init_pid_ext(
+                    project_id.as_ptr() as *const i8,
+                    0, // NVSDK_NGX_ENGINE_TYPE_CUSTOM
+                    engine_version.as_ptr() as *const i8,
+                    app_data_path.as_ptr(),
+                    instance,
+                    physical_device,
+                    device,
+                    get_instance_proc_addr,
+                    get_device_proc_addr,
+                    ngx_version(),
+                )
+            } else if let Some(init_pid) = rt.init_vulkan_project_id {
                 // A stable, GUID-like project id (any valid GUID works for a
                 // custom engine; this one is arbitrary but well-formed).
                 let project_id = b"a0f57b54-1daf-4934-90ae-c4035c19df04\0";

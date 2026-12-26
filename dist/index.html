@@ -6,7 +6,7 @@
     <title>VoxelGame — Swiss Alps in your browser</title>
     <style>
         html, body { margin: 0; padding: 0; height: 100%; background: #0b1c26; overflow: hidden; }
-        canvas { display: block; width: 100vw; height: 100vh; }
+        canvas#voxel-canvas { display: block; position: fixed; inset: 0; width: 100vw !important; height: 100vh !important; }
         #loading {
             position: fixed; inset: 0; display: flex; flex-direction: column;
             align-items: center; justify-content: center; color: #dceef2;
@@ -17,7 +17,7 @@
         #loading h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: 0.08em; }
         #loading p { margin: 0; font-size: 14px; opacity: 0.75; }
     </style>
-<link rel="modulepreload" href="/voxelgame-ef5a5c172c1e7b26.js" crossorigin="anonymous" integrity="sha384-hr2z6iH5OdVzRUJ1+dolHM6uVTZHgZjL3WVBvnRm3DFPYh6Tt4xU/GLFI6ER7YlT"><link rel="preload" href="/voxelgame-72f34b904d788150_bg.wasm" crossorigin="anonymous" integrity="sha384-ANZZsmFVp80YhFJqELyRLxrktvZuKmL3IdXtDSJ3vEWUvT9BQoCcvglo0LT1egmd" as="fetch" type="application/wasm"></head>
+<link rel="modulepreload" href="/voxelgame-ef5a5c172c1e7b26.js" crossorigin="anonymous" integrity="sha384-hr2z6iH5OdVzRUJ1+dolHM6uVTZHgZjL3WVBvnRm3DFPYh6Tt4xU/GLFI6ER7YlT"><link rel="preload" href="/voxelgame-1b484cc81d38a766_bg.wasm" crossorigin="anonymous" integrity="sha384-y8IC49m9vFp7BtZrxhVvuGhsrD/Z/JOVIHFRwbbexdTDqVjQR8EmJ6XUT6BrZrBj" as="fetch" type="application/wasm"></head>
 <body>
     <div id="loading">
         <h1>VoxelGame</h1>
@@ -34,7 +34,7 @@ window.wasmBindings = bindings;
 let wasm;
 try {
 
-    wasm = await init({ module_or_path: '/voxelgame-72f34b904d788150_bg.wasm' });
+    wasm = await init({ module_or_path: '/voxelgame-1b484cc81d38a766_bg.wasm' });
 } catch (error) {
     dispatchEvent(new CustomEvent("TrunkApplicationStartupFailed", {detail: {error}}));
     throw error;
@@ -45,9 +45,22 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
 
 </script>
     <script>
+        // Match the canvas backing store to the viewport (winit on web doesn't
+        // resize the canvas backing store itself).
+        const canvas = document.getElementById('voxel-canvas');
+        const fitCanvas = () => {
+            const dpr = window.devicePixelRatio || 1;
+            const w = Math.max(320, Math.round(window.innerWidth * dpr));
+            const h = Math.max(180, Math.round(window.innerHeight * dpr));
+            if (canvas.width !== w || canvas.height !== h) {
+                canvas.width = w;
+                canvas.height = h;
+            }
+        };
+        fitCanvas();
+        window.addEventListener('resize', fitCanvas);
         // Hide the loading overlay once the game starts rendering (the canvas
         // gets a size from winit as soon as the first frame is set up).
-        const canvas = document.getElementById('voxel-canvas');
         const loading = document.getElementById('loading');
         const check = () => {
             if (canvas.width > 0) loading.classList.add('done');

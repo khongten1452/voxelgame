@@ -1959,6 +1959,9 @@ impl VoxelApp {
         // Debug: VOXEL_CMD="/time 18; /weather storm" runs slash commands at boot
         // (used for command-system screenshots).
         if let Some(cmds) = env_var("VOXEL_CMD") {
+            // The world isn't attached to `self` yet; attach it first so
+            // commands that touch it (/render, /fly, ...) work at boot too.
+            self.world = Some(world);
             for c in cmds.split(';') {
                 let c = c.trim();
                 if c.is_empty() {
@@ -1968,6 +1971,7 @@ impl VoxelApp {
                 eprintln!("[cmd] {} -> {}", c, msg);
                 self.chat_msg = Some((msg, 6.0));
             }
+            world = self.world.take().unwrap();
         }
         // Debug: VOXEL_LOOK="yaw,pitch" sets the initial view direction
         // (radians) after any command teleport.

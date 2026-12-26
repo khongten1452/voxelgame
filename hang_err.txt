@@ -1,0 +1,39 @@
+[dlss] trying C:\Users\khong\Documents\Qwen\voxelgame\target\release\_nvngx.dll
+[dlss] loaded library, resolving symbols
+[dlss] loaded NGX runtime from C:\Users\khong\Documents\Qwen\voxelgame\target\release\_nvngx.dll
+[gpu] backend=Vulkan name="NVIDIA GeForce RTX 3090" device_type=DiscreteGpu driver="NVIDIA"
+[dlss] init args: inst=0x235e463f5c0 phys=0x235e826cdd0 dev=0x235ed8bc900 gipa=0x7ff84525ebf0 gdpa=0x7ff84525a140
+[dlss] required device extensions (4): ["VK_NVX_binary_import", "VK_NVX_image_view_handle", "VK_EXT_buffer_device_address", "VK_KHR_push_descriptor"]
+[dlss] calling NVSDK_NGX_VULKAN_Init (core=true)...
+[dlss] using NVSDK_NGX_VULKAN_Init_ProjectID_Ext (custom engine)
+[dlss] NVSDK_NGX_VULKAN_Init returned 0x00000001
+[dlss] NGX initialised on Vulkan device
+[dlss] init_vulkan => true
+[dlss] NGX runtime loaded from C:\Windows\System32\DriverStore\FileRepository\nv_dispsi.inf_amd64_671c0a23616db704\_nvngx.dll
+[vanilla] Soulshale terrain generator ready (seed 12345, sea level 63)
+[     0.000] [boot] initial worldgen: 625 chunks ready in 8927 ms
+[spawn] no shoreline candidate (land 19249, flat 17467); using best land [-171.5, 156.62, -28.5]
+[     3.272] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[pond] valley: 699 trees, 59 river pts, 600 rail pts, 19 houses, 3 paths
+[pond] Swiss lake at (-168, -133), water level 154, 206 chunks reshaped, spawn [-154.5, 167.62, -103.5]
+[region] Zermatt at (509, -379), water level 160, 0 chunks reshaped
+[region] Paris at (-7345, -2678)
+[region] Paris at (-7345, -2678), ground level 166, 0 chunks reshaped, 2 landmarks
+[medieval] decoded 502580 columns, 996316 shell blocks palette 48 crop 700x720 at (17489, 10975)
+[region] Medieval City at (17849, 11115)
+[region] Medieval City at (17849, 11115), ground level 128, 0 chunks reshaped
+[cmd] /render 32 -> RENDER DISTANCE SET TO 32 CHUNKS (512 BLOCKS)
+[minimap] teleport -> (17527.5, 128.6, 11209.5)
+[cmd] /medieval -> TELEPORT TO MEDIEVAL CITY
+[herd] spawned 0 animals
+[farlod] built 384x384 cells in 76 ms
+[     8.706] [boot] initial meshing done in 4323 ms (625 chunks)
+[farlod] built 384x384 cells in 24 ms
+[dlss] DLSS feature created (853x480 -> 1280x720)
+[     9.229] [present] frame 1 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     9.657] [present] frame 2 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[     9.715] [present] frame 3 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[minimap] landed -> (17527.5, 129.6, 11209.5)
+[    18.729] [status] fps~66 pos=17591,11190 chunks=648 meshes=585 animals=28 mem=709MB
+[    28.741] [status] fps~71 pos=17635,11169 chunks=1160 meshes=1025 animals=28 mem=741MB
+[    38.745] [status] fps~62 pos=17635,11169 chunks=1632 meshes=1475 animals=28 mem=803MB
