@@ -1,0 +1,158 @@
+[2026-12-26 16:59:35] [ngx::util::openLogFileInPath:252] Logging to requested file (C:\Users\khong\Documents\Qwen\voxelgame\target\release/nvngx.log) enabled successfully
+[2026-12-26 16:59:35] [NGXLoadLibrary:34] Loaded NGXCore from path (vulkan-1.dll)
+[2026-12-26 16:59:35] [luidToNvPhysicalGpuHandle:124] Found matching adapter with NVAPI physical GPU handle: 0x300 and LUID: { 0x0, 0x15049 }
+[2026-12-26 16:59:35] [NGXCheckHardwareSupportUsingINF:286] Checking for key: NVSupportNGX, in the INF for GPU with physical handle: 0x300 and LUID: { 0x0, 0x15049 }
+[2026-12-26 16:59:35] [NGXCheckArchitectureSupport:205] Found matching adapter with NVAPI physical GPU handle: 0x300 and LUID: { 0x0, 0x15049 }
+[2026-12-26 16:59:35] [NGXGetPathUsingQAI:475] Checking for path to NGX using QueryAdapterInfo
+[2026-12-26 16:59:35] [NGXGetPathUsingQAI:512] Path to driverStore found using QAI: C:\Windows\System32\DriverStore\FileRepository\nv_dispsi.inf_amd64_671c0a23616db704
+[2026-12-26 16:59:35] [NGXGetPath:969] using path for models: C:\ProgramData/NVIDIA/NGX/models/
+[2026-12-26 16:59:35] [NGXGetPath:969] using path for models: C:\ProgramData/NVIDIA/NGX/models/
+[2026-12-26 16:59:35] [CreateSecurityDescriptor:94] security attributes generated successfully
+[2026-12-26 16:59:35] [CreateFolderWithACEs:154] using generated security descriptor for creating folder at: C:\ProgramData\NVIDIA\NGX\models
+[2026-12-26 16:59:35] [ModifyExistingFolderDACL:211] updated access control list for NGX cache (NGX cache should now be usable by all authenticated users)
+[2026-12-26 16:59:35] [NGXCreateModelsFolder:1070] model folder created: C:\ProgramData/NVIDIA/NGX/models/
+[2026-12-26 16:59:35] [NGXLoadConfig:1142] [dlss]
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_E658702=0.0.0
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_E658701=0.0.0
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9FEB50=1.0.108
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9FF4BC=1.0.108
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9FD524=1.0.108
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9DF510=1.3.106
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9CB0B8=1.0.108
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9E26B0=2.1.28
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9D48D0=1.0.108
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_E99B5EC=1.2.109
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9DFA64=1.0.108
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9FD6C0=1.0.108
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9CF688=2.2.15
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9D6F08=1.0.108
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9BF564=2.1.201
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9DB4F4=1.0.108
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9D2F5C=1.2.110
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9D7388=1.0.108
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9F5618=2.1.29
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9DAE68=1.2.109
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9D8C54=1.2.109
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9D3EF0=2.1.28
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9FACDC=2.1.201
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_F7361DC=2.1.28
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9C3560=2.1.201
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9B0430=2.1.28
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_E658700=310.9.16
+[2026-12-26 16:59:35] [NGXLoadConfig:1142] [dlisp]
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9CF688=2.1.15
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_E99B5EC=1.2.102
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_E658703=310.0.0
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9D8C54=1.2.106
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9D2F5C=1.2.106
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9DF510=1.3.101
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_B9DAE68=1.2.106
+[2026-12-26 16:59:35] [NGXLoadConfig:1142] [dlss_override]
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_E658700=310.9.16
+[2026-12-26 16:59:35] [NGXLoadConfig:1142] [dlssd]
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_E658700=310.9.16
+[2026-12-26 16:59:35] [NGXLoadConfig:1142] [dlssg]
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_E658700=310.9.16
+[2026-12-26 16:59:35] [NGXLoadConfig:1142] [sl_sdk_0]
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_E658703=2.14.16
+[2026-12-26 16:59:35] [NGXLoadConfig:1142] [sl_common_0]
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_E658703=2.14.16
+[2026-12-26 16:59:35] [NGXLoadConfig:1142] [sl_deepdvc_0]
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_E658703=2.14.16
+[2026-12-26 16:59:35] [NGXLoadConfig:1142] [sl_dlss_0]
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_E658703=2.14.16
+[2026-12-26 16:59:35] [NGXLoadConfig:1142] [sl_dlss_d_0]
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_E658703=2.14.16
+[2026-12-26 16:59:35] [NGXLoadConfig:1142] [sl_dlss_g_0]
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_E658703=2.14.16
+[2026-12-26 16:59:35] [NGXLoadConfig:1142] [sl_nis_0]
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_E658703=2.14.16
+[2026-12-26 16:59:35] [NGXLoadConfig:1142] [sl_nvperf_0]
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_E658703=2.14.16
+[2026-12-26 16:59:35] [NGXLoadConfig:1142] [sl_pcl_0]
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_E658703=2.14.16
+[2026-12-26 16:59:35] [NGXLoadConfig:1142] [sl_reflex_0]
+[2026-12-26 16:59:35] [NGXLoadConfig:1148] app_E658703=2.14.16
+[2026-12-26 16:59:35] [`anonymous-namespace'::LoadMappingFileData:268] listItem.engineVersion .* listItem.genericCMSId 86aa7b4
+[2026-12-26 16:59:35] [`anonymous-namespace'::LoadMappingFileData:282]  project id 3F9D696D4363312194B0ECB2671E899F cms id B9FBD50
+[2026-12-26 16:59:35] [`anonymous-namespace'::LoadMappingFileData:268] listItem.engineVersion .* listItem.genericCMSId 8618954
+[2026-12-26 16:59:35] [`anonymous-namespace'::LoadMappingFileData:268] listItem.engineVersion .* listItem.genericCMSId b9b05cc
+[2026-12-26 16:59:35] [`anonymous-namespace'::LoadMappingFileData:268] listItem.engineVersion .* listItem.genericCMSId 876232c
+[2026-12-26 16:59:35] [MapProjectId:1903] Found cms id 876232c for engine: custom engineVersion 1.0 projectID a0f57b54-1daf-4934-90ae-c4035c19df04
+[2026-12-26 16:59:36] [NGXDRSInit:347] NvAPI_DRS_FindApplicationByName -166
+[2026-12-26 16:59:36] [NGXInitContext:239] called from module voxelgame.exe at C:\Users\khong\Documents\Qwen\voxelgame\target\release
+[2026-12-26 16:59:36] [NGXLoadConfig:1142] [streamline-ota]
+[2026-12-26 16:59:36] [NGXLoadConfig:1148] app_84D32F0=1
+[2026-12-26 16:59:36] [NGXContextDenyListData::IsFeatureDenied:668] Feature dldenoiser, denial value 0 for Cms ID 876232c
+[2026-12-26 16:59:36] [`anonymous-namespace'::SnippetLocationInfo::load:673] NGXLoadFromPath failed: -1160773628
+[2026-12-26 16:59:36] [NGXSecureLoadFeature:1207] warning: ModuleName - nvngx_dldenoiser.dll doesn't exist in any of the search paths!
+[2026-12-26 16:59:36] [NGXReportStatusFeedback:1036] Override shared memory was opened successfully
+[2026-12-26 16:59:36] [NGXReportStatusFeedback:1048] Override shared memory was mapped successfully
+[2026-12-26 16:59:36] [NGXReportStatusFeedback:1077] Override feedback found available slot 0
+[2026-12-26 16:59:36] [NGXContextDenyListData::IsFeatureDenied:668] Feature dlss, denial value 0 for Cms ID 876232c
+[2026-12-26 16:59:36] [NGXLoadLibrary:34] Loaded NGXCore from path (C:\Users\khong\Documents\Qwen\voxelgame\target\release/nvngx_dlss.dll)
+[2026-12-26 16:59:36] [NGXValidateSnippetMetaData:1507] Validating snippet C:\Users\khong\Documents\Qwen\voxelgame\target\release/nvngx_dlss.dll
+[2026-12-26 16:59:36] [NGXValidateSnippetMetaData:1509] NGX CORE API version : 0x15, Snippet requires at least : 0x13
+[2026-12-26 16:59:36] [NGXValidateSnippetMetaData:1513] GPU architecture : 0x170, Snippet expects at least : 0x160
+[2026-12-26 16:59:36] [NGXValidateSnippetMetaData:1528] Driver support flags : 0xF(SEAMLESS_OTA|LINUX_EXTENDED_DRIVER_VERSIONS|API_SPECIFIC_POPULATE_PARAMS|REQUIRE_CMSID), Snippet required flags : 0xF(SEAMLESS_OTA|LINUX_EXTENDED_DRIVER_VERSIONS|API_SPECIFIC_POPULATE_PARAMS|REQUIRE_CMSID)
+[2026-12-26 16:59:36] [NGXValidateSnippetMetaData:1556] Driver version : 581.57, Snippet expects at least : 470.0
+[2026-12-26 16:59:36] [NGXValidateSnippetMetaData:1583] Snippet version : 310.1.0, Embedded app Id : E658703 (0)
+[2026-12-26 16:59:36] [`anonymous-namespace'::SnippetLocationInfo::load:673] NGXLoadFromPath failed: -1160773628
+[2026-12-26 16:59:36] [NGXSecureLoadFeature:1298] Feature dlss failed to load (cmsid 141959980) from cache
+[2026-12-26 16:59:36] [LaunchNGXUpdater:320] starting C:\Users\khong\Documents\Qwen\voxelgame\target\release\nvngx_update.exe with command line - C:\Users\khong\Documents\Qwen\voxelgame\target\release\nvngx_update.exe -api update -cmsid 101950511 -feature dlss -bootstrap  -gpuarch 352
+[2026-12-26 16:59:36] [LaunchNGXUpdater:321] process for NGX Updater created failed
+[2026-12-26 16:59:36] [NGXSecureLoadFeature:1318] unable to launch NGX Updater to download newer updates for generic snippets. Can only use files that have already been downloaded to the cache.
+[2026-12-26 16:59:36] [`anonymous-namespace'::SnippetLocationInfo::load:673] NGXLoadFromPath failed: -1160773628
+[2026-12-26 16:59:36] [NGXSecureLoadFeature:1298] Feature dlss failed to load (cmsid 241534723) from cache
+[2026-12-26 16:59:36] [LaunchNGXUpdater:320] starting C:\Users\khong\Documents\Qwen\voxelgame\target\release\nvngx_update.exe with command line - C:\Users\khong\Documents\Qwen\voxelgame\target\release\nvngx_update.exe -api update -cmsid 0 -feature dlss -bootstrap  -gpuarch 352
+[2026-12-26 16:59:36] [LaunchNGXUpdater:321] process for NGX Updater created failed
+[2026-12-26 16:59:36] [NGXSecureLoadFeature:1318] unable to launch NGX Updater to download newer updates for generic snippets. Can only use files that have already been downloaded to the cache.
+[2026-12-26 16:59:36] [LaunchNGXUpdater:320] starting C:\Users\khong\Documents\Qwen\voxelgame\target\release\nvngx_update.exe with command line - C:\Users\khong\Documents\Qwen\voxelgame\target\release\nvngx_update.exe -api update -cmsid 1 -feature dlss -bootstrap  -gpuarch 352
+[2026-12-26 16:59:36] [LaunchNGXUpdater:321] process for NGX Updater created failed
+[2026-12-26 16:59:36] [NGXSecureLoadFeature:1318] unable to launch NGX Updater to download newer updates for generic snippets. Can only use files that have already been downloaded to the cache.
+[2026-12-26 16:59:36] [LaunchNGXUpdater:320] starting C:\Users\khong\Documents\Qwen\voxelgame\target\release\nvngx_update.exe with command line - C:\Users\khong\Documents\Qwen\voxelgame\target\release\nvngx_update.exe -api update -cmsid 2 -feature dlss -bootstrap  -gpuarch 352
+[2026-12-26 16:59:36] [LaunchNGXUpdater:321] process for NGX Updater created failed
+[2026-12-26 16:59:36] [NGXSecureLoadFeature:1318] unable to launch NGX Updater to download newer updates for generic snippets. Can only use files that have already been downloaded to the cache.
+[2026-12-26 16:59:37] [LaunchNGXUpdater:320] starting C:\Users\khong\Documents\Qwen\voxelgame\target\release\nvngx_update.exe with command line - C:\Users\khong\Documents\Qwen\voxelgame\target\release\nvngx_update.exe -api update -cmsid 3 -feature dlss -bootstrap  -gpuarch 352
+[2026-12-26 16:59:37] [LaunchNGXUpdater:321] process for NGX Updater created failed
+[2026-12-26 16:59:37] [NGXSecureLoadFeature:1318] unable to launch NGX Updater to download newer updates for generic snippets. Can only use files that have already been downloaded to the cache.
+[2026-12-26 16:59:37] [`anonymous-namespace'::SnippetLocationInfo::load:673] NGXLoadFromPath failed: -1160773628
+[2026-12-26 16:59:37] [NGXSecureLoadFeature:1414] app 876232C feature dlss snippet: C:\Users\khong\Documents\Qwen\voxelgame\target\release/nvngx_dlss.dll version: 310.1.0
+[2026-12-26 16:59:37] [NGXLoadFeature:1484] Setting show info tip callback for dlss
+[2026-12-26 16:59:37] [NGXLoadFeature:1494] Setting telemetry callback for dlss [schema 3.0+]
+[2026-12-26 16:59:37] [NGXContextDenyListData::IsFeatureDenied:668] Feature dlinpainting, denial value 0 for Cms ID 876232c
+[2026-12-26 16:59:37] [`anonymous-namespace'::SnippetLocationInfo::load:673] NGXLoadFromPath failed: -1160773628
+[2026-12-26 16:59:37] [NGXSecureLoadFeature:1207] warning: ModuleName - nvngx_dlinpainting.dll doesn't exist in any of the search paths!
+[2026-12-26 16:59:37] [NGXContextDenyListData::IsFeatureDenied:668] Feature dlisr, denial value 0 for Cms ID 876232c
+[2026-12-26 16:59:37] [`anonymous-namespace'::SnippetLocationInfo::load:673] NGXLoadFromPath failed: -1160773628
+[2026-12-26 16:59:37] [NGXSecureLoadFeature:1207] warning: ModuleName - nvngx_dlisr.dll doesn't exist in any of the search paths!
+[2026-12-26 16:59:37] [NGXContextDenyListData::IsFeatureDenied:668] Feature dlslowmo, denial value 0 for Cms ID 876232c
+[2026-12-26 16:59:37] [`anonymous-namespace'::SnippetLocationInfo::load:673] NGXLoadFromPath failed: -1160773628
+[2026-12-26 16:59:37] [NGXSecureLoadFeature:1207] warning: ModuleName - nvngx_dlslowmo.dll doesn't exist in any of the search paths!
+[2026-12-26 16:59:37] [NGXContextDenyListData::IsFeatureDenied:668] Feature dlvsr, denial value 0 for Cms ID 876232c
+[2026-12-26 16:59:37] [`anonymous-namespace'::SnippetLocationInfo::load:673] NGXLoadFromPath failed: -1160773628
+[2026-12-26 16:59:37] [NGXSecureLoadFeature:1207] warning: ModuleName - nvngx_dlvsr.dll doesn't exist in any of the search paths!
+[2026-12-26 16:59:37] [NGXContextDenyListData::IsFeatureDenied:668] Feature dlcolorize, denial value 0 for Cms ID 876232c
+[2026-12-26 16:59:37] [`anonymous-namespace'::SnippetLocationInfo::load:673] NGXLoadFromPath failed: -1160773628
+[2026-12-26 16:59:37] [NGXSecureLoadFeature:1207] warning: ModuleName - nvngx_dlcolorize.dll doesn't exist in any of the search paths!
+[2026-12-26 16:59:37] [NGXContextDenyListData::IsFeatureDenied:668] Feature dlstyletransfer, denial value 0 for Cms ID 876232c
+[2026-12-26 16:59:37] [`anonymous-namespace'::SnippetLocationInfo::load:673] NGXLoadFromPath failed: -1160773628
+[2026-12-26 16:59:37] [NGXSecureLoadFeature:1207] warning: ModuleName - nvngx_dlstyletransfer.dll doesn't exist in any of the search paths!
+[2026-12-26 16:59:37] [NGXContextDenyListData::IsFeatureDenied:668] Feature dlvdenoiser, denial value 0 for Cms ID 876232c
+[2026-12-26 16:59:37] [`anonymous-namespace'::SnippetLocationInfo::load:673] NGXLoadFromPath failed: -1160773628
+[2026-12-26 16:59:37] [NGXSecureLoadFeature:1207] warning: ModuleName - nvngx_dlvdenoiser.dll doesn't exist in any of the search paths!
+[2026-12-26 16:59:37] [NGXContextDenyListData::IsFeatureDenied:668] Feature dlisp, denial value 0 for Cms ID 876232c
+[2026-12-26 16:59:37] [`anonymous-namespace'::SnippetLocationInfo::load:673] NGXLoadFromPath failed: -1160773628
+[2026-12-26 16:59:37] [NGXSecureLoadFeature:1207] warning: ModuleName - nvngx_dlisp.dll doesn't exist in any of the search paths!
+[2026-12-26 16:59:37] [NGXContextDenyListData::IsFeatureDenied:668] Feature dlresolve, denial value 0 for Cms ID 876232c
+[2026-12-26 16:59:37] [`anonymous-namespace'::SnippetLocationInfo::load:673] NGXLoadFromPath failed: -1160773628
+[2026-12-26 16:59:37] [NGXSecureLoadFeature:1207] warning: ModuleName - nvngx_dlresolve.dll doesn't exist in any of the search paths!
+[2026-12-26 16:59:37] [NGXContextDenyListData::IsFeatureDenied:668] Feature dlssg, denial value 0 for Cms ID 876232c
+[2026-12-26 16:59:37] [`anonymous-namespace'::SnippetLocationInfo::load:673] NGXLoadFromPath failed: -1160773628
+[2026-12-26 16:59:37] [NGXSecureLoadFeature:1207] warning: ModuleName - nvngx_dlssg.dll doesn't exist in any of the search paths!
+[2026-12-26 16:59:37] [NGXContextDenyListData::IsFeatureDenied:668] Feature deepdvc, denial value 0 for Cms ID 876232c
+[2026-12-26 16:59:37] [`anonymous-namespace'::SnippetLocationInfo::load:673] NGXLoadFromPath failed: -1160773628
+[2026-12-26 16:59:37] [NGXSecureLoadFeature:1207] warning: ModuleName - nvngx_deepdvc.dll doesn't exist in any of the search paths!
+[2026-12-26 16:59:37] [NGXContextDenyListData::IsFeatureDenied:668] Feature dlssd, denial value 0 for Cms ID 876232c
+[2026-12-26 16:59:37] [`anonymous-namespace'::SnippetLocationInfo::load:673] NGXLoadFromPath failed: -1160773628
+[2026-12-26 16:59:37] [NGXSecureLoadFeature:1207] warning: ModuleName

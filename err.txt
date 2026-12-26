@@ -1,0 +1,125 @@
+[dlss] trying C:\Users\khong\Documents\Qwen\voxelgame\target\release\_nvngx.dll
+[dlss] loaded library, resolving symbols
+[dlss] loaded NGX runtime from C:\Users\khong\Documents\Qwen\voxelgame\target\release\_nvngx.dll
+[gpu] backend=Vulkan name="NVIDIA GeForce RTX 3090" device_type=DiscreteGpu driver="NVIDIA"
+[dlss] init args: inst=0x1c61c8e8680 phys=0x1c61cb84140 dev=0x1c6221f42f0 gipa=0x7ff83a42ebf0 gdpa=0x7ff83a42a140
+[dlss] required device extensions (4): ["VK_NVX_binary_import", "VK_NVX_image_view_handle", "VK_EXT_buffer_device_address", "VK_KHR_push_descriptor"]
+[dlss] calling NVSDK_NGX_VULKAN_Init (core=true)...
+[dlss] using NVSDK_NGX_VULKAN_Init_ProjectID (custom engine)
+[dlss] NVSDK_NGX_VULKAN_Init returned 0x00000001
+[dlss] NGX initialised on Vulkan device
+[dlss] init_vulkan => true
+[dlss] NGX runtime loaded from C:\Windows\System32\DriverStore\FileRepository\nv_dispsi.inf_amd64_671c0a23616db704\_nvngx.dll
+[vanilla] Soulshale terrain generator ready (seed 12345, sea level 63)
+[gen] 8 targets -> 8 chunks in 176 ms (22.0 ms/chunk) cache=25
+[gen] 8 targets -> 16 chunks in 181 ms (22.7 ms/chunk) cache=49
+[gen] 8 targets -> 18 chunks in 93 ms (11.6 ms/chunk) cache=63
+[gen] 8 targets -> 16 chunks in 122 ms (15.3 ms/chunk) cache=76
+[gen] 8 targets -> 17 chunks in 131 ms (16.4 ms/chunk) cache=93
+[gen] 8 targets -> 17 chunks in 83 ms (10.4 ms/chunk) cache=103
+[gen] 8 targets -> 16 chunks in 95 ms (11.9 ms/chunk) cache=116
+[gen] 8 targets -> 16 chunks in 129 ms (16.1 ms/chunk) cache=129
+[gen] 8 targets -> 18 chunks in 116 ms (14.5 ms/chunk) cache=140
+[gen] 8 targets -> 17 chunks in 86 ms (10.8 ms/chunk) cache=152
+[gen] 8 targets -> 18 chunks in 112 ms (14.0 ms/chunk) cache=165
+[gen] 8 targets -> 19 chunks in 142 ms (17.8 ms/chunk) cache=177
+[gen] 8 targets -> 18 chunks in 76 ms (9.4 ms/chunk) cache=186
+[gen] 8 targets -> 18 chunks in 52 ms (6.5 ms/chunk) cache=190
+[gen] 8 targets -> 20 chunks in 68 ms (8.5 ms/chunk) cache=195
+[gen] 8 targets -> 15 chunks in 132 ms (16.5 ms/chunk) cache=213
+[gen] 8 targets -> 16 chunks in 95 ms (11.9 ms/chunk) cache=231
+[gen] 8 targets -> 19 chunks in 80 ms (10.0 ms/chunk) cache=240
+[gen] 8 targets -> 19 chunks in 108 ms (13.5 ms/chunk) cache=249
+[gen] 8 targets -> 19 chunks in 117 ms (14.6 ms/chunk) cache=261
+[gen] 8 targets -> 16 chunks in 69 ms (8.6 ms/chunk) cache=269
+[gen] 8 targets -> 19 chunks in 89 ms (11.2 ms/chunk) cache=280
+[gen] 8 targets -> 17 chunks in 77 ms (9.6 ms/chunk) cache=289
+[gen] 8 targets -> 17 chunks in 122 ms (15.2 ms/chunk) cache=300
+[gen] 8 targets -> 20 chunks in 155 ms (19.3 ms/chunk) cache=313
+[gen] 8 targets -> 18 chunks in 127 ms (15.8 ms/chunk) cache=322
+[gen] 8 targets -> 16 chunks in 85 ms (10.6 ms/chunk) cache=327
+[gen] 8 targets -> 17 chunks in 112 ms (14.0 ms/chunk) cache=340
+[gen] 8 targets -> 20 chunks in 86 ms (10.8 ms/chunk) cache=351
+[gen] 8 targets -> 17 chunks in 85 ms (10.6 ms/chunk) cache=360
+[gen] 8 targets -> 17 chunks in 101 ms (12.6 ms/chunk) cache=373
+[gen] 8 targets -> 18 chunks in 68 ms (8.5 ms/chunk) cache=380
+[gen] 8 targets -> 15 chunks in 74 ms (9.2 ms/chunk) cache=388
+[gen] 8 targets -> 19 chunks in 77 ms (9.7 ms/chunk) cache=391
+[gen] 8 targets -> 18 chunks in 149 ms (18.6 ms/chunk) cache=401
+[gen] 8 targets -> 15 chunks in 144 ms (18.0 ms/chunk) cache=412
+[gen] 8 targets -> 15 chunks in 81 ms (10.1 ms/chunk) cache=423
+[gen] 8 targets -> 16 chunks in 90 ms (11.3 ms/chunk) cache=433
+[gen] 8 targets -> 16 chunks in 177 ms (22.1 ms/chunk) cache=448
+[gen] 8 targets -> 20 chunks in 87 ms (10.9 ms/chunk) cache=459
+[gen] 8 targets -> 20 chunks in 92 ms (11.5 ms/chunk) cache=472
+[gen] 8 targets -> 19 chunks in 165 ms (20.6 ms/chunk) cache=482
+[gen] 8 targets -> 16 chunks in 94 ms (11.7 ms/chunk) cache=492
+[gen] 8 targets -> 19 chunks in 134 ms (16.7 ms/chunk) cache=508
+[gen] 8 targets -> 18 chunks in 95 ms (11.9 ms/chunk) cache=508
+[gen] 8 targets -> 18 chunks in 190 ms (23.8 ms/chunk) cache=515
+[gen] 8 targets -> 17 chunks in 123 ms (15.4 ms/chunk) cache=517
+[gen] 8 targets -> 16 chunks in 69 ms (8.6 ms/chunk) cache=524
+[gen] 8 targets -> 17 chunks in 125 ms (15.7 ms/chunk) cache=521
+[gen] 8 targets -> 21 chunks in 148 ms (18.5 ms/chunk) cache=532
+[gen] 8 targets -> 21 chunks in 103 ms (12.8 ms/chunk) cache=537
+[gen] 8 targets -> 21 chunks in 238 ms (29.8 ms/chunk) cache=549
+[gen] 8 targets -> 15 chunks in 161 ms (20.1 ms/chunk) cache=540
+[gen] 8 targets -> 16 chunks in 329 ms (41.1 ms/chunk) cache=524
+[gen] 8 targets -> 15 chunks in 181 ms (22.6 ms/chunk) cache=530
+[gen] 8 targets -> 21 chunks in 178 ms (22.2 ms/chunk) cache=538
+[gen] 8 targets -> 19 chunks in 240 ms (30.0 ms/chunk) cache=529
+[gen] 8 targets -> 20 chunks in 178 ms (22.3 ms/chunk) cache=536
+[gen] 8 targets -> 19 chunks in 143 ms (17.8 ms/chunk) cache=547
+[gen] 8 targets -> 18 chunks in 165 ms (20.6 ms/chunk) cache=564
+[gen] 7 targets -> 16 chunks in 162 ms (23.2 ms/chunk) cache=518
+[gen] 8 targets -> 19 chunks in 139 ms (17.4 ms/chunk) cache=532
+[gen] 7 targets -> 15 chunks in 70 ms (10.0 ms/chunk) cache=539
+[gen] 8 targets -> 19 chunks in 275 ms (34.4 ms/chunk) cache=526
+[gen] 8 targets -> 20 chunks in 128 ms (16.0 ms/chunk) cache=547
+[gen] 2 targets -> 9 chunks in 25 ms (12.7 ms/chunk) cache=529
+[gen] 4 targets -> 10 chunks in 90 ms (22.6 ms/chunk) cache=480
+[gen] 8 targets -> 18 chunks in 128 ms (16.0 ms/chunk) cache=491
+[gen] 8 targets -> 18 chunks in 134 ms (16.8 ms/chunk) cache=474
+[gen] 8 targets -> 22 chunks in 225 ms (28.1 ms/chunk) cache=479
+[gen] 8 targets -> 19 chunks in 156 ms (19.4 ms/chunk) cache=496
+[gen] 8 targets -> 19 chunks in 107 ms (13.4 ms/chunk) cache=504
+[gen] 8 targets -> 20 chunks in 128 ms (15.9 ms/chunk) cache=494
+[gen] 7 targets -> 15 chunks in 117 ms (16.7 ms/chunk) cache=492
+[gen] 5 targets -> 12 chunks in 65 ms (13.1 ms/chunk) cache=451
+[gen] 6 targets -> 14 chunks in 124 ms (20.7 ms/chunk) cache=461
+[gen] 8 targets -> 18 chunks in 127 ms (15.9 ms/chunk) cache=454
+[gen] 8 targets -> 16 chunks in 93 ms (11.6 ms/chunk) cache=451
+[gen] 8 targets -> 17 chunks in 89 ms (11.2 ms/chunk) cache=439
+[gen] 4 targets -> 9 chunks in 66 ms (16.6 ms/chunk) cache=431
+[gen] 4 targets -> 10 chunks in 53 ms (13.3 ms/chunk) cache=428
+[gen] 2 targets -> 6 chunks in 29 ms (14.7 ms/chunk) cache=422
+[gen] 1 targets -> 4 chunks in 25 ms (25.0 ms/chunk) cache=419
+[1798279188.459] [boot] initial worldgen: 625 chunks ready in 10762 ms
+[spawn] no shoreline candidate (land 19249, flat 17467); using best land [-171.5, 156.62, -28.5]
+[1798279192.198] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[pond] candidate score 1394 at (-108, -1) top=grass
+[pond] candidate score 1394 at (-168, -121) top=grass
+[pond] candidate score 1394 at (-168, -85) top=grass
+[pond] candidate score 1394 at (-168, -49) top=grass
+[pond] candidate score 1394 at (-168, -43) top=grass
+[pond] candidate score 1394 at (-168, -25) top=grass
+[pond] candidate score 1394 at (-168, -19) top=grass
+[pond] candidate score 1394 at (-168, -13) top=grass
+[pond] valley: 699 trees, 59 river pts, 600 rail pts, 19 houses, 3 paths
+[pond] Swiss lake at (-168, -133), water level 154, 206 chunks reshaped, spawn [-154.5, 167.62, -103.5]
+[region] Zermatt at (509, -379), water level 160, 0 chunks reshaped
+[region] Paris at (-7345, -2678)
+[region] Paris at (-7345, -2678), ground level 166, 0 chunks reshaped, 2 landmarks
+[medieval] decoded 502580 columns, 996316 shell blocks palette 48 crop 700x720 at (17489, 10975)
+[region] Medieval City at (17849, 11115)
+[region] Medieval City at (17849, 11115), ground level 128, 0 chunks reshaped
+[cmd] /time 16 -> TIME SET TO 0.67 (16.0H)
+[spawn] CAM override -> [-150.0, 180.0, -90.0]
+[herd] spawned 28 animals
+[1798279197.977] [mesh] remeshed 625/625 chunks in 4422.4 ms
+[1798279197.977] [boot] initial meshing done in 4423 ms (625 chunks)
+[1798279197.978] [resize] to 2848x1616
+[1798279198.110] [resize] done in 132.7 ms
+[1798279198.111] [resize] to 1280x720
+[1798279198.243] [resize] done in 131.9 ms
+[1798279198.243] [resize] to 1280x720

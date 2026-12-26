@@ -60,7 +60,7 @@ pub struct RenderResources {
     pub shadow_view: wgpu::TextureView,
     pub shadow_pipeline: wgpu::RenderPipeline,
     pub shadow_sampler: wgpu::Sampler,
-    /// Bind group for the shadow pass (camera/light matrix only).
+    /// Bind group for the shadow pass (camera + atlas + sampler, no shadow map).
     pub shadow_bind_group: wgpu::BindGroup,
 }
 
@@ -1176,18 +1176,49 @@ pub fn create_resources(
     // It only needs the camera/light uniform (binding 0), so it uses its own
     // minimal bind-group layout — binding the shadow map as a resource while
     // also rendering into it would be a usage conflict.
+    // Shadow pass bind group: camera uniform + atlas + sampler (so `fs_shadow`
+    // can alpha-cutout plant/leaf silhouettes). It must NOT include the shadow
+    // map itself — the shadow view is the depth attachment of this pass, and a
+    // texture cannot be both a render target and a sampled resource in one pass.
     let shadow_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("shadow_bgl"),
-        entries: &[wgpu::BindGroupLayoutEntry {
-            binding: 0,
-            visibility: wgpu::ShaderStages::VERTEX,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
-                has_dynamic_offset: false,
-                min_binding_size: None,
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
             },
-            count: None,
-        }],
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 2,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+        ],
+    });
+    let shadow_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("shadow_bind_group"),
+        layout: &shadow_bgl,
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: camera_buffer.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&atlas_view) },
+            wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(&atlas_sampler) },
+        ],
     });
     let shadow_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("shadow_pl"),
@@ -1203,7 +1234,14 @@ pub fn create_resources(
             buffers: &[mesh_vertex_buffer_layout()],
             compilation_options: wgpu::PipelineCompilationOptions::default(),
         },
-        fragment: None,
+        fragment: Some(wgpu::FragmentState {
+            module: &scene_shader,
+            entry_point: "fs_shadow",
+            // The shadow pass has no color attachment (depth only); the
+            // fragment shader only discards transparent pixels.
+            targets: &[],
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+        }),
         primitive: wgpu::PrimitiveState {
             cull_mode: None,
             ..Default::default()
@@ -1222,16 +1260,6 @@ pub fn create_resources(
         multisample: wgpu::MultisampleState::default(),
         multiview: None,
     });
-    // The shadow pass reuses the scene bind group (it only needs the light
-    // matrix from the camera uniform, which is the same buffer).
-    let shadow_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("shadow_bind_group"),
-        layout: &shadow_bgl,
-        entries: &[
-            wgpu::BindGroupEntry { binding: 0, resource: camera_buffer.as_entire_binding() },
-        ],
-    });
-
     RenderResources {
         scene_pipeline,
         cutout_pipeline,
@@ -1316,6 +1344,9 @@ pub struct PostUniforms {
 /// Load `vkGetInstanceProcAddr` directly from the Vulkan loader DLL.
 fn load_vk_get_instance_proc_addr() -> *mut std::ffi::c_void {
     // Leak the library so the function pointer stays valid for the process.
+    #[cfg(target_arch = "wasm32")]
+    return std::ptr::null_mut();
+    #[cfg(not(target_arch = "wasm32"))]
     if let Ok(lib) = unsafe { libloading::Library::new("vulkan-1.dll") } {
         if let Ok(f) = unsafe {
             lib.get::<unsafe extern "system" fn() -> *mut std::ffi::c_void>(b"vkGetInstanceProcAddr\0")
@@ -1330,6 +1361,9 @@ fn load_vk_get_instance_proc_addr() -> *mut std::ffi::c_void {
 
 /// Load `vkGetDeviceProcAddr` directly from the Vulkan loader DLL.
 fn load_vk_get_device_proc_addr() -> *mut std::ffi::c_void {
+    #[cfg(target_arch = "wasm32")]
+    return std::ptr::null_mut();
+    #[cfg(not(target_arch = "wasm32"))]
     if let Ok(lib) = unsafe { libloading::Library::new("vulkan-1.dll") } {
         if let Ok(f) = unsafe {
             lib.get::<unsafe extern "system" fn() -> *mut std::ffi::c_void>(b"vkGetDeviceProcAddr\0")
@@ -1349,6 +1383,13 @@ pub fn init_dlss_vulkan(
     adapter: &wgpu::Adapter,
     dlss: &mut crate::dlss::DlssInstance,
 ) -> bool {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (device, adapter, dlss);
+        return false; // NGX/Vulkan DLLs don't exist on the web.
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
     use wgpu::hal::api::Vulkan;
     use std::ffi::c_void;
     use ash::vk::Handle;
@@ -1389,6 +1430,9 @@ pub fn init_dlss_vulkan(
 
         dlss.init_vulkan(raw_instance, raw_physical, raw_device, get_proc, get_dev_proc)
     }
+    }
+    #[cfg(target_arch = "wasm32")]
+    false
 }
 /// Create the DLSS feature on the device. Returns true on success.
 #[allow(dead_code)]
@@ -1400,6 +1444,13 @@ pub fn create_dlss_feature(
     target_w: u32,
     target_h: u32,
 ) -> bool {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (device, dlss, render_w, render_h, target_w, target_h);
+        return false; // NGX/Vulkan DLLs don't exist on the web.
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
     use wgpu::hal::api::Vulkan;
     use ash::vk::Handle;
     use std::ffi::c_void;
@@ -1421,6 +1472,9 @@ pub fn create_dlss_feature(
         target_w,
         target_h,
     )
+    }
+    #[cfg(target_arch = "wasm32")]
+    false
 }
 
 pub fn perspective(fov_radians: f32, near: f32, far: f32) -> [[f32; 4]; 4] {

@@ -389,7 +389,7 @@ fn shade_surface(inp: ShadeInput, sun: vec3<f32>) -> vec3<f32> {
     let sky_energy_fill = select(0.15, 0.32, foliage) * sky;
     let crown_fill = leaf_exposure * sky * (0.30 + 0.16 * max(sky_normal.y, 0.0));
     let shade_access = open_sky * smoothstep(0.50, 0.90, sky_level) * (1.0 - visibility);
-    let shaded_fill = select(0.06, 0.32, foliage || inp.leaves)
+    let shaded_fill = select(0.06, 0.45, foliage || inp.leaves)
         * sky * shade_access * sun_p * (1.0 - smoothstep(0.04, 0.95, camera.time.z));
     let day_access = sky + open_sky * (sky_level_fill + sky_energy_fill) * facing_sky + crown_fill + shaded_fill;
     let ambient = mix(NIGHT_AMBIENT * (NIGHT_BRIGHTNESS * 0.18 * sky),
@@ -546,9 +546,41 @@ fn vs_main(input: VertexInput) -> VertexOutput {
 }
 
 // Shadow pass: render geometry from the sun's point of view into the shadow map.
+// The fragment shader discards transparent (alpha < cutout) pixels so plant
+// and leaf shadows match their silhouettes instead of solid slabs.
+struct ShadowOutput {
+    @builtin(position) pos: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) block_type: f32,
+};
+
 @vertex
-fn vs_shadow(input: VertexInput) -> @builtin(position) vec4<f32> {
-    return camera.light_view_proj * vec4<f32>(input.position, 1.0);
+fn vs_shadow(input: VertexInput) -> ShadowOutput {
+    var out: ShadowOutput;
+    out.pos = camera.light_view_proj * vec4<f32>(input.position, 1.0);
+    out.uv = input.uv;
+    out.block_type = input.block_type;
+    return out;
+}
+
+@fragment
+fn fs_shadow(input: ShadowOutput) -> @location(0) vec4<f32> {
+    let is_plant = (input.block_type >= 12.0 && input.block_type <= 15.0)
+        || (input.block_type >= 34.0 && input.block_type <= 50.0);
+    let is_leaves = input.block_type == 9.0 || input.block_type == 28.0
+        || input.block_type == 30.0 || input.block_type == 52.0;
+    // Plants cast a solid shadow: the tall-grass tile is only ~2% opaque (thin
+    // blades), so alpha-testing it in the shadow map throws almost every texel
+    // away and the ground under a meadow stays fully lit. A solid crossed quad
+    // reads as a soft grass clump shadow, like foliage in Minecraft.
+    if (is_plant) {
+        return vec4<f32>(1.0);
+    }
+    let threshold = select(0.1, 0.2, is_leaves);
+    if (textureSample(atlas_tex, atlas_sampler, input.uv).a < threshold) {
+        discard;
+    }
+    return vec4<f32>(1.0);
 }
 
 @fragment
@@ -599,11 +631,12 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         let vivid = mix(vec3<f32>(luma), tex.rgb, 1.18) * 1.12;
         albedo = mix(tex.rgb, vivid, 0.75);
     } else if (is_tall_grass) {
-        // Keep the natural green of the texture, just pull it slightly toward
-        // the lush grass tint so ground cover blends with the grass top.
+        // The tall-grass tile is a pale olive fringe; pull it strongly toward
+        // the lush grass tint so ground cover reads as green blades instead of
+        // washed-out straw.
         let luma = dot(tex.rgb, vec3<f32>(0.299, 0.587, 0.114));
-        let lush = vec3<f32>(0.21, 0.40, 0.14) * (0.42 + luma * 1.15);
-        albedo = mix(tex.rgb, lush, 0.45);
+        let lush = vec3<f32>(0.17, 0.37, 0.11) * (0.36 + luma * 1.05);
+        albedo = mix(tex.rgb, lush, 0.70);
     } else if (is_leaves) {
         // Slightly richer leaf colour, but keep the texture's own detail.
         let luma = dot(tex.rgb, vec3<f32>(0.299, 0.587, 0.114));

@@ -352,7 +352,10 @@ type FnEvaluateFeature = unsafe extern "system" fn(
 // ---------------------------------------------------------------------------
 
 struct NgxRuntime {
+    #[cfg(not(target_arch = "wasm32"))]
     _lib: libloading::Library,
+    #[cfg(target_arch = "wasm32")]
+    _lib: (),
     /// True if this is the NGX Core (`_nvngx.dll`), which uses the short 6-arg
     /// init signature. False for the SDK dispatcher (9-arg).
     is_core: bool,
@@ -406,6 +409,10 @@ fn ngx_dll_candidates() -> Vec<PathBuf> {
 }
 
 fn load_runtime() -> Option<NgxRuntime> {
+    #[cfg(target_arch = "wasm32")]
+    return None; // NGX DLLs don't exist on the web.
+    #[cfg(not(target_arch = "wasm32"))]
+    {
     for path in ngx_dll_candidates() {
         if !path.exists() {
             continue;
@@ -530,6 +537,9 @@ fn load_runtime() -> Option<NgxRuntime> {
         }
     }
     None
+    }
+    #[cfg(target_arch = "wasm32")]
+    None
 }
 
 fn runtime() -> &'static Option<NgxRuntime> {
@@ -549,7 +559,7 @@ pub fn runtime_loaded() -> bool {
 pub fn sdk_path() -> PathBuf {
     crate::world::env_var("DLSS_NGX_DLL")
         .map(PathBuf::from)
-        .unwrap_or_else(|_| {
+        .unwrap_or_else(|| {
             PathBuf::from(
                 r"C:\Windows\System32\DriverStore\FileRepository\nv_dispsi.inf_amd64_671c0a23616db704\_nvngx.dll",
             )

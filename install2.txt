@@ -1,0 +1,5 @@
+error: the argument '--locked' cannot be used multiple times
+
+Usage: cargo.exe install [OPTIONS] [CRATE[@<VER>]]...
+
+For more information, try '--help'.

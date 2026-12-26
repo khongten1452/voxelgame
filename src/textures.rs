@@ -111,7 +111,10 @@ const TEX_WOOD_TOP: &[u8] = include_bytes!("../assets/blocks/oak_log_top.png");
 const TEX_LEAVES: &[u8] = include_bytes!("../assets/blocks/oak_leaves.png");
 const TEX_PLANKS: &[u8] = include_bytes!("../assets/blocks/oak_planks.png");
 const TEX_GLASS: &[u8] = include_bytes!("../assets/blocks/glass.png");
-const TEX_TALL_GRASS: &[u8] = include_bytes!("../assets/blocks/tall_grass_top.png");
+// The Stratum "tall_grass" pack is split into bottom (dense, full clump) and
+// top (sparse tips only, ~2% coverage). Using the top tile alone rendered a
+// thin, pale straw-colored tuft; the bottom tile is the full grass clump.
+const TEX_TALL_GRASS: &[u8] = include_bytes!("../assets/blocks/tall_grass_bottom.png");
 const TEX_DANDELION: &[u8] = include_bytes!("../assets/blocks/dandelion.png");
 const TEX_POPPY: &[u8] = include_bytes!("../assets/blocks/poppy.png");
 const TEX_CORNFLOWER: &[u8] = include_bytes!("../assets/blocks/cornflower.png");

@@ -1,0 +1,2418 @@
+warning: trailing semicolon in macro used in expression position
+  --> vendor\wgpu-hal\build.rs:2:5
+   |
+ 2 | /     cfg_aliases::cfg_aliases! {
+ 3 | |         native: { not(target_arch = "wasm32") },
+ 4 | |         send_sync: { any(
+ 5 | |             not(target_arch = "wasm32"),
+...  |
+13 | |         vulkan: { all(not(target_arch = "wasm32"), feature = "vulkan") }
+14 | |     }
+   | |_____^
+   |
+   = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+   = note: for more information, see issue #79813 <https://github.com/rust-lang/rust/issues/79813>
+   = note: `#[warn(semicolon_in_expressions_from_non_local_macros)]` (part of `#[warn(future_incompatible)]`) on by default
+   = note: this warning originates in the macro `$crate::cfg_aliases` which comes from the expansion of the macro `cfg_aliases::cfg_aliases` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: trailing semicolon in macro used in expression position
+  --> vendor\wgpu-hal\build.rs:2:5
+   |
+ 2 | /     cfg_aliases::cfg_aliases! {
+ 3 | |         native: { not(target_arch = "wasm32") },
+ 4 | |         send_sync: { any(
+ 5 | |             not(target_arch = "wasm32"),
+...  |
+13 | |         vulkan: { all(not(target_arch = "wasm32"), feature = "vulkan") }
+14 | |     }
+   | |_____^
+   |
+   = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+   = note: for more information, see issue #79813 <https://github.com/rust-lang/rust/issues/79813>
+   = note: this warning originates in the macro `$crate::cfg_aliases` which comes from the expansion of the macro `cfg_aliases::cfg_aliases` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: `wgpu-hal` (build script) generated 70 warnings (68 duplicates)
+warning: unexpected `cfg` condition name: `dx12`
+   --> vendor\wgpu-hal\src\lib.rs:248:7
+    |
+248 | #[cfg(dx12)]
+    |       ^^^^ help: found config with similar value: `feature = "dx12"`
+    |
+    = help: expected names are: `docsrs`, `feature`, and `test` and 34 more
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(dx12)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(dx12)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+    = note: `#[warn(unexpected_cfgs)]` on by default
+
+warning: unexpected `cfg` condition name: `gles`
+   --> vendor\wgpu-hal\src\lib.rs:253:7
+    |
+253 | #[cfg(gles)]
+    |       ^^^^ help: found config with similar value: `feature = "gles"`
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(gles)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(gles)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `metal`
+   --> vendor\wgpu-hal\src\lib.rs:256:7
+    |
+256 | #[cfg(metal)]
+    |       ^^^^^ help: found config with similar value: `feature = "metal"`
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(metal)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(metal)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `vulkan`
+   --> vendor\wgpu-hal\src\lib.rs:259:7
+    |
+259 | #[cfg(vulkan)]
+    |       ^^^^^^ help: found config with similar value: `feature = "vulkan"`
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(vulkan)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(vulkan)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\adapter.rs:91:17
+    |
+ 91 |                 mem::size_of::<d3d12_ty::D3D12_FEATURE_DATA_FEATURE_LEVELS>() as _,
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+note: the lint level is defined here
+   --> vendor\wgpu-hal\src\lib.rs:242:5
+    |
+242 |     unused_qualifications,
+    |     ^^^^^^^^^^^^^^^^^^^^^
+help: remove the unnecessary path segments
+    |
+ 91 -                 mem::size_of::<d3d12_ty::D3D12_FEATURE_DATA_FEATURE_LEVELS>() as _,
+ 91 +                 size_of::<d3d12_ty::D3D12_FEATURE_DATA_FEATURE_LEVELS>() as _,
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\adapter.rs:114:17
+    |
+114 |                 mem::size_of::<d3d12_ty::D3D12_FEATURE_DATA_ARCHITECTURE>() as _,
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+114 -                 mem::size_of::<d3d12_ty::D3D12_FEATURE_DATA_ARCHITECTURE>() as _,
+114 +                 size_of::<d3d12_ty::D3D12_FEATURE_DATA_ARCHITECTURE>() as _,
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\adapter.rs:142:17
+    |
+142 |                 mem::size_of::<d3d12_ty::D3D12_FEATURE_DATA_D3D12_OPTIONS>() as _,
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+142 -                 mem::size_of::<d3d12_ty::D3D12_FEATURE_DATA_D3D12_OPTIONS>() as _,
+142 +                 size_of::<d3d12_ty::D3D12_FEATURE_DATA_D3D12_OPTIONS>() as _,
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\adapter.rs:153:21
+    |
+153 |                     mem::size_of::<d3d12_ty::D3D12_FEATURE_DATA_D3D12_OPTIONS2>() as _,
+    |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+153 -                     mem::size_of::<d3d12_ty::D3D12_FEATURE_DATA_D3D12_OPTIONS2>() as _,
+153 +                     size_of::<d3d12_ty::D3D12_FEATURE_DATA_D3D12_OPTIONS2>() as _,
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\adapter.rs:166:21
+    |
+166 |                     mem::size_of::<crate::dx12::types::D3D12_FEATURE_DATA_D3D12_OPTIONS3>() as _,
+    |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+166 -                     mem::size_of::<crate::dx12::types::D3D12_FEATURE_DATA_D3D12_OPTIONS3>() as _,
+166 +                     size_of::<crate::dx12::types::D3D12_FEATURE_DATA_D3D12_OPTIONS3>() as _,
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\adapter.rs:196:29
+    |
+196 | ...                   mem::size_of::<crate::dx12::types::D3D12_FEATURE_DATA_SHADER_MODEL>()
+    |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+196 -                             mem::size_of::<crate::dx12::types::D3D12_FEATURE_DATA_SHADER_MODEL>()
+196 +                             size_of::<crate::dx12::types::D3D12_FEATURE_DATA_SHADER_MODEL>()
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\adapter.rs:323:21
+    |
+323 |                     mem::size_of::<d3d12_ty::D3D12_FEATURE_DATA_FORMAT_SUPPORT>() as _,
+    |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+323 -                     mem::size_of::<d3d12_ty::D3D12_FEATURE_DATA_FORMAT_SUPPORT>() as _,
+323 +                     size_of::<d3d12_ty::D3D12_FEATURE_DATA_FORMAT_SUPPORT>() as _,
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\adapter.rs:339:17
+    |
+339 |                 mem::size_of::<d3d12_ty::D3D12_FEATURE_DATA_D3D12_OPTIONS1>() as _,
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+339 -                 mem::size_of::<d3d12_ty::D3D12_FEATURE_DATA_D3D12_OPTIONS1>() as _,
+339 +                 size_of::<d3d12_ty::D3D12_FEATURE_DATA_D3D12_OPTIONS1>() as _,
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\adapter.rs:418:54
+    |
+418 |                     max_storage_buffer_binding_size: crate::auxil::MAX_I32_BINDING_SIZE,
+    |                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+418 -                     max_storage_buffer_binding_size: crate::auxil::MAX_I32_BINDING_SIZE,
+418 +                     max_storage_buffer_binding_size: auxil::MAX_I32_BINDING_SIZE,
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\adapter.rs:551:17
+    |
+551 |                 mem::size_of::<d3d12_ty::D3D12_FEATURE_DATA_FORMAT_SUPPORT>() as _,
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+551 -                 mem::size_of::<d3d12_ty::D3D12_FEATURE_DATA_FORMAT_SUPPORT>() as _,
+551 +                 size_of::<d3d12_ty::D3D12_FEATURE_DATA_FORMAT_SUPPORT>() as _,
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\adapter.rs:568:37
+    |
+568 |                     DWORD::try_from(mem::size_of::<d3d12_ty::D3D12_FEATURE_DATA_FORMAT_SUPPORT>())
+    |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+568 -                     DWORD::try_from(mem::size_of::<d3d12_ty::D3D12_FEATURE_DATA_FORMAT_SUPPORT>())
+568 +                     DWORD::try_from(size_of::<d3d12_ty::D3D12_FEATURE_DATA_FORMAT_SUPPORT>())
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\adapter.rs:645:21
+    |
+645 |                     mem::size_of::<d3d12_ty::D3D12_FEATURE_DATA_MULTISAMPLE_QUALITY_LEVELS>() as _,
+    |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+645 -                     mem::size_of::<d3d12_ty::D3D12_FEATURE_DATA_MULTISAMPLE_QUALITY_LEVELS>() as _,
+645 +                     size_of::<d3d12_ty::D3D12_FEATURE_DATA_MULTISAMPLE_QUALITY_LEVELS>() as _,
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\device.rs:113:25
+    |
+113 |                         mem::size_of::<wgt::DrawIndirectArgs>() as u32,
+    |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+113 -                         mem::size_of::<wgt::DrawIndirectArgs>() as u32,
+113 +                         size_of::<wgt::DrawIndirectArgs>() as u32,
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\device.rs:121:25
+    |
+121 |                         mem::size_of::<wgt::DrawIndexedIndirectArgs>() as u32,
+    |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+121 -                         mem::size_of::<wgt::DrawIndexedIndirectArgs>() as u32,
+121 +                         size_of::<wgt::DrawIndexedIndirectArgs>() as u32,
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\device.rs:129:25
+    |
+129 |                         mem::size_of::<wgt::DispatchIndirectArgs>() as u32,
+    |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+129 -                         mem::size_of::<wgt::DispatchIndirectArgs>() as u32,
+129 +                         size_of::<wgt::DispatchIndirectArgs>() as u32,
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\device.rs:153:17
+    |
+153 |                 winapi::shared::dxgiformat::DXGI_FORMAT_R8G8B8A8_UNORM,
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+153 -                 winapi::shared::dxgiformat::DXGI_FORMAT_R8G8B8A8_UNORM,
+153 +                 dxgiformat::DXGI_FORMAT_R8G8B8A8_UNORM,
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\device.rs:220:25
+    |
+220 |         let stage_bit = crate::auxil::map_naga_stage(naga_stage);
+    |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+220 -         let stage_bit = crate::auxil::map_naga_stage(naga_stage);
+220 +         let stage_bit = auxil::map_naga_stage(naga_stage);
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\device.rs:270:13
+    |
+270 |             super::shader_compilation::compile_dxc(
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+270 -             super::shader_compilation::compile_dxc(
+270 +             shader_compilation::compile_dxc(
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\device.rs:280:13
+    |
+280 |             super::shader_compilation::compile_fxc(
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+280 -             super::shader_compilation::compile_fxc(
+280 +             shader_compilation::compile_fxc(
+    |
+
+warning: unnecessary qualification
+  --> vendor\wgpu-hal\src\dx12\instance.rs:11:13
+   |
+11 |             crate::auxil::dxgi::exception::unregister_exception_handler();
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: remove the unnecessary path segments
+   |
+11 -             crate::auxil::dxgi::exception::unregister_exception_handler();
+11 +             auxil::dxgi::exception::unregister_exception_handler();
+   |
+
+warning: unnecessary qualification
+  --> vendor\wgpu-hal\src\dx12\instance.rs:85:21
+   |
+85 |                     mem::size_of::<minwindef::BOOL>() as _,
+   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: remove the unnecessary path segments
+   |
+85 -                     mem::size_of::<minwindef::BOOL>() as _,
+85 +                     size_of::<minwindef::BOOL>() as _,
+   |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\suballocation.rs:114:18
+    |
+114 |                 &d3d12_ty::ID3D12Resource::uuidof(),
+    |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+114 -                 &d3d12_ty::ID3D12Resource::uuidof(),
+114 +                 &ID3D12Resource::uuidof(),
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\suballocation.rs:163:18
+    |
+163 |                 &d3d12_ty::ID3D12Resource::uuidof(),
+    |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+163 -                 &d3d12_ty::ID3D12Resource::uuidof(),
+163 +                 &ID3D12Resource::uuidof(),
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\suballocation.rs:300:18
+    |
+300 |                 &d3d12_ty::ID3D12Resource::uuidof(),
+    |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+300 -                 &d3d12_ty::ID3D12Resource::uuidof(),
+300 +                 &ID3D12Resource::uuidof(),
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\suballocation.rs:338:18
+    |
+338 |                 &d3d12_ty::ID3D12Resource::uuidof(),
+    |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+338 -                 &d3d12_ty::ID3D12Resource::uuidof(),
+338 +                 &ID3D12Resource::uuidof(),
+    |
+
+warning: unexpected `cfg` condition value: `impl-default`
+  --> vendor\wgpu-hal\src\dx12\types.rs:35:1
+   |
+35 | / winapi::STRUCT! {
+36 | |     struct D3D12_FEATURE_DATA_D3D12_OPTIONS3 {
+37 | |         CopyQueueTimestampQueriesSupported: winapi::shared::minwindef::BOOL,
+38 | |         CastingFullyTypedFormatSupported: winapi::shared::minwindef::BOOL,
+...  |
+43 | | }
+   | |_^
+   |
+   = note: expected values for `feature` are: `android_system_properties`, `ash`, `bit-set`, `block`, `d3d12`, `default`, `device_lost_panic`, `dx12`, `dxc_shader_compiler`, `fragile-send-sync-non-atomic-wasm`, `gles`, `glow`, `glutin_wgl_sys`, `gpu-alloc`, `gpu-allocator`, `gpu-descriptor`, `hassle-rs`, `internal_error_panic`, `khronos-egl`, `libloading`, `link`, `metal`, `ndk-sys`, `oom_panic`, `range-alloc`, `renderdoc`, `renderdoc-sys`, `smallvec`, `vulkan`, and `windows_rs`
+   = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+   = help: try referring to `winapi::STRUCT` crate for guidance on how handle this unexpected cfg
+   = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+   = note: this warning originates in the macro `winapi::STRUCT` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `impl-default`
+  --> vendor\wgpu-hal\src\dx12\types.rs:61:1
+   |
+61 | / winapi::STRUCT! {
+62 | |     struct D3D12_FEATURE_DATA_SHADER_MODEL {
+63 | |         HighestShaderModel: D3D_SHADER_MODEL,
+64 | |     }
+65 | | }
+   | |_^
+   |
+   = note: expected values for `feature` are: `android_system_properties`, `ash`, `bit-set`, `block`, `d3d12`, `default`, `device_lost_panic`, `dx12`, `dxc_shader_compiler`, `fragile-send-sync-non-atomic-wasm`, `gles`, `glow`, `glutin_wgl_sys`, `gpu-alloc`, `gpu-allocator`, `gpu-descriptor`, `hassle-rs`, `internal_error_panic`, `khronos-egl`, `libloading`, `link`, `metal`, `ndk-sys`, `oom_panic`, `range-alloc`, `renderdoc`, `renderdoc-sys`, `smallvec`, `vulkan`, and `windows_rs`
+   = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+   = help: try referring to `winapi::STRUCT` crate for guidance on how handle this unexpected cfg
+   = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+   = note: this warning originates in the macro `winapi::STRUCT` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\dx12\mod.rs:259:17
+    |
+259 |     render_doc: crate::auxil::renderdoc::RenderDoc,
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+259 -     render_doc: crate::auxil::renderdoc::RenderDoc,
+259 +     render_doc: auxil::renderdoc::RenderDoc,
+    |
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\empty.rs:301:11
+    |
+301 |     #[cfg(webgl)]
+    |           ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+  --> vendor\wgpu-hal\src\gles\mod.rs:85:24
+   |
+85 | #[cfg(not(any(windows, webgl)))]
+   |                        ^^^^^
+   |
+   = help: consider using a Cargo feature instead
+   = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+            [lints.rust]
+            unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+   = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+   = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `Emscripten`
+  --> vendor\wgpu-hal\src\gles\mod.rs:87:7
+   |
+87 | #[cfg(Emscripten)]
+   |       ^^^^^^^^^^
+   |
+   = help: consider using a Cargo feature instead
+   = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+            [lints.rust]
+            unexpected_cfgs = { level = "warn", check-cfg = ['cfg(Emscripten)'] }
+   = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(Emscripten)");` to the top of the `build.rs`
+   = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+  --> vendor\wgpu-hal\src\gles\mod.rs:89:7
+   |
+89 | #[cfg(webgl)]
+   |       ^^^^^
+   |
+   = help: consider using a Cargo feature instead
+   = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+            [lints.rust]
+            unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+   = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+   = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\mod.rs:102:24
+    |
+102 | #[cfg(not(any(windows, webgl)))]
+    |                        ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\mod.rs:104:24
+    |
+104 | #[cfg(not(any(windows, webgl)))]
+    |                        ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\mod.rs:107:7
+    |
+107 | #[cfg(webgl)]
+    |       ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\mod.rs:109:7
+    |
+109 | #[cfg(webgl)]
+    |       ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `send_sync`
+   --> vendor\wgpu-hal\src\gles\mod.rs:302:7
+    |
+302 | #[cfg(send_sync)]
+    |       ^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(send_sync)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(send_sync)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `send_sync`
+   --> vendor\wgpu-hal\src\gles\mod.rs:304:7
+    |
+304 | #[cfg(send_sync)]
+    |       ^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(send_sync)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(send_sync)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `send_sync`
+   --> vendor\wgpu-hal\src\gles\mod.rs:323:7
+    |
+323 | #[cfg(send_sync)]
+    |       ^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(send_sync)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(send_sync)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `send_sync`
+   --> vendor\wgpu-hal\src\gles\mod.rs:325:7
+    |
+325 | #[cfg(send_sync)]
+    |       ^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(send_sync)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(send_sync)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `send_sync`
+   --> vendor\wgpu-hal\src\gles\mod.rs:558:7
+    |
+558 | #[cfg(send_sync)]
+    |       ^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(send_sync)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(send_sync)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `send_sync`
+   --> vendor\wgpu-hal\src\gles\mod.rs:560:7
+    |
+560 | #[cfg(send_sync)]
+    |       ^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(send_sync)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(send_sync)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `send_sync`
+   --> vendor\wgpu-hal\src\gles\mod.rs:629:7
+    |
+629 | #[cfg(send_sync)]
+    |       ^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(send_sync)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(send_sync)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `send_sync`
+   --> vendor\wgpu-hal\src\gles\mod.rs:631:7
+    |
+631 | #[cfg(send_sync)]
+    |       ^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(send_sync)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(send_sync)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `send_sync`
+   --> vendor\wgpu-hal\src\gles\mod.rs:639:7
+    |
+639 | #[cfg(send_sync)]
+    |       ^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(send_sync)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(send_sync)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `send_sync`
+   --> vendor\wgpu-hal\src\gles\mod.rs:641:7
+    |
+641 | #[cfg(send_sync)]
+    |       ^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(send_sync)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(send_sync)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `send_sync`
+   --> vendor\wgpu-hal\src\gles\mod.rs:962:7
+    |
+962 | #[cfg(send_sync)]
+    |       ^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(send_sync)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(send_sync)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `send_sync`
+   --> vendor\wgpu-hal\src\gles\mod.rs:964:7
+    |
+964 | #[cfg(send_sync)]
+    |       ^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(send_sync)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(send_sync)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `send_sync`
+   --> vendor\wgpu-hal\src\gles\mod.rs:985:7
+    |
+985 | #[cfg(send_sync)]
+    |       ^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(send_sync)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(send_sync)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `send_sync`
+   --> vendor\wgpu-hal\src\gles\mod.rs:987:7
+    |
+987 | #[cfg(send_sync)]
+    |       ^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(send_sync)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(send_sync)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\mod.rs:990:11
+    |
+990 | #[cfg(not(webgl))]
+    |           ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\mod.rs:317:11
+    |
+317 |     #[cfg(webgl)]
+    |           ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\mod.rs:803:11
+    |
+803 |     #[cfg(webgl)]
+    |           ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\gles\wgl.rs:201:20
+    |
+201 |     format.nSize = mem::size_of_val(&format) as u16;
+    |                    ^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+201 -     format.nSize = mem::size_of_val(&format) as u16;
+201 +     format.nSize = size_of_val(&format) as u16;
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\gles\wgl.rs:230:48
+    |
+230 |     if unsafe { DescribePixelFormat(dc, index, mem::size_of_val(&format) as UINT, &mut format) }
+    |                                                ^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+230 -     if unsafe { DescribePixelFormat(dc, index, mem::size_of_val(&format) as UINT, &mut format) }
+230 +     if unsafe { DescribePixelFormat(dc, index, size_of_val(&format) as UINT, &mut format) }
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\gles\wgl.rs:274:17
+    |
+274 |         cbSize: mem::size_of::<WNDCLASSEXA>() as u32,
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+274 -         cbSize: mem::size_of::<WNDCLASSEXA>() as u32,
+274 +         cbSize: size_of::<WNDCLASSEXA>() as u32,
+    |
+
+warning: unexpected `cfg` condition name: `send_sync`
+    --> vendor\wgpu-hal\src\gles\adapter.rs:1243:7
+     |
+1243 | #[cfg(send_sync)]
+     |       ^^^^^^^^^
+     |
+     = help: consider using a Cargo feature instead
+     = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+              [lints.rust]
+              unexpected_cfgs = { level = "warn", check-cfg = ['cfg(send_sync)'] }
+     = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(send_sync)");` to the top of the `build.rs`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `send_sync`
+    --> vendor\wgpu-hal\src\gles\adapter.rs:1245:7
+     |
+1245 | #[cfg(send_sync)]
+     |       ^^^^^^^^^
+     |
+     = help: consider using a Cargo feature instead
+     = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+              [lints.rust]
+              unexpected_cfgs = { level = "warn", check-cfg = ['cfg(send_sync)'] }
+     = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(send_sync)");` to the top of the `build.rs`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `Emscripten`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:222:19
+    |
+222 |             #[cfg(Emscripten)]
+    |                   ^^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(Emscripten)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(Emscripten)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `Emscripten`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:229:23
+    |
+229 |             #[cfg(not(Emscripten))]
+    |                       ^^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(Emscripten)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(Emscripten)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:306:40
+    |
+306 |                     is_webgl: cfg!(any(webgl, Emscripten)),
+    |                                        ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `Emscripten`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:306:47
+    |
+306 |                     is_webgl: cfg!(any(webgl, Emscripten)),
+    |                                               ^^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(Emscripten)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(Emscripten)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:431:24
+    |
+431 |             !(cfg!(any(webgl, Emscripten)) || is_angle),
+    |                        ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `Emscripten`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:431:31
+    |
+431 |             !(cfg!(any(webgl, Emscripten)) || is_angle),
+    |                               ^^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(Emscripten)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(Emscripten)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:436:23
+    |
+436 |             !cfg!(any(webgl, Emscripten)),
+    |                       ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `Emscripten`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:436:30
+    |
+436 |             !cfg!(any(webgl, Emscripten)),
+    |                              ^^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(Emscripten)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(Emscripten)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:440:23
+    |
+440 |             !cfg!(any(webgl, Emscripten)),
+    |                       ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `Emscripten`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:440:30
+    |
+440 |             !cfg!(any(webgl, Emscripten)),
+    |                              ^^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(Emscripten)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(Emscripten)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:516:36
+    |
+516 |         let bcn_exts = if cfg!(any(webgl, Emscripten)) {
+    |                                    ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `Emscripten`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:516:43
+    |
+516 |         let bcn_exts = if cfg!(any(webgl, Emscripten)) {
+    |                                           ^^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(Emscripten)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(Emscripten)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:527:35
+    |
+527 |         let has_etc = if cfg!(any(webgl, Emscripten)) {
+    |                                   ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `Emscripten`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:527:42
+    |
+527 |         let has_etc = if cfg!(any(webgl, Emscripten)) {
+    |                                          ^^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(Emscripten)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(Emscripten)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:538:19
+    |
+538 |             #[cfg(webgl)]
+    |                   ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `native`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:554:23
+    |
+554 |             #[cfg(any(native, Emscripten))]
+    |                       ^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(native)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(native)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `Emscripten`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:554:31
+    |
+554 |             #[cfg(any(native, Emscripten))]
+    |                               ^^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(Emscripten)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(Emscripten)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:607:23
+    |
+607 |             !cfg!(any(webgl, Emscripten)),
+    |                       ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `Emscripten`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:607:30
+    |
+607 |             !cfg!(any(webgl, Emscripten)),
+    |                              ^^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(Emscripten)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(Emscripten)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:611:22
+    |
+611 |             cfg!(any(webgl, Emscripten)) || full_ver.is_some(),
+    |                      ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `Emscripten`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:611:29
+    |
+611 |             cfg!(any(webgl, Emscripten)) || full_ver.is_some(),
+    |                             ^^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(Emscripten)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(Emscripten)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:807:22
+    |
+807 |             cfg!(any(webgl, Emscripten)),
+    |                      ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `Emscripten`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:807:29
+    |
+807 |             cfg!(any(webgl, Emscripten)),
+    |                             ^^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(Emscripten)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(Emscripten)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `native`
+   --> vendor\wgpu-hal\src\gles\adapter.rs:988:27
+    |
+988 |                 #[cfg(all(native, feature = "renderdoc"))]
+    |                           ^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(native)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(native)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `native`
+    --> vendor\wgpu-hal\src\gles\adapter.rs:1177:23
+     |
+1177 |                 #[cfg(native)]
+     |                       ^^^^^^
+     |
+     = help: consider using a Cargo feature instead
+     = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+              [lints.rust]
+              unexpected_cfgs = { level = "warn", check-cfg = ['cfg(native)'] }
+     = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(native)");` to the top of the `build.rs`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `native`
+    --> vendor\wgpu-hal\src\gles\adapter.rs:1183:27
+     |
+1183 |                     #[cfg(native)]
+     |                           ^^^^^^
+     |
+     = help: consider using a Cargo feature instead
+     = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+              [lints.rust]
+              unexpected_cfgs = { level = "warn", check-cfg = ['cfg(native)'] }
+     = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(native)");` to the top of the `build.rs`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unnecessary qualification
+  --> vendor\wgpu-hal\src\gles\command.rs:85:67
+   |
+85 |             std::slice::from_raw_parts(data.as_ptr() as *const _, mem::size_of_val(data))
+   |                                                                   ^^^^^^^^^^^^^^^^
+   |
+help: remove the unnecessary path segments
+   |
+85 -             std::slice::from_raw_parts(data.as_ptr() as *const _, mem::size_of_val(data))
+85 +             std::slice::from_raw_parts(data.as_ptr() as *const _, size_of_val(data))
+   |
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\command.rs:361:11
+    |
+361 |     #[cfg(webgl)]
+    |           ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\command.rs:519:23
+    |
+519 |                 #[cfg(webgl)]
+    |                       ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unnecessary qualification
+    --> vendor\wgpu-hal\src\gles\command.rs:1080:33
+     |
+1080 |                 offset + draw * mem::size_of::<wgt::DrawIndirectArgs>() as wgt::BufferAddress;
+     |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+help: remove the unnecessary path segments
+     |
+1080 -                 offset + draw * mem::size_of::<wgt::DrawIndirectArgs>() as wgt::BufferAddress;
+1080 +                 offset + draw * size_of::<wgt::DrawIndirectArgs>() as wgt::BufferAddress;
+     |
+
+warning: unnecessary qualification
+    --> vendor\wgpu-hal\src\gles\command.rs:1103:26
+     |
+1103 |                 + draw * mem::size_of::<wgt::DrawIndexedIndirectArgs>() as wgt::BufferAddress;
+     |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+help: remove the unnecessary path segments
+     |
+1103 -                 + draw * mem::size_of::<wgt::DrawIndexedIndirectArgs>() as wgt::BufferAddress;
+1103 +                 + draw * size_of::<wgt::DrawIndexedIndirectArgs>() as wgt::BufferAddress;
+     |
+
+warning: unexpected `cfg` condition name: `native`
+  --> vendor\wgpu-hal\src\gles\device.rs:12:7
+   |
+12 | #[cfg(native)]
+   |       ^^^^^^
+   |
+   = help: consider using a Cargo feature instead
+   = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+            [lints.rust]
+            unexpected_cfgs = { level = "warn", check-cfg = ['cfg(native)'] }
+   = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(native)");` to the top of the `build.rs`
+   = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `send_sync`
+    --> vendor\wgpu-hal\src\gles\device.rs:1537:7
+     |
+1537 | #[cfg(send_sync)]
+     |       ^^^^^^^^^
+     |
+     = help: consider using a Cargo feature instead
+     = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+              [lints.rust]
+              unexpected_cfgs = { level = "warn", check-cfg = ['cfg(send_sync)'] }
+     = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(send_sync)");` to the top of the `build.rs`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `send_sync`
+    --> vendor\wgpu-hal\src\gles\device.rs:1539:7
+     |
+1539 | #[cfg(send_sync)]
+     |       ^^^^^^^^^
+     |
+     = help: consider using a Cargo feature instead
+     = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+              [lints.rust]
+              unexpected_cfgs = { level = "warn", check-cfg = ['cfg(send_sync)'] }
+     = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(send_sync)");` to the top of the `build.rs`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `native`
+   --> vendor\wgpu-hal\src\gles\device.rs:118:15
+    |
+118 |     #[cfg(any(native, Emscripten))]
+    |               ^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(native)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(native)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `Emscripten`
+   --> vendor\wgpu-hal\src\gles\device.rs:118:23
+    |
+118 |     #[cfg(any(native, Emscripten))]
+    |                       ^^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(Emscripten)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(Emscripten)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `native`
+   --> vendor\wgpu-hal\src\gles\device.rs:146:15
+    |
+146 |     #[cfg(any(native, Emscripten))]
+    |               ^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(native)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(native)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `Emscripten`
+   --> vendor\wgpu-hal\src\gles\device.rs:146:23
+    |
+146 |     #[cfg(any(native, Emscripten))]
+    |                       ^^^^^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(Emscripten)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(Emscripten)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `native`
+   --> vendor\wgpu-hal\src\gles\device.rs:179:15
+    |
+179 |         #[cfg(native)]
+    |               ^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(native)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(native)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `native`
+   --> vendor\wgpu-hal\src\gles\device.rs:366:15
+    |
+366 |         #[cfg(native)]
+    |               ^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(native)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(native)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\gles\device.rs:433:35
+    |
+433 |         if !private_caps.contains(super::PrivateCapabilities::SHADER_BINDING_LAYOUT) {
+    |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+433 -         if !private_caps.contains(super::PrivateCapabilities::SHADER_BINDING_LAYOUT) {
+433 +         if !private_caps.contains(PrivateCapabilities::SHADER_BINDING_LAYOUT) {
+    |
+
+warning: unexpected `cfg` condition name: `native`
+   --> vendor\wgpu-hal\src\gles\device.rs:617:15
+    |
+617 |         #[cfg(native)]
+    |               ^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(native)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(native)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\gles\device.rs:535:27
+    |
+535 |                 .contains(super::PrivateCapabilities::BUFFER_ALLOCATION);
+    |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+535 -                 .contains(super::PrivateCapabilities::BUFFER_ALLOCATION);
+535 +                 .contains(PrivateCapabilities::BUFFER_ALLOCATION);
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\gles\device.rs:580:23
+    |
+580 |             .contains(super::PrivateCapabilities::BUFFER_ALLOCATION)
+    |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+580 -             .contains(super::PrivateCapabilities::BUFFER_ALLOCATION)
+580 +             .contains(PrivateCapabilities::BUFFER_ALLOCATION)
+    |
+
+warning: unexpected `cfg` condition name: `native`
+   --> vendor\wgpu-hal\src\gles\device.rs:760:19
+    |
+760 |             #[cfg(native)]
+    |                   ^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(native)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(native)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `native`
+   --> vendor\wgpu-hal\src\gles\device.rs:928:19
+    |
+928 |             #[cfg(native)]
+    |                   ^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(native)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(native)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\device.rs:965:23
+    |
+965 |                 #[cfg(webgl)]
+    |                       ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `native`
+    --> vendor\wgpu-hal\src\gles\device.rs:1071:15
+     |
+1071 |         #[cfg(native)]
+     |               ^^^^^^
+     |
+     = help: consider using a Cargo feature instead
+     = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+              [lints.rust]
+              unexpected_cfgs = { level = "warn", check-cfg = ['cfg(native)'] }
+     = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(native)");` to the top of the `build.rs`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unnecessary qualification
+    --> vendor\wgpu-hal\src\gles\device.rs:1130:27
+     |
+1130 |                 .contains(super::PrivateCapabilities::SHADER_TEXTURE_SHADOW_LOD),
+     |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+help: remove the unnecessary path segments
+     |
+1130 -                 .contains(super::PrivateCapabilities::SHADER_TEXTURE_SHADOW_LOD),
+1130 +                 .contains(PrivateCapabilities::SHADER_TEXTURE_SHADOW_LOD),
+     |
+
+warning: unnecessary qualification
+    --> vendor\wgpu-hal\src\gles\device.rs:1136:27
+     |
+1136 |                 .contains(super::PrivateCapabilities::FULLY_FEATURED_INSTANCING),
+     |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+help: remove the unnecessary path segments
+     |
+1136 -                 .contains(super::PrivateCapabilities::FULLY_FEATURED_INSTANCING),
+1136 +                 .contains(PrivateCapabilities::FULLY_FEATURED_INSTANCING),
+     |
+
+warning: unexpected `cfg` condition name: `webgl`
+    --> vendor\wgpu-hal\src\gles\device.rs:1472:42
+     |
+1472 |             let timeout_ns = if cfg!(any(webgl, Emscripten)) {
+     |                                          ^^^^^
+     |
+     = help: consider using a Cargo feature instead
+     = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+              [lints.rust]
+              unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+     = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `Emscripten`
+    --> vendor\wgpu-hal\src\gles\device.rs:1472:49
+     |
+1472 |             let timeout_ns = if cfg!(any(webgl, Emscripten)) {
+     |                                                 ^^^^^^^^^^
+     |
+     = help: consider using a Cargo feature instead
+     = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+              [lints.rust]
+              unexpected_cfgs = { level = "warn", check-cfg = ['cfg(Emscripten)'] }
+     = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(Emscripten)");` to the top of the `build.rs`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+    --> vendor\wgpu-hal\src\gles\device.rs:1486:31
+     |
+1486 |                     #[cfg(any(webgl, Emscripten))]
+     |                               ^^^^^
+     |
+     = help: consider using a Cargo feature instead
+     = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+              [lints.rust]
+              unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+     = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `Emscripten`
+    --> vendor\wgpu-hal\src\gles\device.rs:1486:38
+     |
+1486 |                     #[cfg(any(webgl, Emscripten))]
+     |                                      ^^^^^^^^^^
+     |
+     = help: consider using a Cargo feature instead
+     = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+              [lints.rust]
+              unexpected_cfgs = { level = "warn", check-cfg = ['cfg(Emscripten)'] }
+     = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(Emscripten)");` to the top of the `build.rs`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `native`
+    --> vendor\wgpu-hal\src\gles\device.rs:1501:19
+     |
+1501 |         #[cfg(all(native, feature = "renderdoc"))]
+     |                   ^^^^^^
+     |
+     = help: consider using a Cargo feature instead
+     = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+              [lints.rust]
+              unexpected_cfgs = { level = "warn", check-cfg = ['cfg(native)'] }
+     = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(native)");` to the top of the `build.rs`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `native`
+    --> vendor\wgpu-hal\src\gles\device.rs:1510:19
+     |
+1510 |         #[cfg(all(native, feature = "renderdoc"))]
+     |                   ^^^^^^
+     |
+     = help: consider using a Cargo feature instead
+     = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+              [lints.rust]
+              unexpected_cfgs = { level = "warn", check-cfg = ['cfg(native)'] }
+     = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(native)");` to the top of the `build.rs`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `send_sync`
+    --> vendor\wgpu-hal\src\gles\queue.rs:1804:7
+     |
+1804 | #[cfg(send_sync)]
+     |       ^^^^^^^^^
+     |
+     = help: consider using a Cargo feature instead
+     = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+              [lints.rust]
+              unexpected_cfgs = { level = "warn", check-cfg = ['cfg(send_sync)'] }
+     = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(send_sync)");` to the top of the `build.rs`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `send_sync`
+    --> vendor\wgpu-hal\src\gles\queue.rs:1806:7
+     |
+1806 | #[cfg(send_sync)]
+     |       ^^^^^^^^^
+     |
+     = help: consider using a Cargo feature instead
+     = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+              [lints.rust]
+              unexpected_cfgs = { level = "warn", check-cfg = ['cfg(send_sync)'] }
+     = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(send_sync)");` to the top of the `build.rs`
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\queue.rs:150:19
+    |
+150 |             #[cfg(webgl)]
+    |                   ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\queue.rs:116:27
+    |
+116 |                     #[cfg(webgl)]
+    |                           ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\queue.rs:430:19
+    |
+430 |             #[cfg(webgl)]
+    |                   ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\gles\queue.rs:316:35
+    |
+316 |                         .contains(super::PrivateCapabilities::INDEX_BUFFER_ROLE_CHANGE)
+    |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+316 -                         .contains(super::PrivateCapabilities::INDEX_BUFFER_ROLE_CHANGE)
+316 +                         .contains(PrivateCapabilities::INDEX_BUFFER_ROLE_CHANGE)
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\gles\queue.rs:361:31
+    |
+361 |                     .contains(super::PrivateCapabilities::INDEX_BUFFER_ROLE_CHANGE)
+    |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+361 -                     .contains(super::PrivateCapabilities::INDEX_BUFFER_ROLE_CHANGE)
+361 +                     .contains(PrivateCapabilities::INDEX_BUFFER_ROLE_CHANGE)
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\gles\queue.rs:959:56
+    |
+959 | ...                   temp_query_results.len() * mem::size_of::<u64>(),
+    |                                                  ^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+959 -                             temp_query_results.len() * mem::size_of::<u64>(),
+959 +                             temp_query_results.len() * size_of::<u64>(),
+    |
+
+warning: unnecessary qualification
+    --> vendor\wgpu-hal\src\gles\queue.rs:1529:41
+     |
+1529 |                     let data_required = mem::size_of::<T>() * COUNT;
+     |                                         ^^^^^^^^^^^^^^^^^
+     |
+help: remove the unnecessary path segments
+     |
+1529 -                     let data_required = mem::size_of::<T>() * COUNT;
+1529 +                     let data_required = size_of::<T>() * COUNT;
+     |
+
+warning: unexpected `cfg` condition name: `native`
+   --> vendor\wgpu-hal\src\gles\mod.rs:268:15
+    |
+268 |     #[cfg(all(native, feature = "renderdoc"))]
+    |               ^^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(native)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(native)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\gles\mod.rs:335:19
+    |
+335 |             #[cfg(webgl)]
+    |                   ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unnecessary qualification
+    --> vendor\wgpu-hal\src\vulkan\adapter.rs:1369:17
+     |
+1369 |                 ash::vk::PhysicalDeviceType::OTHER => wgt::DeviceType::Other,
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+help: remove the unnecessary path segments
+     |
+1369 -                 ash::vk::PhysicalDeviceType::OTHER => wgt::DeviceType::Other,
+1369 +                 vk::PhysicalDeviceType::OTHER => wgt::DeviceType::Other,
+     |
+
+warning: unnecessary qualification
+    --> vendor\wgpu-hal\src\vulkan\adapter.rs:1370:17
+     |
+1370 |                 ash::vk::PhysicalDeviceType::INTEGRATED_GPU => wgt::DeviceType::IntegratedGpu,
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+help: remove the unnecessary path segments
+     |
+1370 -                 ash::vk::PhysicalDeviceType::INTEGRATED_GPU => wgt::DeviceType::IntegratedGpu,
+1370 +                 vk::PhysicalDeviceType::INTEGRATED_GPU => wgt::DeviceType::IntegratedGpu,
+     |
+
+warning: unnecessary qualification
+    --> vendor\wgpu-hal\src\vulkan\adapter.rs:1371:17
+     |
+1371 |                 ash::vk::PhysicalDeviceType::DISCRETE_GPU => wgt::DeviceType::DiscreteGpu,
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+help: remove the unnecessary path segments
+     |
+1371 -                 ash::vk::PhysicalDeviceType::DISCRETE_GPU => wgt::DeviceType::DiscreteGpu,
+1371 +                 vk::PhysicalDeviceType::DISCRETE_GPU => wgt::DeviceType::DiscreteGpu,
+     |
+
+warning: unnecessary qualification
+    --> vendor\wgpu-hal\src\vulkan\adapter.rs:1372:17
+     |
+1372 |                 ash::vk::PhysicalDeviceType::VIRTUAL_GPU => wgt::DeviceType::VirtualGpu,
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+help: remove the unnecessary path segments
+     |
+1372 -                 ash::vk::PhysicalDeviceType::VIRTUAL_GPU => wgt::DeviceType::VirtualGpu,
+1372 +                 vk::PhysicalDeviceType::VIRTUAL_GPU => wgt::DeviceType::VirtualGpu,
+     |
+
+warning: unnecessary qualification
+    --> vendor\wgpu-hal\src\vulkan\adapter.rs:1373:17
+     |
+1373 |                 ash::vk::PhysicalDeviceType::CPU => wgt::DeviceType::Cpu,
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+help: remove the unnecessary path segments
+     |
+1373 -                 ash::vk::PhysicalDeviceType::CPU => wgt::DeviceType::Cpu,
+1373 +                 vk::PhysicalDeviceType::CPU => wgt::DeviceType::Cpu,
+     |
+
+warning: unnecessary qualification
+    --> vendor\wgpu-hal\src\vulkan\adapter.rs:1415:40
+     |
+1415 |                 if driver.driver_id == ash::vk::DriverId::MOLTENVK {
+     |                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+help: remove the unnecessary path segments
+     |
+1415 -                 if driver.driver_id == ash::vk::DriverId::MOLTENVK {
+1415 +                 if driver.driver_id == vk::DriverId::MOLTENVK {
+     |
+
+warning: unnecessary qualification
+    --> vendor\wgpu-hal\src\vulkan\adapter.rs:1565:42
+     |
+1565 |     pub fn raw_physical_device(&self) -> ash::vk::PhysicalDevice {
+     |                                          ^^^^^^^^^^^^^^^^^^^^^^^
+     |
+help: remove the unnecessary path segments
+     |
+1565 -     pub fn raw_physical_device(&self) -> ash::vk::PhysicalDevice {
+1565 +     pub fn raw_physical_device(&self) -> vk::PhysicalDevice {
+     |
+
+warning: unnecessary qualification
+    --> vendor\wgpu-hal\src\vulkan\command.rs:1015:17
+     |
+1015 |                 mem::size_of::<wgt::DrawIndirectArgs>() as u32,
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+help: remove the unnecessary path segments
+     |
+1015 -                 mem::size_of::<wgt::DrawIndirectArgs>() as u32,
+1015 +                 size_of::<wgt::DrawIndirectArgs>() as u32,
+     |
+
+warning: unnecessary qualification
+    --> vendor\wgpu-hal\src\vulkan\command.rs:1031:17
+     |
+1031 |                 mem::size_of::<wgt::DrawIndexedIndirectArgs>() as u32,
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+help: remove the unnecessary path segments
+     |
+1031 -                 mem::size_of::<wgt::DrawIndexedIndirectArgs>() as u32,
+1031 +                 size_of::<wgt::DrawIndexedIndirectArgs>() as u32,
+     |
+
+warning: unnecessary qualification
+    --> vendor\wgpu-hal\src\vulkan\command.rs:1043:22
+     |
+1043 |         let stride = mem::size_of::<wgt::DrawIndirectArgs>() as u32;
+     |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+help: remove the unnecessary path segments
+     |
+1043 -         let stride = mem::size_of::<wgt::DrawIndirectArgs>() as u32;
+1043 +         let stride = size_of::<wgt::DrawIndirectArgs>() as u32;
+     |
+
+warning: unnecessary qualification
+    --> vendor\wgpu-hal\src\vulkan\command.rs:1069:22
+     |
+1069 |         let stride = mem::size_of::<wgt::DrawIndexedIndirectArgs>() as u32;
+     |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+help: remove the unnecessary path segments
+     |
+1069 -         let stride = mem::size_of::<wgt::DrawIndexedIndirectArgs>() as u32;
+1069 +         let stride = size_of::<wgt::DrawIndexedIndirectArgs>() as u32;
+     |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\vulkan\device.rs:830:42
+    |
+830 |     pub fn raw_physical_device(&self) -> ash::vk::PhysicalDevice {
+    |                                          ^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+830 -     pub fn raw_physical_device(&self) -> ash::vk::PhysicalDevice {
+830 +     pub fn raw_physical_device(&self) -> vk::PhysicalDevice {
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\vulkan\device.rs:834:32
+    |
+834 |     pub fn raw_queue(&self) -> ash::vk::Queue {
+    |                                ^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+834 -     pub fn raw_queue(&self) -> ash::vk::Queue {
+834 +     pub fn raw_queue(&self) -> vk::Queue {
+    |
+
+warning: unnecessary qualification
+    --> vendor\wgpu-hal\src\vulkan\device.rs:2045:17
+     |
+2045 |                 ash::vk::Handle::as_raw(self.shared.instance.raw.handle()) as *mut *mut _;
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^
+     |
+help: remove the unnecessary path segments
+     |
+2045 -                 ash::vk::Handle::as_raw(self.shared.instance.raw.handle()) as *mut *mut _;
+2045 +                 vk::Handle::as_raw(self.shared.instance.raw.handle()) as *mut *mut _;
+     |
+
+warning: unnecessary qualification
+    --> vendor\wgpu-hal\src\vulkan\device.rs:2060:17
+     |
+2060 |                 ash::vk::Handle::as_raw(self.shared.instance.raw.handle()) as *mut *mut _;
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^
+     |
+help: remove the unnecessary path segments
+     |
+2060 -                 ash::vk::Handle::as_raw(self.shared.instance.raw.handle()) as *mut *mut _;
+2060 +                 vk::Handle::as_raw(self.shared.instance.raw.handle()) as *mut *mut _;
+     |
+
+warning: unnecessary qualification
+  --> vendor\wgpu-hal\src\vulkan\instance.rs:37:13
+   |
+37 |             std::ffi::CStr::from_bytes_with_nul(b"Khronos Validation Layer\0").unwrap();
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: remove the unnecessary path segments
+   |
+37 -             std::ffi::CStr::from_bytes_with_nul(b"Khronos Validation Layer\0").unwrap();
+37 +             CStr::from_bytes_with_nul(b"Khronos Validation Layer\0").unwrap();
+   |
+
+warning: unexpected `cfg` condition name: `metal`
+   --> vendor\wgpu-hal\src\vulkan\instance.rs:531:11
+    |
+531 |     #[cfg(metal)]
+    |           ^^^^^ help: found config with similar value: `feature = "metal"`
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(metal)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(metal)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\vulkan\instance.rs:287:29
+    |
+287 |             extensions.push(ash::vk::KhrPortabilityEnumerationFn::name());
+    |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+287 -             extensions.push(ash::vk::KhrPortabilityEnumerationFn::name());
+287 +             extensions.push(vk::KhrPortabilityEnumerationFn::name());
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\vulkan\instance.rs:787:33
+    |
+787 |         if extensions.contains(&ash::vk::KhrPortabilityEnumerationFn::name()) {
+    |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+787 -         if extensions.contains(&ash::vk::KhrPortabilityEnumerationFn::name()) {
+787 +         if extensions.contains(&vk::KhrPortabilityEnumerationFn::name()) {
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\vulkan\mod.rs:510:16
+    |
+510 |     raw_queue: ash::vk::Queue,
+    |                ^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+510 -     raw_queue: ash::vk::Queue,
+510 +     raw_queue: vk::Queue,
+    |
+
+warning: unnecessary qualification
+   --> vendor\wgpu-hal\src\vulkan\mod.rs:513:22
+    |
+513 |     physical_device: ash::vk::PhysicalDevice,
+    |                      ^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: remove the unnecessary path segments
+    |
+513 -     physical_device: ash::vk::PhysicalDevice,
+513 +     physical_device: vk::PhysicalDevice,
+    |
+
+warning: unexpected `cfg` condition name: `dx12`
+ --> vendor\wgpu-hal\src\auxil\mod.rs:1:7
+  |
+1 | #[cfg(dx12)]
+  |       ^^^^ help: found config with similar value: `feature = "dx12"`
+  |
+  = help: consider using a Cargo feature instead
+  = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+           [lints.rust]
+           unexpected_cfgs = { level = "warn", check-cfg = ['cfg(dx12)'] }
+  = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(dx12)");` to the top of the `build.rs`
+  = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `native`
+ --> vendor\wgpu-hal\src\auxil\mod.rs:4:11
+  |
+4 | #[cfg(all(native, feature = "renderdoc"))]
+  |           ^^^^^^
+  |
+  = help: consider using a Cargo feature instead
+  = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+           [lints.rust]
+           unexpected_cfgs = { level = "warn", check-cfg = ['cfg(native)'] }
+  = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(native)");` to the top of the `build.rs`
+  = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `dx12`
+   --> vendor\wgpu-hal\src\lib.rs:264:11
+    |
+264 |     #[cfg(dx12)]
+    |           ^^^^ help: found config with similar value: `feature = "dx12"`
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(dx12)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(dx12)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `gles`
+   --> vendor\wgpu-hal\src\lib.rs:267:11
+    |
+267 |     #[cfg(gles)]
+    |           ^^^^ help: found config with similar value: `feature = "gles"`
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(gles)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(gles)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `metal`
+   --> vendor\wgpu-hal\src\lib.rs:269:11
+    |
+269 |     #[cfg(metal)]
+    |           ^^^^^ help: found config with similar value: `feature = "metal"`
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(metal)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(metal)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `vulkan`
+   --> vendor\wgpu-hal\src\lib.rs:271:11
+    |
+271 |     #[cfg(vulkan)]
+    |           ^^^^^^ help: found config with similar value: `feature = "vulkan"`
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(vulkan)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(vulkan)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition name: `webgl`
+   --> vendor\wgpu-hal\src\lib.rs:949:11
+    |
+949 |     #[cfg(webgl)]
+    |           ^^^^^
+    |
+    = help: consider using a Cargo feature instead
+    = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+             [lints.rust]
+             unexpected_cfgs = { level = "warn", check-cfg = ['cfg(webgl)'] }
+    = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(webgl)");` to the top of the `build.rs`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: use of deprecated constant `std::u32::MAX`: replaced by the `MAX` associated constant on this type
+   --> vendor\wgpu-hal\src\gles\adapter.rs:800:49
+    |
+800 |             max_non_sampler_bindings: std::u32::MAX,
+    |                                                 ^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated constant `std::u32::MAX`: replaced by the `MAX` associated constant on this type
+    --> vendor\wgpu-hal\src\vulkan\adapter.rs:1123:49
+     |
+1123 |             max_non_sampler_bindings: std::u32::MAX,
+     |                                                 ^^^
+
+warning: use of deprecated associated function `core::num::<impl u64>::max_value`: replaced by the `MAX` associated constant on this type
+    --> vendor\wgpu-hal\src\vulkan\adapter.rs:1855:26
+     |
+1855 |                     u64::max_value()
+     |                          ^^^^^^^^^
+
+warning: value assigned to `bind_cbv` is never read
+    --> vendor\wgpu-hal\src\dx12\device.rs:1026:13
+     |
+1026 |             bind_cbv.register += 1;
+     |             ^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: maybe it is overwritten before being read?
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: hiding a lifetime that's elided elsewhere is confusing
+   --> vendor\wgpu-hal\src\dx12\mod.rs:585:29
+    |
+585 |     fn create_native_shader(&self) -> d3d12::Shader {
+    |                             ^^^^^     ^^^^^^^^^^^^^ the same lifetime is hidden here
+    |                             |
+    |                             the lifetime is elided here
+    |
+    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+    = note: `#[warn(mismatched_lifetime_syntaxes)]` on by default
+help: use `'_` for type paths
+    |
+585 |     fn create_native_shader(&self) -> d3d12::Shader<'_> {
+    |                                                    ++++
+
+warning: `wgpu-hal` (lib) generated 162 warnings (run `cargo fix --lib -p wgpu-hal` to apply 62 suggestions)
+warning: voxelgame@0.1.0: Compiled post_process.vert -> SPIR-V (1320 bytes)
+warning: voxelgame@0.1.0: Compiled post_process.fsh -> SPIR-V (5556 bytes)
+warning: use of deprecated associated function `wide::f32x4::new`: renamed to `from_array`
+    --> vendor\soulshale\soulshale-worldgen\src\density\exec\volume.rs:1422:24
+     |
+1422 |     let mut y = f32x4::new([first, first + 1.0, first + 2.0, first + 3.0]);
+     |                        ^^^
+     |
+     = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated associated function `wide::f32x4::new`: renamed to `from_array`
+   --> vendor\soulshale\soulshale-worldgen\src\density\exec.rs:498:24
+    |
+498 |         let x = f32x4::new(input);
+    |                        ^^^
+
+warning: use of deprecated associated function `wide::f32x4::new`: renamed to `from_array`
+   --> vendor\soulshale\soulshale-worldgen\src\density\exec.rs:502:31
+    |
+502 |             .bitselect(f32x4::new(*out), f32x4::new(other))
+    |                               ^^^
+
+warning: use of deprecated associated function `wide::f32x4::new`: renamed to `from_array`
+   --> vendor\soulshale\soulshale-worldgen\src\density\exec.rs:502:49
+    |
+502 |             .bitselect(f32x4::new(*out), f32x4::new(other))
+    |                                                 ^^^
+
+warning: use of deprecated associated function `wide::f32x4::new`: renamed to `from_array`
+  --> vendor\soulshale\soulshale-worldgen\src\noise\lanes.rs:55:27
+   |
+55 |         Self(wide::f32x4::new(values))
+   |                           ^^^
+
+warning: `soulshale-worldgen` (build script) generated 5 warnings
+warning: `soulshale-worldgen` (lib) generated 5 warnings (5 duplicates)
+   Compiling voxelgame v0.1.0 (C:\Users\khong\Documents\Qwen\voxelgame)
+warning: unused import: `World`
+  --> src\zermatt.rs:11:38
+   |
+11 | use crate::world::{Block, SEA_LEVEL, World, WORLD_HEIGHT};
+   |                                      ^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `World`
+  --> src\paris.rs:12:38
+   |
+12 | use crate::world::{Block, SEA_LEVEL, World, WORLD_HEIGHT};
+   |                                      ^^^^^
+
+warning: variable does not need to be mutable
+   --> src\pond.rs:416:13
+    |
+416 |         let mut try_house = |pond: &Pond,
+    |             ----^^^^^^^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `avenues`
+   --> src\paris.rs:444:13
+    |
+444 |         let avenues: Vec<(f32, f32)> = (0..12)
+    |             ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_avenues`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+   --> src\world.rs:519:29
+    |
+519 |                         let mut center = job.center;
+    |                             ----^^^^^^
+    |                             |
+    |                             help: remove this `mut`
+
+warning: variable does not need to be mutable
+   --> src\world.rs:520:29
+    |
+520 |                         let mut radius = job.radius;
+    |                             ----^^^^^^
+    |                             |
+    |                             help: remove this `mut`
+
+warning: unused variable: `seed`
+    --> src\world.rs:1803:13
+     |
+1803 |         let seed = self.seed;
+     |             ^^^^ help: if this is intentional, prefix it with an underscore: `_seed`
+
+warning: unused variable: `line_h`
+    --> src\main.rs:3532:17
+     |
+3532 |             let line_h = glyph_py * 10.0;
+     |                 ^^^^^^ help: if this is intentional, prefix it with an underscore: `_line_h`
+
+warning: field `minimap_dirty` is never read
+   --> src\main.rs:437:5
+    |
+329 | struct VoxelApp {
+    |        -------- field in this struct
+...
+437 |     minimap_dirty: bool,
+    |     ^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `minimap_rot` is never used
+    --> src\main.rs:3457:4
+     |
+3457 | fn minimap_rot(x: f32, y: f32, quarter: i32) -> (f32, f32) {
+     |    ^^^^^^^^^^^
+
+warning: method `height_at` is never used
+   --> src\vanilla.rs:231:12
+    |
+188 | impl VanillaWorld {
+    | ----------------- method in this implementation
+...
+231 |     pub fn height_at(&self, x: i32, z: i32) -> Option<i32> {
+    |            ^^^^^^^^^
+
+warning: methods `push_if_air` and `island_center` are never used
+    --> src\pond.rs:691:8
+     |
+ 189 | impl Pond {
+     | --------- methods in this implementation
+...
+ 691 |     fn push_if_air(&mut self, x: i32, y: i32, z: i32, b: Block) {
+     |        ^^^^^^^^^^^
+...
+1840 |     pub fn island_center(&self) -> [i32; 2] {
+     |            ^^^^^^^^^^^^^
+
+warning: function `enabled` is never used
+   --> src\europe.rs:397:8
+    |
+397 | pub fn enabled() -> bool {
+    |        ^^^^^^^
+
+warning: associated function `site_offset` is never used
+  --> src\zermatt.rs:93:12
+   |
+90 | impl Zermatt {
+   | ------------ associated function in this implementation
+...
+93 |     pub fn site_offset() -> [i32; 2] {
+   |            ^^^^^^^^^^^
+
+warning: field `chunk_top` is never read
+  --> src\medieval.rs:57:5
+   |
+45 | pub struct Medieval {
+   |            -------- field in this struct
+...
+57 |     chunk_top: HashMap<(i32, i32), i16>,
+   |     ^^^^^^^^^
+   |
+   = note: `Medieval` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+warning: method `chunk_skyline` is never used
+   --> src\medieval.rs:355:12
+    |
+101 | impl Medieval {
+    | ------------- method in this implementation
+...
+355 |     pub fn chunk_skyline(&self, cx: i32, cz: i32) -> Option<i16> {
+    |            ^^^^^^^^^^^^^
+
+warning: constant `FAR_LOD_VIEW_CHUNKS` is never used
+  --> src\world.rs:15:11
+   |
+15 | pub const FAR_LOD_VIEW_CHUNKS: i32 = 16;
+   |           ^^^^^^^^^^^^^^^^^^^
+
+warning: methods `is_tall_plant` and `is_liquid` are never used
+   --> src\world.rs:321:12
+    |
+143 | impl Block {
+    | ---------- methods in this implementation
+...
+321 |     pub fn is_tall_plant(self) -> bool {
+    |            ^^^^^^^^^^^^^
+...
+330 |     pub fn is_liquid(self) -> bool {
+    |            ^^^^^^^^^
+
+warning: method `is_water_at` is never used
+    --> src\world.rs:1467:12
+     |
+1441 | impl FarLod {
+     | ----------- method in this implementation
+...
+1467 |     pub fn is_water_at(&self, x: i32, z: i32) -> bool {
+     |            ^^^^^^^^^^^
+
+warning: function `procedural_height` is never used
+    --> src\world.rs:1909:4
+     |
+1909 | fn procedural_height(seed: u64, x: i32, z: i32) -> i32 {
+     |    ^^^^^^^^^^^^^^^^^
+
+warning: fields `depth_sample_view`, `minimap_bind_group`, `shadow_texture`, and `shadow_sampler` are never read
+  --> src\renderer.rs:28:9
+   |
+ 8 | pub struct RenderResources {
+   |            --------------- fields in this struct
+...
+28 |     pub depth_sample_view: wgpu::TextureView,
+   |         ^^^^^^^^^^^^^^^^^
+...
+52 |     pub minimap_bind_group: wgpu::BindGroup,
+   |         ^^^^^^^^^^^^^^^^^^
+...
+59 |     pub shadow_texture: wgpu::Texture,
+   |         ^^^^^^^^^^^^^^
+...
+62 |     pub shadow_sampler: wgpu::Sampler,
+   |         ^^^^^^^^^^^^^^
+
+warning: function `orthographic` is never used
+    --> src\renderer.rs:1493:8
+     |
+1493 | pub fn orthographic(extent: f32, near: f32, far: f32) -> [[f32; 4]; 4] {
+     |        ^^^^^^^^^^^^
+
+warning: function `mul4` is never used
+    --> src\renderer.rs:1513:8
+     |
+1513 | pub fn mul4(a: [[f32; 4]; 4], b: [[f32; 4]; 4]) -> [[f32; 4]; 4] {
+     |        ^^^^
+
+warning: variants `Performance`, `Balanced`, `UltraPerformance`, and `Dlssaa` are never constructed
+  --> src\dlss.rs:44:5
+   |
+43 | pub enum DlssMode {
+   |          -------- variants in this enum
+44 |     Performance,
+   |     ^^^^^^^^^^^
+45 |     Balanced,
+   |     ^^^^^^^^
+46 |     Quality,
+47 |     UltraPerformance,
+   |     ^^^^^^^^^^^^^^^^
+48 |     Dlssaa,
+   |     ^^^^^^
+   |
+   = note: `DlssMode` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: fields `shutdown_device`, `is_feature_supported`, `get_scratch_buffer_size`, and `create_feature1` are never read
+   --> src\dlss.rs:366:5
+    |
+354 | struct NgxRuntime {
+    |        ---------- fields in this struct
+...
+366 |     shutdown_device: FnShutdown1,
+    |     ^^^^^^^^^^^^^^^
+...
+369 |     is_feature_supported: Option<FnIsFeatureSupported>,
+    |     ^^^^^^^^^^^^^^^^^^^^
+370 |     get_scratch_buffer_size: FnGetScratchBufferSize,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^
+371 |     create_feature: FnCreateFeature,
+372 |     create_feature1: Option<FnCreateFeature1Dev>,
+    |     ^^^^^^^^^^^^^^^
+
+warning: methods `feature_supported`, `scratch_buffer_size`, and `shutdown` are never used
+   --> src\dlss.rs:768:12
+    |
+589 | impl DlssInstance {
+    | ----------------- methods in this implementation
+...
+768 |     pub fn feature_supported(&self, device: *mut c_void) -> bool {
+    |            ^^^^^^^^^^^^^^^^^
+...
+780 |     pub fn scratch_buffer_size(&self, device: *mut c_void) -> u64 {
+    |            ^^^^^^^^^^^^^^^^^^^
+...
+976 |     pub fn shutdown(&mut self, device: *mut c_void) {
+    |            ^^^^^^^^
+
+warning: function `build_noise_texture` is never used
+   --> src\textures.rs:882:8
+    |
+882 | pub fn build_noise_texture() -> Vec<u8> {
+    |        ^^^^^^^^^^^^^^^^^^^
+
+warning: function `fractal_tileable` is never used
+   --> src\textures.rs:906:4
+    |
+906 | fn fractal_tileable(fx: f64, fy: f64, seed: u64) -> f64 {
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `tileable_value_noise` is never used
+   --> src\textures.rs:925:4
+    |
+925 | fn tileable_value_noise(fx: f64, fy: f64, freq: f64, seed: u64) -> f64 {
+    |    ^^^^^^^^^^^^^^^^^^^^
+
+warning: field `seed` is never read
+  --> src\animals.rs:96:9
+   |
+83 | pub struct Animal {
+   |            ------ field in this struct
+...
+96 |     pub seed: u32,
+   |         ^^^^
+
+warning: constant `NVSDK_NGX_Result_Success` should have an upper case name
+  --> src\dlss.rs:26:7
+   |
+26 | const NVSDK_NGX_Result_Success: NgxResult = 0x1;
+   |       ^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(non_upper_case_globals)]` (part of `#[warn(nonstandard_style)]`) on by default
+help: convert the identifier to upper case
+   |
+26 - const NVSDK_NGX_Result_Success: NgxResult = 0x1;
+26 + const NVSDK_NGX_RESULT_SUCCESS: NgxResult = 0x1;
+   |
+
+warning: constant `NVSDK_NGX_Feature_SuperSampling` should have an upper case name
+  --> src\dlss.rs:29:7
+   |
+29 | const NVSDK_NGX_Feature_SuperSampling: i32 = 1;
+   |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: convert the identifier to upper case
+   |
+29 - const NVSDK_NGX_Feature_SuperSampling: i32 = 1;
+29 + const NVSDK_NGX_FEATURE_SUPER_SAMPLING: i32 = 1;
+   |
+
+warning: `voxelgame` (bin "voxelgame") generated 32 warnings (run `cargo fix --bin "voxelgame" -p voxelgame` to apply 10 suggestions)
+warning: unused dependency `rand`
+  --> Cargo.toml:10:1
+   |
+10 | rand = { version = "0.8", features = ["std"] }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `rand`
+warning: `voxelgame` (manifest) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 5m 16s

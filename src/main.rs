@@ -3773,6 +3773,13 @@ fn run_dlss(
     encoder: &mut wgpu::CommandEncoder,
     res: &renderer::RenderResources,
 ) -> bool {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (dlss, encoder, res);
+        return false; // NGX/Vulkan DLLs don't exist on the web.
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
     use wgpu::hal::api::Vulkan;
     use ash::vk::Handle;
 
@@ -3813,6 +3820,9 @@ fn run_dlss(
         });
     }
     ok
+    }
+    #[cfg(target_arch = "wasm32")]
+    false
 }
 
 /// Sun direction for a given time of day. Returns a normalized direction toward
@@ -4225,10 +4235,12 @@ fn light_matrix(player: [f32; 3], sun: [f32; 3]) -> [[f32; 4]; 4] {
         [0.0, 0.0, 0.0, 1.0],
     ];
     // Orthographic projection covering a box around the player. The shadow
-    // map spans 200 blocks horizontally (±200 from the player) — enough
-    // that tree canopies well away from the player still cast a shadow,
-    // instead of falling outside the map (edge_fade -> fully lit).
-    let extent = 200.0;
+    // map spans ±110 blocks: at 2048 texels that is ~9 texels per block, so
+    // a 1-block tall-grass quad covers ~9 texels and actually darkens the
+    // ground (at ±200 it was ~5 texels and PCF averaged the shadow away).
+    // Tree canopies farther than 110 blocks fall outside the map and are
+    // fully lit, which is fine — nearby grass/trees are what read.
+    let extent = 110.0;
     let near = 1.0;
     let far = 500.0;
     let proj = [

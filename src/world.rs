@@ -542,10 +542,19 @@ impl World {
                                 break;
                             }
                             missing.sort_unstable();
+                            // Keep each batch spatially contiguous: `generate_chunks`
+                            // expands the batch bbox by a 2-chunk margin for biomes and
+                            // 1 for terrain, so 8 targets spread around a large view
+                            // ring would expand to the whole 65x65 area (at /render 32)
+                            // and regenerate thousands of biome chunks per batch. Pick
+                            // the nearest target and fill the batch from the missing
+                            // chunks within a small window around it instead.
+                            let (ax, az) = (missing[0].1, missing[0].2);
                             let batch: Vec<(i32, i32)> = missing
-                                .into_iter()
+                                .iter()
+                                .filter(|m| (m.1 - ax).abs() <= 3 && (m.2 - az).abs() <= 3)
                                 .take(8)
-                                .map(|(_, cx, cz)| (cx, cz))
+                                .map(|m| (m.1, m.2))
                                 .collect();
                             let gen_start = std::time::Instant::now();
                             let gens = gen.generate_chunks(&batch, &delivered);
