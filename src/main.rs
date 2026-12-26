@@ -203,7 +203,38 @@ fn run_command(app: &mut VoxelApp, raw: &str) -> String {
             }
             "TELEPORT TO ZERMATT".to_string()
         }
-        "help" | "?" => "COMMANDS: /TIME <0-24|DAY|MORNING|SUNSET|NIGHT>  /WEATHER <CLEAR|CLOUDY|RAIN|STORM|SNOW>  /WATER <TURQUOISE|GREEN>  /FLY <ON|OFF>  /TP <LAT> <LON>  /HOME  /SWISS  /ZERMATT  /PARIS  /MEDIEVAL".to_string(),
+        "render" | "view" | "distance" | "radius" => {
+            // Set how far detailed blocks load around the player (chunks, or
+            // blocks with a `b` suffix, e.g. /render 384b = 24 chunks).
+            if parts.len() < 2 {
+                return match &mut app.world {
+                    Some(w) => format!(
+                        "RENDER DISTANCE = {} CHUNKS ({} BLOCKS)  (USAGE: /RENDER <N> or /RENDER <N>B)",
+                        w.view_radius_chunks,
+                        w.view_radius_chunks * 16
+                    ),
+                    None => "USAGE: /RENDER <N> (chunks) or /RENDER <N>B (blocks)".to_string(),
+                };
+            }
+            let arg = parts[1].to_lowercase();
+            let chunks = if let Some(b) = arg.strip_suffix('b') {
+                b.parse::<i32>().ok().map(|v| (v + 15) / 16)
+            } else {
+                arg.parse::<i32>().ok()
+            };
+            match chunks {
+                Some(n) if (2..=32).contains(&n) => {
+                    if let Some(w) = &mut app.world {
+                        w.view_radius_chunks = n;
+                        format!("RENDER DISTANCE SET TO {} CHUNKS ({} BLOCKS)", n, n * 16)
+                    } else {
+                        "WORLD NOT READY YET".to_string()
+                    }
+                }
+                _ => "USAGE: /RENDER <2-32> (chunks) or /RENDER <32-512>B (blocks)".to_string(),
+            }
+        }
+        "help" | "?" => "COMMANDS: /TIME <0-24|DAY|MORNING|SUNSET|NIGHT>  /WEATHER <CLEAR|CLOUDY|RAIN|STORM|SNOW>  /WATER <TURQUOISE|GREEN>  /FLY <ON|OFF>  /TP <LAT> <LON>  /RENDER <N|NB>  /HOME  /SWISS  /ZERMATT  /PARIS  /MEDIEVAL".to_string(),
         other => format!("UNKNOWN COMMAND: /{}  (TRY /HELP)", other.to_uppercase()),
     }
 }
@@ -332,6 +363,9 @@ struct VoxelApp {
     pond_center: Option<([i32; 2], i32)>,
     /// Last chunk the player was in, to detect streaming needs.
     last_player_chunk: (i32, i32),
+    /// View radius (chunks) the streaming code last used, so a `/render`
+    /// change re-streams immediately.
+    last_stream_radius: i32,
     /// Accumulator for the FPS report.
     fps_accum: f32,
     /// Accumulated CPU time spent in render (ms) for the FPS report.
@@ -538,6 +572,7 @@ impl VoxelApp {
             dirty_chunks: HashSet::new(),
             pond_center: None,
             last_player_chunk: (i32::MIN, i32::MIN),
+            last_stream_radius: -1,
             fps_accum: 0.0,
             cpu_ms_accum: 0.0,
             flying: false,
@@ -932,6 +967,13 @@ impl VoxelApp {
         let Some(world) = &mut self.world else { return };
         let pcx = (self.camera[0] / world::CHUNK_SIZE as f32).floor() as i32;
         let pcz = (self.camera[2] / world::CHUNK_SIZE as f32).floor() as i32;
+        // A `/render` change takes effect immediately: force a re-stream
+        // even if the player hasn't moved a chunk.
+        let radius_changed = world.view_radius_chunks != self.last_stream_radius;
+        if radius_changed {
+            self.last_stream_radius = world.view_radius_chunks;
+            self.last_player_chunk = (i32::MIN, i32::MIN);
+        }
         if (pcx, pcz) == self.last_player_chunk {
             // Still handle dirty edits and any chunks delivered by the worker.
             let drained = world.poll_worker();
@@ -1649,7 +1691,7 @@ impl ApplicationHandler for VoxelApp {
         // worldgen worker, then wait until the local chunk window is filled so
         // spawn selection has terrain to inspect.
         world.stream_around(0.0, 0.0);
-        let want_initial = ((world::VIEW_RADIUS_CHUNKS * 2 + 1) * (world::VIEW_RADIUS_CHUNKS * 2 + 1)) as usize;
+        let want_initial = ((world.view_radius_chunks * 2 + 1) * (world.view_radius_chunks * 2 + 1)) as usize;
         let got = world.wait_for_initial_chunks(want_initial, std::time::Duration::from_secs(90));
         logline!(
             "[boot] initial worldgen: {} chunks ready in {:.0} ms",
@@ -4153,11 +4195,13 @@ fn light_matrix(player: [f32; 3], sun: [f32; 3]) -> [[f32; 4]; 4] {
         [-forward[0], -forward[1], -forward[2], forward[0] * eye[0] + forward[1] * eye[1] + forward[2] * eye[2]],
         [0.0, 0.0, 0.0, 1.0],
     ];
-    // Orthographic projection covering a box around the player. The shadow map
-    // spans ~90 blocks horizontally and a deep depth range.
-    let extent = 90.0;
+    // Orthographic projection covering a box around the player. The shadow
+    // map spans 200 blocks horizontally (±200 from the player) — enough
+    // that tree canopies well away from the player still cast a shadow,
+    // instead of falling outside the map (edge_fade -> fully lit).
+    let extent = 200.0;
     let near = 1.0;
-    let far = 300.0;
+    let far = 500.0;
     let proj = [
         [1.0 / extent, 0.0, 0.0, 0.0],
         [0.0, 1.0 / extent, 0.0, 0.0],

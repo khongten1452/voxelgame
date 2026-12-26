@@ -261,7 +261,7 @@ impl VanillaWorld {
 
         // Evict cached chunks far from the area being generated.
         let anchor = targets[0];
-        let keep = crate::world::UNLOAD_RADIUS_CHUNKS + 3;
+        let keep = crate::world::DEFAULT_VIEW_RADIUS_CHUNKS + 7;
         self.cache.retain(|&(cx, cz), e| {
             // Never evict a chunk that has not been delivered to the game yet.
             !e.sent || ((cx - anchor.0).abs() <= keep && (cz - anchor.1).abs() <= keep)

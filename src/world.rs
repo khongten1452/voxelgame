@@ -29,15 +29,17 @@ pub const SEA_LEVEL: i32 = 126;
 /// `SEA_LEVEL` (126). Game y=0 is Vanilla y=-64; Vanilla y=319 is game y=383.
 pub const VANILLA_Y_OFFSET: i32 = -64;
 
-/// How many chunks around the player are kept loaded with full voxel detail
-/// (12 chunks = 192 blocks in every direction). Beyond this only the coarse
-/// far LOD is drawn, so the detailed area around every built region (the
-/// Medieval City, Paris, the Swiss lake) is far larger than the old 3-4
-/// chunk bubble.
-pub const VIEW_RADIUS_CHUNKS: i32 = 12;
-/// Chunks beyond this radius are unloaded (a little larger than the view radius
-/// so chunks don't thrash at the boundary).
-pub const UNLOAD_RADIUS_CHUNKS: i32 = VIEW_RADIUS_CHUNKS + 4;
+/// Default number of chunks around the player kept loaded with full voxel
+/// detail (12 chunks = 192 blocks in every direction). The real radius is a
+/// runtime setting: `World::view_radius_chunks` (set with `/render <n>` or
+/// `VOXEL_VIEW_RADIUS` at boot) so the detailed area can be widened or
+/// narrowed without rebuilding. Beyond it only the coarse far LOD is drawn.
+pub const DEFAULT_VIEW_RADIUS_CHUNKS: i32 = 12;
+/// Chunks beyond this radius are unloaded (a little larger than the view
+/// radius so chunks don't thrash at the boundary). Use `unload_radius()`.
+pub fn unload_radius(view_radius: i32) -> i32 {
+    view_radius + 4
+}
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 #[repr(u8)]
@@ -428,6 +430,9 @@ pub struct World {
     far_lod: Option<FarLod>,
     /// Building the far LOD on a helper thread (avoids a hitch on re-centers).
     far_lod_pending: Option<std::sync::mpsc::Receiver<FarLod>>,
+    /// Chunks around the player kept loaded with full voxel detail. Runtime
+    /// setting (`/render <n>` chunks, or `VOXEL_VIEW_RADIUS` at boot).
+    pub view_radius_chunks: i32,
 }
 
 impl World {
@@ -465,10 +470,12 @@ impl World {
                         let mut radius = job.radius;
                         loop {
                             // Forget chunks the game has unloaded (mirrors its
-                            // UNLOAD_RADIUS) so they get resent if revisited.
+                            // unload radius: view radius + 4) so they get
+                            // resent if revisited.
+                            let keep = crate::world::unload_radius(radius);
                             delivered.retain(|&(cx, cz)| {
-                                (cx - center.0).abs() <= crate::world::UNLOAD_RADIUS_CHUNKS
-                                    && (cz - center.1).abs() <= crate::world::UNLOAD_RADIUS_CHUNKS
+                                (cx - center.0).abs() <= keep
+                                    && (cz - center.1).abs() <= keep
                             });
                             // Pick the nearest missing targets, in small batches,
                             // so chunks reach the game quickly.
@@ -533,6 +540,11 @@ impl World {
             pond_applied: std::collections::HashSet::new(),
             far_lod: None,
             far_lod_pending: None,
+            view_radius_chunks: std::env::var("VOXEL_VIEW_RADIUS")
+                .ok()
+                .and_then(|v| v.parse::<i32>().ok())
+                .map(|r| r.clamp(2, 32))
+                .unwrap_or(DEFAULT_VIEW_RADIUS_CHUNKS),
         }
     }
 
@@ -1168,12 +1180,14 @@ impl World {
         out
     }
 
-    /// Generate any missing chunks within `radius` of the player's chunk, and
-    /// unload chunks beyond `UNLOAD_RADIUS_CHUNKS`. Returns the list of chunks
-    /// that were newly generated (so the caller can mesh them).
+    /// Generate any missing chunks within `view_radius_chunks` of the
+    /// player's chunk, and unload chunks beyond the unload radius. Returns
+    /// the list of chunks that were newly generated (so the caller can
+    /// mesh them).
     pub fn stream_around(&mut self, player_x: f32, player_z: f32) -> Vec<(i32, i32)> {
         let pcx = (player_x / CHUNK_SIZE as f32).floor() as i32;
         let pcz = (player_z / CHUNK_SIZE as f32).floor() as i32;
+        let radius = self.view_radius_chunks;
 
         let mut generated = Vec::new();
         if self.vanilla_enabled {
@@ -1182,13 +1196,13 @@ impl World {
             if let Some(worker) = &self.worker {
                 let _ = worker.tx.send(GenJob {
                     center: (pcx, pcz),
-                    radius: VIEW_RADIUS_CHUNKS,
+                    radius,
                 });
             }
             generated.extend(self.poll_worker());
         } else {
-            for cx in (pcx - VIEW_RADIUS_CHUNKS)..=(pcx + VIEW_RADIUS_CHUNKS) {
-                for cz in (pcz - VIEW_RADIUS_CHUNKS)..=(pcz + VIEW_RADIUS_CHUNKS) {
+            for cx in (pcx - radius)..=(pcx + radius) {
+                for cz in (pcz - radius)..=(pcz + radius) {
                     if !self.chunks.contains_key(&(cx, cz)) {
                         self.generate_chunk(cx, cz);
                         generated.push((cx, cz));
@@ -1198,13 +1212,13 @@ impl World {
         }
 
         // Unload far chunks to bound memory.
+        let keep = unload_radius(radius);
         let unload: Vec<(i32, i32)> = self
             .chunks
             .keys()
             .copied()
             .filter(|&(cx, cz)| {
-                (cx - pcx).abs() > UNLOAD_RADIUS_CHUNKS
-                    || (cz - pcz).abs() > UNLOAD_RADIUS_CHUNKS
+                (cx - pcx).abs() > keep || (cz - pcz).abs() > keep
             })
             .collect();
         for key in unload {
@@ -1272,7 +1286,7 @@ impl World {
     pub fn find_water_spawn(&self) -> ([f32; 3], f32) {
         let mut best: Option<([f32; 3], f32)> = None;
         let mut best_score = 0i32;
-        let radius = VIEW_RADIUS_CHUNKS * CHUNK_SIZE as i32;
+        let radius = self.view_radius_chunks * CHUNK_SIZE as i32;
 
         for x in -radius..radius {
             for z in -radius..radius {
@@ -1677,7 +1691,7 @@ impl World {
         let seed = self.seed;
         // Fill only cells beyond the detailed chunk window around the player;
         // loaded detailed columns are picked up on the next full rebuild.
-        let r_loaded = (VIEW_RADIUS_CHUNKS + 1) * 16;
+        let r_loaded = (self.view_radius_chunks + 1) * 16;
         for cz in 0..n {
             let wz = lod.origin[1] + cz as i32 * cell;
             if (wz - center[1]).abs() <= r_loaded {
