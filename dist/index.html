@@ -17,24 +17,24 @@
         #loading h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: 0.08em; }
         #loading p { margin: 0; font-size: 14px; opacity: 0.75; }
     </style>
-<link rel="modulepreload" href="/voxelgame-048d2898a475fd95.js" crossorigin="anonymous" integrity="sha384-Kq043Hb0bn1U0xkOUOgEksFXU1IV1eG52wZVmPWs7zSkKmIh0TZ4QITJjsYuRX3G"><link rel="preload" href="/voxelgame-8155b61c3f7a1c89_bg.wasm" crossorigin="anonymous" integrity="sha384-I/vPgBTxEeJZD+4riYF7uT7Qz3f1slut0wcVfjQyKefvm9wi83x0idmdzd2bwfb4" as="fetch" type="application/wasm"></head>
+<link rel="modulepreload" href="/voxelgame-ef5a5c172c1e7b26.js" crossorigin="anonymous" integrity="sha384-hr2z6iH5OdVzRUJ1+dolHM6uVTZHgZjL3WVBvnRm3DFPYh6Tt4xU/GLFI6ER7YlT"><link rel="preload" href="/voxelgame-72f34b904d788150_bg.wasm" crossorigin="anonymous" integrity="sha384-ANZZsmFVp80YhFJqELyRLxrktvZuKmL3IdXtDSJ3vEWUvT9BQoCcvglo0LT1egmd" as="fetch" type="application/wasm"></head>
 <body>
     <div id="loading">
         <h1>VoxelGame</h1>
         <p>Generating the Swiss Alps… (first load can take a few seconds)</p>
     </div>
-    <canvas id="voxel-canvas"></canvas>
+    <canvas id="voxel-canvas" width="1280" height="720"></canvas>
     <!-- Trunk injects the wasm module here and runs it. -->
     
 <script type="module">
-import init, * as bindings from '/voxelgame-048d2898a475fd95.js';
+import init, * as bindings from '/voxelgame-ef5a5c172c1e7b26.js';
 
 window.wasmBindings = bindings;
 
 let wasm;
 try {
 
-    wasm = await init({ module_or_path: '/voxelgame-8155b61c3f7a1c89_bg.wasm' });
+    wasm = await init({ module_or_path: '/voxelgame-72f34b904d788150_bg.wasm' });
 } catch (error) {
     dispatchEvent(new CustomEvent("TrunkApplicationStartupFailed", {detail: {error}}));
     throw error;

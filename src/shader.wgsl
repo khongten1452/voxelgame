@@ -594,7 +594,8 @@ fn fs_shadow(input: ShadowOutput) -> @location(0) vec4<f32> {
     // reads as a soft grass clump shadow, like foliage in Minecraft.
     // Leaves still alpha-test on the canopy silhouette.
     let threshold = select(0.1, 0.2, is_leaves);
-    if (!is_plant && textureSample(atlas_tex, atlas_sampler, input.uv).a < threshold) {
+    let alpha = textureSample(atlas_tex, atlas_sampler, input.uv).a;
+    if (!is_plant && alpha < threshold) {
         discard;
     }
     return vec4<f32>(1.0);
@@ -602,6 +603,10 @@ fn fs_shadow(input: ShadowOutput) -> @location(0) vec4<f32> {
 
 @fragment
 fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
+    // Sample before any non-uniform branch: WebGPU (Tint) rejects
+    // textureSample calls inside non-uniform control flow.
+    let tex = textureSample(atlas_tex, atlas_sampler, input.uv);
+    let nm = textureSample(normal_tex, atlas_sampler, input.uv).rgb * 2.0 - 1.0;
     if (input.block_type == 5.0) {
         // Water is handled by the deferred water pass; return the sky here so
         // the scene target has something sensible underneath it.
@@ -609,7 +614,6 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     }
 
     let sun = sun_direction();
-    let tex = textureSample(atlas_tex, atlas_sampler, input.uv);
     let bt = input.block_type;
     let is_plant = (bt >= 12.0 && bt <= 15.0) || (bt >= 34.0 && bt <= 50.0);
     let is_lily = bt == 36.0;
@@ -629,8 +633,7 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         out_alpha = 1.0;
     }
 
-    // Subtle normal mapping.
-    let nm = textureSample(normal_tex, atlas_sampler, input.uv).rgb * 2.0 - 1.0;
+    // Subtle normal mapping (nm sampled above, before the early-return branch).
     let frame = tangent_frame(input.normal);
     let n = normalize(frame.t * nm.x * 0.10 + frame.b * nm.y * 0.10 + input.normal * (0.95 + nm.z * 0.05));
 

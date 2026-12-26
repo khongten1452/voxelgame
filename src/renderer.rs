@@ -98,6 +98,13 @@ pub async fn create_device(window: &Arc<Window>) -> (wgpu::Device, wgpu::Queue, 
     );
 
     let size = window.inner_size();
+    // On wasm winit's inner_size is 0x0 until a resize event arrives; use the
+    // canvas' real backing-store size so the surface is configured correctly.
+    let size = if cfg!(target_arch = "wasm32") && (size.width == 0 || size.height == 0) {
+        crate::wasm_canvas_size()
+    } else {
+        size
+    };
     let config = wgpu::SurfaceConfiguration {
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         format,
@@ -107,7 +114,7 @@ pub async fn create_device(window: &Arc<Window>) -> (wgpu::Device, wgpu::Queue, 
         // compositor was throttling this fast game to half the refresh rate
         // (~31fps). The GPU renders far faster than the display, so uncapped is
         // smooth. VOXEL_VSYNC=1 restores vsync (Fifo).
-        present_mode: if crate::env_is("VOXEL_VSYNC") {
+        present_mode: if cfg!(target_arch = "wasm32") || crate::env_is("VOXEL_VSYNC") {
             wgpu::PresentMode::Fifo
         } else {
             wgpu::PresentMode::Immediate

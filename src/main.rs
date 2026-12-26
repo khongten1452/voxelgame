@@ -388,6 +388,10 @@ struct VoxelApp {
     /// View radius (chunks) the streaming code last used, so a `/render`
     /// change re-streams immediately.
     last_stream_radius: i32,
+    /// Number of surface errors logged (rate-limits the diagnostic).
+    surface_err_logged: u32,
+    /// Frames presented so far (diagnostic log for the first few).
+    frames_presented: u32,
     /// Accumulator for the FPS report.
     fps_accum: f32,
     /// Accumulated CPU time spent in render (ms) for the FPS report.
@@ -518,6 +522,25 @@ fn current_rss_mb() -> u64 {
     }
 }
 
+/// Real backing-store pixel size of the page canvas (winit's `inner_size` on
+/// wasm starts out 0x0 and only updates on resize events).
+#[cfg(target_arch = "wasm32")]
+fn wasm_canvas_size() -> winit::dpi::PhysicalSize<u32> {
+    use wasm_bindgen::JsCast;
+    // index.html's fitCanvas() sizes the backing store to the viewport.
+    web_sys::window()
+        .and_then(|w| w.document())
+        .and_then(|d| d.get_element_by_id("voxel-canvas"))
+        .and_then(|e| e.dyn_into::<web_sys::HtmlCanvasElement>().ok())
+        .map(|c| winit::dpi::PhysicalSize::new(c.width().max(1), c.height().max(1)))
+        .unwrap_or(winit::dpi::PhysicalSize::new(1280, 720))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn wasm_canvas_size() -> winit::dpi::PhysicalSize<u32> {
+    winit::dpi::PhysicalSize::new(1280, 720)
+}
+
 #[cfg(target_arch = "wasm32")]
 type PendingGpu = (
     wgpu::Device,
@@ -607,6 +630,8 @@ impl VoxelApp {
             pond_center: None,
             last_player_chunk: (i32::MIN, i32::MIN),
             last_stream_radius: -1,
+            surface_err_logged: 0,
+            frames_presented: 0,
             fps_accum: 0.0,
             cpu_ms_accum: 0.0,
             flying: false,
@@ -1691,18 +1716,31 @@ fn build_gpu_mesh(
 
 impl VoxelApp {
     fn resumed(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
-        let window = Arc::new(
-            event_loop
-                .create_window(
-                    WindowAttributes::default()
-                        .with_title("VoxelGame Ã¢â‚¬â€ Rust + Vulkan + SEUS shaders + DLSS")
-                        .with_inner_size(winit::dpi::PhysicalSize::new(
-                            env_var("VOXEL_W").and_then(|s| s.parse().ok()).unwrap_or(1280u32),
-                            env_var("VOXEL_H").and_then(|s| s.parse().ok()).unwrap_or(720u32),
-                        )),
-                )
-                .unwrap(),
-        );
+        let attrs = {
+            #[allow(unused_mut)]
+            let mut a = WindowAttributes::default()
+                .with_title("VoxelGame Ã¢â‚¬â€ Rust + Vulkan + SEUS shaders + DLSS")
+                .with_inner_size(winit::dpi::PhysicalSize::new(
+                    env_var("VOXEL_W").and_then(|s| s.parse().ok()).unwrap_or(1280u32),
+                    env_var("VOXEL_H").and_then(|s| s.parse().ok()).unwrap_or(720u32),
+                ));
+            // Use the page's #voxel-canvas element instead of winit creating
+            // and appending its own (which would hide the game off-screen).
+            #[cfg(target_arch = "wasm32")]
+            {
+                use wasm_bindgen::JsCast;
+                use winit::platform::web::WindowAttributesExtWebSys;
+                if let Some(canvas) = web_sys::window()
+                    .and_then(|w| w.document())
+                    .and_then(|d| d.get_element_by_id("voxel-canvas"))
+                    .and_then(|e| e.dyn_into::<web_sys::HtmlCanvasElement>().ok())
+                {
+                    a = a.with_canvas(Some(canvas));
+                }
+            }
+            a
+        };
+        let window = Arc::new(event_loop.create_window(attrs).unwrap());
 
         #[cfg(target_arch = "wasm32")]
         {
@@ -1750,6 +1788,9 @@ impl VoxelApp {
             self.gpu_backend = format!("{:?}", info.backend);
         }
 
+        #[cfg(target_arch = "wasm32")]
+        let size = wasm_canvas_size();
+        #[cfg(not(target_arch = "wasm32"))]
         let size = window.inner_size();
         let resources = renderer::create_resources(&device, &queue, format, size.width, size.height);
 
@@ -2788,6 +2829,32 @@ impl VoxelApp {
                 }
             }
         }
+        #[cfg(target_arch = "wasm32")]
+        {
+            // Keep the surface + render resources in sync with the DOM canvas
+            // backing-store size (winit's Resized event isn't reliable on web).
+            let csize = wasm_canvas_size();
+            let changed = self
+                .surface_config
+                .as_ref()
+                .map_or(false, |c| c.width != csize.width || c.height != csize.height);
+            if changed {
+                if let (Some(device), Some(queue), Some(surface), Some(cfg)) = (
+                    &self.device,
+                    &self.queue,
+                    &self.surface,
+                    &mut self.surface_config,
+                ) {
+                    cfg.width = csize.width;
+                    cfg.height = csize.height;
+                    let format = cfg.format;
+                    surface.configure(device, cfg);
+                    self.resources = Some(renderer::create_resources(
+                        device, queue, format, csize.width, csize.height,
+                    ));
+                }
+            }
+        }
         let Some(window) = &self.window else { return };
         let Some(device) = &self.device else { return };
         let Some(queue) = &self.queue else { return };
@@ -2795,14 +2862,33 @@ impl VoxelApp {
         let Some(res) = &self.resources else { return };
         let frame_t0 = crate::time::Instant::now();
 
-        let size = window.inner_size();
+        let mut size = window.inner_size();
+        #[cfg(target_arch = "wasm32")]
+        {
+            size = wasm_canvas_size();
+        }
         if size.width == 0 || size.height == 0 {
             return;
         }
 
         let surface_texture = match surface.get_current_texture() {
             Ok(t) => t,
-            Err(_) => return,
+            Err(e) => {
+                // Log only the first few failures so a persistent surface
+                // error is visible without flooding.
+                if self.surface_err_logged < 3 {
+                    self.surface_err_logged += 1;
+                    logline!(
+                        "[surface] get_current_texture failed: {:?} (size {}x{}, config {}x{})",
+                        e,
+                        size.width,
+                        size.height,
+                        self.surface_config.as_ref().map(|c| c.width).unwrap_or(0),
+                        self.surface_config.as_ref().map(|c| c.height).unwrap_or(0),
+                    );
+                }
+                return;
+            }
         };
         let surface_view = surface_texture
             .texture
@@ -3226,6 +3312,18 @@ impl VoxelApp {
 
         queue.submit(std::iter::once(encoder.finish()));
         surface_texture.present();
+        if self.frames_presented < 3 {
+            self.frames_presented += 1;
+            logline!(
+                "[present] frame {} presented (size {}x{}, config {}x{}, fmt {:?})",
+                self.frames_presented,
+                size.width,
+                size.height,
+                self.surface_config.as_ref().map(|c| c.width).unwrap_or(0),
+                self.surface_config.as_ref().map(|c| c.height).unwrap_or(0),
+                self.surface_config.as_ref().map(|c| c.format).unwrap_or(wgpu::TextureFormat::Bgra8Unorm),
+            );
+        }
         vlog!(
             "[frame] animal_mesh {:.2} ms total {:.2} ms",
             herd_mesh_ms,

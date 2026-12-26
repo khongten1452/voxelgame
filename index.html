@@ -6,7 +6,7 @@
     <title>VoxelGame — Swiss Alps in your browser</title>
     <style>
         html, body { margin: 0; padding: 0; height: 100%; background: #0b1c26; overflow: hidden; }
-        canvas { display: block; width: 100vw; height: 100vh; }
+        canvas#voxel-canvas { display: block; position: fixed; inset: 0; width: 100vw !important; height: 100vh !important; }
         #loading {
             position: fixed; inset: 0; display: flex; flex-direction: column;
             align-items: center; justify-content: center; color: #dceef2;
@@ -23,13 +23,26 @@
         <h1>VoxelGame</h1>
         <p>Generating the Swiss Alps… (first load can take a few seconds)</p>
     </div>
-    <canvas id="voxel-canvas"></canvas>
+    <canvas id="voxel-canvas" width="1280" height="720"></canvas>
     <!-- Trunk injects the wasm module here and runs it. -->
     <link data-trunk rel="rust" data-wasm-opt="2" data-bin="voxelgame" />
     <script>
+        // Match the canvas backing store to the viewport (winit on web doesn't
+        // resize the canvas backing store itself).
+        const canvas = document.getElementById('voxel-canvas');
+        const fitCanvas = () => {
+            const dpr = window.devicePixelRatio || 1;
+            const w = Math.max(320, Math.round(window.innerWidth * dpr));
+            const h = Math.max(180, Math.round(window.innerHeight * dpr));
+            if (canvas.width !== w || canvas.height !== h) {
+                canvas.width = w;
+                canvas.height = h;
+            }
+        };
+        fitCanvas();
+        window.addEventListener('resize', fitCanvas);
         // Hide the loading overlay once the game starts rendering (the canvas
         // gets a size from winit as soon as the first frame is set up).
-        const canvas = document.getElementById('voxel-canvas');
         const loading = document.getElementById('loading');
         const check = () => {
             if (canvas.width > 0) loading.classList.add('done');

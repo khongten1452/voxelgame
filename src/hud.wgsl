@@ -74,10 +74,11 @@ fn vs_main(@builtin(vertex_index) vi: u32, inst: Instance) -> VsOut {
 
 @fragment
 fn fs_main(input: VsOut) -> @location(0) vec4<f32> {
-    // Negative uv.x marks a solid-colour quad / primitive.
+    // Negative uv.x marks a solid-colour quad / primitive. Sample the texture
+    // before branching (uniform control flow requirement on WebGPU).
+    let t = textureSample(hud_tex, hud_sampler, input.uv);
     if (input.uv.x < 0.0) {
         return input.color;
     }
-    let t = textureSample(hud_tex, hud_sampler, input.uv);
     return vec4<f32>(t.rgb, 1.0) * input.color;
 }
