@@ -109252,3 +109252,24 @@
 [    18.729] [status] fps~66 pos=17591,11190 chunks=648 meshes=585 animals=28 mem=709MB
 [    28.741] [status] fps~71 pos=17635,11169 chunks=1160 meshes=1025 animals=28 mem=741MB
 [    38.745] [status] fps~62 pos=17635,11169 chunks=1632 meshes=1475 animals=28 mem=803MB
+[     0.000] [boot] initial worldgen: 625 chunks ready in 9220 ms
+[     3.317] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[     9.026] [boot] initial meshing done in 4577 ms (625 chunks)
+[     9.726] [present] frame 1 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[    10.280] [present] frame 2 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[    12.415] [present] frame 3 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[    19.028] [status] fps~77 pos=-137,-103 chunks=777 meshes=777 animals=28 mem=549MB
+[     0.000] [boot] initial worldgen: 625 chunks ready in 8844 ms
+[     3.470] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[     8.927] [boot] initial meshing done in 4372 ms (625 chunks)
+[     9.501] [present] frame 1 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[    10.043] [present] frame 2 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[    11.952] [present] frame 3 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[    18.927] [status] fps~125 pos=-137,-103 chunks=777 meshes=777 animals=28 mem=547MB
+[     0.000] [boot] initial worldgen: 625 chunks ready in 9891 ms
+[     3.399] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[     9.058] [boot] initial meshing done in 4522 ms (625 chunks)
+[     9.994] [present] frame 1 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[    10.773] [present] frame 2 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[    12.599] [present] frame 3 presented (size 1280x720, config 1280x720, fmt Bgra8UnormSrgb)
+[    19.061] [status] fps~53 pos=-137,-103 chunks=777 meshes=777 animals=28 mem=556MB

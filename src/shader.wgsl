@@ -472,7 +472,7 @@ fn shade_surface(inp: ShadeInput, sun: vec3<f32>) -> vec3<f32> {
     // and a meadow under a grass clump / canopy looking almost identical. Dim
     // the sky fill where the shadow map says the surface is occluded (leaves
     // keep their own crown-fill model).
-    let shadow_dim = select(1.0, mix(0.50, 1.0, visibility), !inp.leaves);
+    let shadow_dim = select(1.0, mix(0.15, 1.0, visibility), !inp.leaves);
     let env_lit = sky_pigment * ((surface_ambient + warm_bounce) * shadow_dim) + direct;
     let diffuse_lit = env_lit + inp.albedo * vec3<f32>(floor_light);
     return max(diffuse_lit, vec3<f32>(0.0));

@@ -1,3 +1,4 @@
+    Blocking waiting for file lock on build directory
 warning: trailing semicolon in macro used in expression position
   --> vendor\wgpu-hal\build.rs:2:5
    |
@@ -4566,4 +4567,4 @@ warning: unused dependency `rand`
    = note: `cargo::unused_dependencies` is set to `warn` by default
 help: consider removing the dependency on `rand`
 warning: `voxelgame` (manifest) generated 1 warning
-    Finished `release` profile [optimized] target(s) in 4m 54s
+    Finished `release` profile [optimized] target(s) in 5m 53s
