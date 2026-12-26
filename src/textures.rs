@@ -839,20 +839,29 @@ pub fn generate_mips(base: &[u8], width: u32, height: u32) -> Vec<Vec<u8>> {
         let mut next = vec![0u8; (nw * nh * 4) as usize];
         for y in 0..nh {
             for x in 0..nw {
+                // Alpha-weighted box downsample: leaf textures are mostly
+                // semi-transparent pixels, so a plain average dilutes the
+                // alpha (and colour) toward 0 at each mip level — distant
+                // canopies then fall below the cutout threshold and vanish.
+                // Weighting by alpha keeps the opaque pixels dominant.
                 let mut acc = [0u32; 4];
+                let mut wsum = 0u32;
                 for dy in 0..2 {
                     for dx in 0..2 {
                         let sx = x * 2 + dx;
                         let sy = y * 2 + dy;
                         let si = ((sy * w + sx) * 4) as usize;
+                        let a = cur[si + 3] as u32;
+                        let wgt = if a == 0 { 1 } else { a };
                         for c in 0..4 {
-                            acc[c] += cur[si + c] as u32;
+                            acc[c] += cur[si + c] as u32 * wgt;
                         }
+                        wsum += wgt;
                     }
                 }
                 let di = ((y * nw + x) * 4) as usize;
                 for c in 0..4 {
-                    next[di + c] = (acc[c] / 4) as u8;
+                    next[di + c] = (acc[c] / wsum) as u8;
                 }
             }
         }

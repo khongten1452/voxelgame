@@ -106252,3 +106252,39 @@
 [1798257400.757] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
 [1798257406.332] [boot] initial meshing done in 4479 ms (625 chunks)
 [1798257416.338] [status] fps~35 pos=-155,-104 chunks=773 meshes=730 animals=28 mem=709MB
+[1798257854.849] [boot] initial worldgen: 625 chunks ready in 16613 ms
+[1798257858.231] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[1798257863.635] [boot] initial meshing done in 4295 ms (625 chunks)
+[1798257873.637] [status] fps~91 pos=-136,-30 chunks=757 meshes=757 animals=28 mem=583MB
+[1798257936.392] [boot] initial worldgen: 625 chunks ready in 15621 ms
+[1798257939.598] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[1798257944.930] [boot] initial meshing done in 4259 ms (625 chunks)
+[1798257954.931] [status] fps~112 pos=-136,60 chunks=773 meshes=773 animals=28 mem=583MB
+[1798257979.814] [boot] initial worldgen: 625 chunks ready in 16081 ms
+[1798257983.029] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[1798257988.369] [boot] initial meshing done in 4263 ms (625 chunks)
+[1798257998.372] [status] fps~45 pos=-136,-110 chunks=777 meshes=777 animals=28 mem=583MB
+[1798259106.631] [boot] initial worldgen: 625 chunks ready in 15390 ms
+[1798259109.855] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[1798259115.272] [boot] initial meshing done in 4325 ms (625 chunks)
+[1798259125.273] [status] fps~133 pos=-136,60 chunks=773 meshes=773 animals=28 mem=590MB
+[1798259149.191] [boot] initial worldgen: 625 chunks ready in 15554 ms
+[1798259152.376] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[1798259158.111] [boot] initial meshing done in 4693 ms (625 chunks)
+[1798259168.112] [status] fps~57 pos=-136,-110 chunks=777 meshes=777 animals=28 mem=709MB
+[1798259194.963] [boot] initial worldgen: 625 chunks ready in 15735 ms
+[1798259198.285] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[1798259203.692] [boot] initial meshing done in 4345 ms (625 chunks)
+[1798259213.693] [status] fps~108 pos=-136,-30 chunks=757 meshes=757 animals=28 mem=577MB
+[1798260504.341] [boot] initial worldgen: 625 chunks ready in 16184 ms
+[1798260507.641] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[1798260513.189] [boot] initial meshing done in 4460 ms (625 chunks)
+[1798260523.192] [status] fps~89 pos=-136,60 chunks=773 meshes=773 animals=28 mem=585MB
+[1798260548.401] [boot] initial worldgen: 625 chunks ready in 16215 ms
+[1798260551.737] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[1798260557.225] [boot] initial meshing done in 4387 ms (625 chunks)
+[1798260567.232] [status] fps~36 pos=-136,-110 chunks=777 meshes=764 animals=28 mem=552MB
+[1798260594.701] [boot] initial worldgen: 625 chunks ready in 16429 ms
+[1798260598.090] [spawn] pos [-171.5, 156.62, -28.5] pitch -0.18 yaw 0.5
+[1798260603.976] [boot] initial meshing done in 4800 ms (625 chunks)
+[1798260613.980] [status] fps~88 pos=-136,-30 chunks=757 meshes=757 animals=28 mem=548MB

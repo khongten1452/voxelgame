@@ -505,14 +505,16 @@ fn vs_main(input: VertexInput) -> VertexOutput {
     }
     // Plume foliage wind: ground-rooted plants stay anchored at their base,
     // leaves hold the crown; travel in the breeze. Block ids: plants are
-    // 12..15 and 34..50; leaves are 9, 28, 30.
+    // 12..15 and 34..50; leaves are 9, 28, 30. The sway fades out by ~48
+    // blocks: from farther away the displaced faces shimmer and the crown
+    // reads as thin, see-through geometry.
     let bt = input.block_type;
     let is_plant = (bt >= 12.0 && bt <= 15.0) || (bt >= 34.0 && bt <= 50.0);
     let is_leaves = bt == 9.0 || bt == 28.0 || bt == 30.0 || bt == 52.0;
     if (is_plant || is_leaves) {
         let dist_sq = dot(pos - camera.cam_pos.xyz, pos - camera.cam_pos.xyz);
-        if (dist_sq < 9216.0) {
-            let dist_fade = 1.0 - smoothstep(4096.0, 9216.0, dist_sq);
+        if (dist_sq < 2304.0) {
+            let dist_fade = 1.0 - smoothstep(1024.0, 2304.0, dist_sq);
             let t = camera.time.x;
             // Phase tied to a 3600s wrap like Plume's wind_phase.
             let phase = fract(fract(t / 3600.0) * 1032.0) * 6.2831853;
@@ -563,7 +565,10 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let is_plant = (bt >= 12.0 && bt <= 15.0) || (bt >= 34.0 && bt <= 50.0);
     let is_lily = bt == 36.0;
     let is_leaves = bt == 9.0 || bt == 28.0 || bt == 30.0 || bt == 52.0;
-    let cutout_threshold = select(0.1, 0.42, is_plant || is_lily || is_leaves);
+    // Leaves use a low cutout threshold (0.2): at distance the mips dilute
+    // the mostly-semi-transparent leaf texture's alpha, and a high
+    // threshold discards the canopy entirely. Plants keep 0.42.
+    let cutout_threshold = select(0.1, select(0.2, 0.42, is_plant || is_lily), is_leaves);
     if (tex.a < cutout_threshold) {
         discard;
     }
